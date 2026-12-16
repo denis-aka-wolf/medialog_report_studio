@@ -50,19 +50,11 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       _result = null;
     });
 
-    final stopwatch = Stopwatch()..start();
     try {
-      final rows = await widget.service.execute(sql);
-      stopwatch.stop();
+      final result = await widget.service.executePreview(sql);
       if (!mounted) return;
-      setState(() {
-        _result = SqlQueryResult.fromRows(
-          rows,
-          elapsed: stopwatch.elapsed,
-        );
-      });
+      setState(() => _result = result);
     } catch (error) {
-      stopwatch.stop();
       if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
@@ -167,7 +159,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               const Spacer(),
               if (_result != null)
                 Text(
-                  '${_result!.rows.length} строк · '
+                  '${_result!.rows.length}${_result!.truncated ? '+' : ''} строк · '
                   '${_result!.elapsed.inMilliseconds} мс',
                   style: const TextStyle(
                     color: Color(0xFF64748B),
@@ -230,7 +222,20 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       );
     }
 
-    return _ResultGrid(result: result);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (result.truncated)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Показаны первые 500 строк. Остальные строки не загружались.',
+              style: TextStyle(color: Color(0xFF9A6700), fontSize: 11),
+            ),
+          ),
+        Expanded(child: _ResultGrid(result: result)),
+      ],
+    );
   }
 }
 
