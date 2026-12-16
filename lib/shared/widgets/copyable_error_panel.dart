@@ -49,7 +49,7 @@ class CopyableErrorPanel extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: scheme.onErrorContainer,
                         fontWeight: FontWeight.w700,
                       ),
@@ -77,7 +77,7 @@ class CopyableErrorPanel extends StatelessWidget {
             ),
           SelectableText(
             message,
-            style: const TextStyle(
+            style: TextStyle(
               color: scheme.onErrorContainer,
               fontFamily: 'Consolas',
               fontSize: 12,
