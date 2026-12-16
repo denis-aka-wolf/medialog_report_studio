@@ -173,8 +173,8 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final id = _selectedProfileId ??
-        DateTime.now().microsecondsSinceEpoch.toString();
+    final id =
+        _selectedProfileId ?? DateTime.now().microsecondsSinceEpoch.toString();
     final profile = _profileFromForm(id: id);
     final updated = [..._profiles];
     final index = updated.indexWhere((item) => item.id == id);
@@ -223,7 +223,8 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Удалить профиль?'),
-        content: Text('Профиль «${profile.name}» будет удалён с этого компьютера.'),
+        content:
+            Text('Профиль «${profile.name}» будет удалён с этого компьютера.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -405,7 +406,8 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                               child: _field(
                                 controller: _serverController,
                                 label: 'Сервер или экземпляр',
-                                hint: r'Например: SERVER01 или SERVER01\SQLEXPRESS',
+                                hint:
+                                    r'Например: SERVER01 или SERVER01\SQLEXPRESS',
                                 validator: _required,
                               ),
                             ),
@@ -421,7 +423,9 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                                     return null;
                                   }
                                   final port = int.tryParse(value.trim());
-                                  if (port == null || port < 1 || port > 65535) {
+                                  if (port == null ||
+                                      port < 1 ||
+                                      port > 65535) {
                                     return '1–65535';
                                   }
                                   return null;
@@ -445,21 +449,26 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                           children: [
                             ChoiceChip(
                               label: const Text('Проверка Windows'),
-                              selected: _authentication == SqlServerAuthentication.windows,
+                              selected: _authentication ==
+                                  SqlServerAuthentication.windows,
                               onSelected: (_) => setState(() {
-                                _authentication = SqlServerAuthentication.windows;
+                                _authentication =
+                                    SqlServerAuthentication.windows;
                               }),
                             ),
                             ChoiceChip(
                               label: const Text('Проверка SQL Server'),
-                              selected: _authentication == SqlServerAuthentication.sqlServer,
+                              selected: _authentication ==
+                                  SqlServerAuthentication.sqlServer,
                               onSelected: (_) => setState(() {
-                                _authentication = SqlServerAuthentication.sqlServer;
+                                _authentication =
+                                    SqlServerAuthentication.sqlServer;
                               }),
                             ),
                           ],
                         ),
-                        if (_authentication == SqlServerAuthentication.sqlServer) ...[
+                        if (_authentication ==
+                            SqlServerAuthentication.sqlServer) ...[
                           const SizedBox(height: 14),
                           Row(
                             children: [
@@ -479,7 +488,9 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                                     labelText: 'Пароль',
                                     border: const OutlineInputBorder(),
                                     suffixIcon: IconButton(
-                                      tooltip: _hidePassword ? 'Показать пароль' : 'Скрыть пароль',
+                                      tooltip: _hidePassword
+                                          ? 'Показать пароль'
+                                          : 'Скрыть пароль',
                                       onPressed: () => setState(() {
                                         _hidePassword = !_hidePassword;
                                       }),
@@ -505,7 +516,8 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                               final profileId = _selectedProfileId;
                               if (!shouldRemember && profileId != null) {
                                 try {
-                                  await _passwordVault.deletePassword(profileId);
+                                  await _passwordVault
+                                      .deletePassword(profileId);
                                   if (mounted) {
                                     setState(() => _storageError = null);
                                   }
@@ -571,13 +583,18 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                                   ? const SizedBox(
                                       width: 16,
                                       height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
                                     )
                                   : const Icon(Icons.link),
-                              label: Text(_isBusy ? 'Подключение...' : 'Проверить и подключиться'),
+                              label: Text(_isBusy
+                                  ? 'Подключение...'
+                                  : 'Проверить и подключиться'),
                             ),
                             OutlinedButton.icon(
-                              onPressed: _isBusy || _connectionInfo == null ? null : _disconnect,
+                              onPressed: _isBusy || _connectionInfo == null
+                                  ? null
+                                  : _disconnect,
                               icon: const Icon(Icons.link_off),
                               label: const Text('Отключиться'),
                             ),

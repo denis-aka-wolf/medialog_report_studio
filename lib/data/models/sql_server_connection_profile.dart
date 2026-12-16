@@ -46,8 +46,7 @@ class SqlServerConnectionProfile {
       };
 
   factory SqlServerConnectionProfile.fromJson(Map<String, dynamic> json) {
-    final authenticationName =
-        json['authentication'] as String? ?? 'windows';
+    final authenticationName = json['authentication'] as String? ?? 'windows';
     final authentication = SqlServerAuthentication.values.firstWhere(
       (value) => value.name == authenticationName,
       orElse: () => SqlServerAuthentication.windows,
@@ -63,8 +62,7 @@ class SqlServerConnectionProfile {
       authentication: authentication,
       username: json['username'] as String?,
       encrypt: json['encrypt'] as bool? ?? true,
-      trustServerCertificate:
-          json['trustServerCertificate'] as bool? ?? true,
+      trustServerCertificate: json['trustServerCertificate'] as bool? ?? true,
       connectionTimeoutSeconds:
           (json['connectionTimeoutSeconds'] as num?)?.toInt() ?? 15,
     );
