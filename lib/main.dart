@@ -202,6 +202,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   bool _isMaximized = false;
   String? _sqlStudioInitialQuery;
   int _sqlStudioQueryRequestId = 0;
+  int _databaseChangeRequestId = 0;
   List<SqlServerConnectionProfile> _profiles = const [];
   String? _selectedProfileId;
 
@@ -309,12 +310,16 @@ class _StudioHomePageState extends State<StudioHomePage> {
                             _section = StudioSection.query;
                           });
                         },
+                        databaseChangeRequestId: _databaseChangeRequestId,
                       ),
                       SqlStudioPage(
                         service: _connectionService,
                         isConnected: _isConnected,
                         initialQuery: _sqlStudioInitialQuery,
                         queryRequestId: _sqlStudioQueryRequestId,
+                        onDatabaseChanged: (database) {
+                          setState(() => _databaseChangeRequestId++);
+                        },
                       ),
                       const _PlaceholderPage(
                         icon: Icons.description_outlined,
