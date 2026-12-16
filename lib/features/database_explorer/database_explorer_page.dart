@@ -47,8 +47,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (widget.isConnected && !oldWidget.isConnected) {
       _loadMetadata();
     }
-    if (widget.databaseChangeRequestId !=
-            oldWidget.databaseChangeRequestId &&
+    if (widget.databaseChangeRequestId != oldWidget.databaseChangeRequestId &&
         widget.isConnected) {
       _loadMetadata();
     }

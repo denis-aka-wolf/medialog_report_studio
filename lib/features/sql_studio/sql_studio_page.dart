@@ -184,9 +184,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                   height: 38,
                   child: DropdownButtonFormField<String>(
                     key: ValueKey(_currentDatabase),
-                    initialValue: _currentDatabase.isEmpty
-                        ? null
-                        : _currentDatabase,
+                    initialValue:
+                        _currentDatabase.isEmpty ? null : _currentDatabase,
                     isExpanded: true,
                     decoration: InputDecoration(
                       isDense: true,
