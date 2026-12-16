@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/widgets/copyable_error_panel.dart';
+
 import '../../data/services/sql_server_connection_service.dart';
 
 class DatabaseExplorerPage extends StatefulWidget {
@@ -158,16 +160,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           ),
           const SizedBox(height: 12),
           if (_error != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF1F0),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: SelectableText(
-                _error!,
-                style: const TextStyle(color: Color(0xFFB42318)),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: CopyableErrorPanel(
+                message: _error!,
+                compact: true,
               ),
             ),
           Expanded(
