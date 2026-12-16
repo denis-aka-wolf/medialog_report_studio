@@ -512,30 +512,42 @@ class _CustomTitleBar extends StatelessWidget {
               SizedBox(width: compact ? 4 : 12),
               SizedBox(
                 width: compact ? 138 : 210,
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: profiles.any(
-                      (profile) => profile.id == selectedProfileId,
-                    )
-                        ? selectedProfileId
-                        : null,
-                    isExpanded: true,
-                    hint: Text(
-                      compact ? 'Профиль' : 'Выбрать профиль',
-                      overflow: TextOverflow.ellipsis,
+                height: 38,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLowest,
+                    border: Border.all(
+                      color: theme.colorScheme.outline,
+                      width: 1,
                     ),
-                    icon: const Icon(Icons.expand_more),
-                    items: [
-                      for (final profile in profiles)
-                        DropdownMenuItem(
-                          value: profile.id,
-                          child: Text(
-                            profile.name,
-                            overflow: TextOverflow.ellipsis,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: profiles.any(
+                        (profile) => profile.id == selectedProfileId,
+                      )
+                          ? selectedProfileId
+                          : null,
+                      isExpanded: true,
+                      hint: Text(
+                        compact ? 'Профиль' : 'Выбрать профиль',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      icon: const Icon(Icons.expand_more),
+                      items: [
+                        for (final profile in profiles)
+                          DropdownMenuItem(
+                            value: profile.id,
+                            child: Text(
+                              profile.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                    ],
-                    onChanged: profiles.isEmpty ? null : onProfileSelected,
+                      ],
+                      onChanged: profiles.isEmpty ? null : onProfileSelected,
+                    ),
                   ),
                 ),
               ),
