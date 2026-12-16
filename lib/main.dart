@@ -186,7 +186,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
             isMaximized: _isMaximized,
             onConnect: () async {
               final connectionPage = _connectionPageKey.currentState;
-              if (connectionPage == null) {
+              if (connectionPage == null || _selectedProfileId == null) {
                 _openSettings();
                 return;
               }
