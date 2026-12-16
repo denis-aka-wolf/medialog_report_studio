@@ -1,0 +1,440 @@
+import 'package:flutter/material.dart';
+
+import '../../data/services/sql_server_connection_service.dart';
+
+class DatabaseExplorerPage extends StatefulWidget {
+  const DatabaseExplorerPage({
+    required this.service,
+    required this.isConnected,
+    super.key,
+  });
+
+  final SqlServerConnectionService service;
+  final bool isConnected;
+
+  @override
+  State<DatabaseExplorerPage> createState() => _DatabaseExplorerPageState();
+}
+
+class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
+  bool _isLoading = false;
+  String? _error;
+  String _currentDatabase = '';
+  List<Map<String, dynamic>> _databases = [];
+  List<Map<String, dynamic>> _tables = [];
+  List<Map<String, dynamic>> _columns = [];
+  String? _selectedSchema;
+  String? _selectedTable;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isConnected) _loadMetadata();
+  }
+
+  @override
+  void didUpdateWidget(covariant DatabaseExplorerPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isConnected && !oldWidget.isConnected) {
+      _loadMetadata();
+    }
+    if (!widget.isConnected && oldWidget.isConnected) {
+      setState(() {
+        _databases = [];
+        _tables = [];
+        _columns = [];
+        _currentDatabase = '';
+        _selectedSchema = null;
+        _selectedTable = null;
+        _error = null;
+      });
+    }
+  }
+
+  Future<void> _loadMetadata() async {
+    if (!widget.isConnected || _isLoading) return;
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final values = await Future.wait([
+        widget.service.getCurrentDatabase(),
+        widget.service.getDatabases(),
+        widget.service.getTables(),
+      ]);
+
+      if (!mounted) return;
+      setState(() {
+        _currentDatabase = values[0] as String;
+        _databases = values[1] as List<Map<String, dynamic>>;
+        _tables = values[2] as List<Map<String, dynamic>>;
+        _columns = [];
+        _selectedSchema = null;
+        _selectedTable = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _selectTable(
+    String schema,
+    String table,
+  ) async {
+    setState(() {
+      _selectedSchema = schema;
+      _selectedTable = table;
+      _columns = [];
+      _error = null;
+    });
+
+    try {
+      final columns = await widget.service.getColumns(
+        schema: schema,
+        table: table,
+      );
+      if (!mounted) return;
+      setState(() => _columns = columns);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.toString());
+    }
+  }
+
+  dynamic _value(Map<String, dynamic> row, String name) {
+    for (final entry in row.entries) {
+      if (entry.key.toLowerCase() == name.toLowerCase()) {
+        return entry.value;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.isConnected) {
+      return const Center(
+        child: Text('Сначала установите подключение к SQL Server.'),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Обозреватель объектов',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(width: 14),
+              if (_currentDatabase.isNotEmpty)
+                Chip(
+                  avatar: const Icon(Icons.storage_outlined, size: 16),
+                  label: Text(_currentDatabase),
+                  visualDensity: VisualDensity.compact,
+                ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Обновить метаданные',
+                onPressed: _isLoading ? null : _loadMetadata,
+                icon: _isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_error != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1F0),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectableText(
+                _error!,
+                style: const TextStyle(color: Color(0xFFB42318)),
+              ),
+            ),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 270,
+                  child: _DatabaseList(
+                    databases: _databases,
+                    currentDatabase: _currentDatabase,
+                    valueOf: _value,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child: _ObjectList(
+                    tables: _tables,
+                    selectedSchema: _selectedSchema,
+                    selectedTable: _selectedTable,
+                    valueOf: _value,
+                    onSelect: _selectTable,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child: _ColumnList(
+                    schema: _selectedSchema,
+                    table: _selectedTable,
+                    columns: _columns,
+                    valueOf: _value,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Список объектов и колонок относится к текущей базе подключения. '
+            'Переключение базы и просмотр зависимостей добавим следующим шагом.',
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DatabaseList extends StatelessWidget {
+  const _DatabaseList({
+    required this.databases,
+    required this.currentDatabase,
+    required this.valueOf,
+  });
+
+  final List<Map<String, dynamic>> databases;
+  final String currentDatabase;
+  final dynamic Function(Map<String, dynamic>, String) valueOf;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ExplorerPanel(
+      title: 'Базы данных',
+      count: databases.length,
+      child: ListView.builder(
+        itemCount: databases.length,
+        itemBuilder: (context, index) {
+          final row = databases[index];
+          final name = valueOf(row, 'name')?.toString() ?? '';
+          final state = valueOf(row, 'state_desc')?.toString() ?? '';
+          final isCurrent = name == currentDatabase;
+
+          return ListTile(
+            dense: true,
+            selected: isCurrent,
+            leading: Icon(
+              Icons.storage_outlined,
+              size: 18,
+              color: isCurrent
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF64748B),
+            ),
+            title: Text(
+              name,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w400,
+              ),
+            ),
+            subtitle: Text(state, style: const TextStyle(fontSize: 10)),
+            selectedTileColor: const Color(0xFFEFF4FF),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ObjectList extends StatelessWidget {
+  const _ObjectList({
+    required this.tables,
+    required this.selectedSchema,
+    required this.selectedTable,
+    required this.valueOf,
+    required this.onSelect,
+  });
+
+  final List<Map<String, dynamic>> tables;
+  final String? selectedSchema;
+  final String? selectedTable;
+  final dynamic Function(Map<String, dynamic>, String) valueOf;
+  final void Function(String schema, String table) onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ExplorerPanel(
+      title: 'Таблицы и представления',
+      count: tables.length,
+      child: ListView.builder(
+        itemCount: tables.length,
+        itemBuilder: (context, index) {
+          final row = tables[index];
+          final schema = valueOf(row, 'TABLE_SCHEMA')?.toString() ?? '';
+          final table = valueOf(row, 'TABLE_NAME')?.toString() ?? '';
+          final type = valueOf(row, 'TABLE_TYPE')?.toString() ?? '';
+          final selected = schema == selectedSchema && table == selectedTable;
+
+          return ListTile(
+            dense: true,
+            selected: selected,
+            selectedTileColor: const Color(0xFFEFF4FF),
+            leading: Icon(
+              type.toUpperCase().contains('VIEW')
+                  ? Icons.visibility_outlined
+                  : Icons.table_chart_outlined,
+              size: 18,
+            ),
+            title: Text(
+              table,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12),
+            ),
+            subtitle: Text(schema, style: const TextStyle(fontSize: 10)),
+            onTap: () => onSelect(schema, table),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ColumnList extends StatelessWidget {
+  const _ColumnList({
+    required this.schema,
+    required this.table,
+    required this.columns,
+    required this.valueOf,
+  });
+
+  final String? schema;
+  final String? table;
+  final List<Map<String, dynamic>> columns;
+  final dynamic Function(Map<String, dynamic>, String) valueOf;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ExplorerPanel(
+      title: table == null ? 'Колонки' : '$schema.$table',
+      count: columns.length,
+      child: table == null
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(18),
+                child: Text(
+                  'Выберите таблицу или представление',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                ),
+              ),
+            )
+          : ListView.separated(
+              itemCount: columns.length,
+              separatorBuilder: (_, __) =>
+                  const Divider(height: 1, indent: 12, endIndent: 12),
+              itemBuilder: (context, index) {
+                final row = columns[index];
+                final name = valueOf(row, 'COLUMN_NAME')?.toString() ?? '';
+                final type = valueOf(row, 'DATA_TYPE')?.toString() ?? '';
+                final nullable =
+                    valueOf(row, 'IS_NULLABLE')?.toString() == 'YES';
+
+                return ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.view_column_outlined, size: 18),
+                  title: Text(
+                    name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  subtitle: Text(
+                    '$type · ${nullable ? 'NULL' : 'NOT NULL'}',
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+class _ExplorerPanel extends StatelessWidget {
+  const _ExplorerPanel({
+    required this.title,
+    required this.count,
+    required this.child,
+  });
+
+  final String title;
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE5EAF2)),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+            color: const Color(0xFFF8FAFC),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Text(
+                  count.toString(),
+                  style: const TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
