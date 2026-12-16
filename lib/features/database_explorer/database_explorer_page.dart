@@ -150,6 +150,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     if (!widget.isConnected) {
       return const Center(
         child: Text('Сначала установите подключение к SQL Server.'),
@@ -241,7 +242,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           const Text(
             'Выберите базу данных слева, чтобы переключить активную базу подключения '
             'и загрузить её таблицы, представления и колонки.',
-            style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11),
           ),
         ],
       ),
@@ -285,7 +286,7 @@ class _DatabaseList extends StatelessWidget {
               size: 18,
               color: isCurrent
                   ? Theme.of(context).colorScheme.primary
-                  : const Color(0xFF64748B),
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             title: Text(
               name,
@@ -296,7 +297,7 @@ class _DatabaseList extends StatelessWidget {
               ),
             ),
             subtitle: Text(state, style: const TextStyle(fontSize: 10)),
-            selectedTileColor: const Color(0xFFEFF4FF),
+            selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
             enabled: !isLoading && state.toUpperCase() == 'ONLINE',
             onTap:
                 state.toUpperCase() == 'ONLINE' ? () => onSelect(name) : null,
@@ -434,8 +435,8 @@ class _ExplorerPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE5EAF2)),
+        color: Theme.of(context).colorScheme.surface,
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(9),
       ),
       clipBehavior: Clip.antiAlias,
@@ -444,7 +445,7 @@ class _ExplorerPanel extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-            color: const Color(0xFFF8FAFC),
+            color: Theme.of(context).colorScheme.surfaceContainer,
             child: Row(
               children: [
                 Expanded(
