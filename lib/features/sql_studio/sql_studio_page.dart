@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/sql_query_result.dart';
 import '../../data/services/sql_server_connection_service.dart';
