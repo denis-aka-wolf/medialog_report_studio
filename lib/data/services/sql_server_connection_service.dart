@@ -1,0 +1,142 @@
+import 'package:dart_odbc/dart_odbc.dart';
+
+import '../models/sql_server_connection_profile.dart';
+
+class SqlServerConnectionInfo {
+  const SqlServerConnectionInfo({
+    required this.serverName,
+    required this.databaseName,
+    required this.loginName,
+    required this.version,
+  });
+
+  final String serverName;
+  final String databaseName;
+  final String loginName;
+  final String version;
+}
+
+class SqlServerConnectionService {
+  DartOdbc? _client;
+  bool get isConnected => _client != null;
+
+  Future<SqlServerConnectionInfo> connect(
+    SqlServerConnectionProfile profile, {
+    String? password,
+  }) async {
+    await disconnect();
+
+    final client = DartOdbc();
+    try {
+      await client.connectWithConnectionString(
+        profile.toConnectionString(password: password),
+      );
+
+      final rows = await client.execute(
+        'SELECT '
+        'CAST(SERVERPROPERTY(\'ServerName\') AS nvarchar(256)) AS server_name, '
+        'DB_NAME() AS database_name, '
+        'SUSER_SNAME() AS login_name, '
+        '@@VERSION AS server_version',
+      );
+
+      if (rows.isEmpty) {
+        throw StateError('SQL Server не вернул сведения о подключении.');
+      }
+
+      final row = rows.first;
+      _client = client;
+
+      return SqlServerConnectionInfo(
+        serverName: _stringValue(row['server_name']),
+        databaseName: _stringValue(row['database_name']),
+        loginName: _stringValue(row['login_name']),
+        version: _stringValue(row['server_version']),
+      );
+    } catch (_) {
+      try {
+        await client.disconnect();
+      } catch (_) {
+        // Preserve the original connection error.
+      }
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> execute(
+    String sql, {
+    List<dynamic>? parameters,
+  }) async {
+    final client = _requireClient();
+    return client.execute(sql, params: parameters);
+  }
+
+  Future<List<Map<String, dynamic>>> getDatabases() async {
+    return execute(
+      'SELECT name, state_desc '
+      'FROM sys.databases '
+      'ORDER BY name',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getTables({
+    String? schema,
+    String? tableName,
+  }) async {
+    final filters = <String>[];
+    final params = <dynamic>[];
+
+    if (schema != null && schema.isNotEmpty) {
+      filters.add('TABLE_SCHEMA = ?');
+      params.add(schema);
+    }
+    if (tableName != null && tableName.isNotEmpty) {
+      filters.add('TABLE_NAME LIKE ?');
+      params.add('%$tableName%');
+    }
+
+    final whereClause =
+        filters.isEmpty ? '' : 'WHERE ${filters.join(' AND ')} ';
+
+    return execute(
+      'SELECT TABLE_CATALOG, TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE '
+      'FROM INFORMATION_SCHEMA.TABLES '
+      '$whereClause'
+      'ORDER BY TABLE_SCHEMA, TABLE_NAME',
+      parameters: params,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getColumns({
+    required String schema,
+    required String table,
+  }) async {
+    return execute(
+      'SELECT COLUMN_NAME, DATA_TYPE, '
+      'CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, '
+      'NUMERIC_SCALE, IS_NULLABLE, ORDINAL_POSITION '
+      'FROM INFORMATION_SCHEMA.COLUMNS '
+      'WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? '
+      'ORDER BY ORDINAL_POSITION',
+      parameters: [schema, table],
+    );
+  }
+
+  Future<void> disconnect() async {
+    final client = _client;
+    _client = null;
+    if (client != null) {
+      await client.disconnect();
+    }
+  }
+
+  DartOdbc _requireClient() {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Нет активного подключения к SQL Server.');
+    }
+    return client;
+  }
+
+  String _stringValue(dynamic value) => value?.toString() ?? '';
+}
