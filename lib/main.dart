@@ -451,7 +451,7 @@ class _CustomTitleBar extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onPanStart: (_) => windowManager.startDragging(),
-                onDoubleTap: onMaximize,
+                  onDoubleTap: onMaximize,
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Padding(
