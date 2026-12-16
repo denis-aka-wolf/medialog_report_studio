@@ -30,10 +30,16 @@ Windows-приложение на Flutter для работы с MS SQL Server, 
 - Microsoft ODBC Driver for SQL Server.
 - Доступный экземпляр Microsoft SQL Server.
 
-Команды из корня проекта:
+После клонирования репозитория один раз сгенерируйте Windows runner:
 
 ```powershell
 flutter config --enable-windows-desktop
+flutter create --platforms=windows .
+```
+
+Затем получите зависимости и запустите приложение:
+
+```powershell
 flutter pub get
 flutter run -d windows
 ```
