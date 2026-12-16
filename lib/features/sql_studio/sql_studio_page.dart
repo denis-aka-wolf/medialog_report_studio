@@ -247,7 +247,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Focus(
-      autofocus: true,
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.f5) {
           _execute();
