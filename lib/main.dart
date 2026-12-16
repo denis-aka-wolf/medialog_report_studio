@@ -198,10 +198,12 @@ class _StudioHomePageState extends State<StudioHomePage> {
             child: Row(
               children: [
                 NavigationRail(
-                  selectedIndex: StudioSection.values
-                      .where((section) => section != StudioSection.settings)
-                      .toList()
-                      .indexOf(_section),
+                  selectedIndex: _section == StudioSection.settings
+                      ? null
+                      : StudioSection.values
+                          .where((section) => section != StudioSection.settings)
+                          .toList()
+                          .indexOf(_section),
                   onDestinationSelected: (index) {
                     final sections = StudioSection.values
                         .where((section) => section != StudioSection.settings)
@@ -212,7 +214,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   backgroundColor: railColor,
                   leading: Padding(
                     padding: const EdgeInsets.fromLTRB(8, 18, 8, 28),
-                    child: _BrandMark(isDark: isDark),
+                    child: const _BrandMark(),
                   ),
                   destinations: [
                     for (final section in StudioSection.values)
@@ -317,10 +319,6 @@ class _CustomTitleBar extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final foreground = theme.colorScheme.onSurface;
     final border = isDark ? const Color(0xFF374151) : const Color(0xFFE5EAF2);
-    final selectedProfile = profiles
-        .where((profile) => profile.id == selectedProfileId)
-        .firstOrNull;
-
     return Container(
       height: 58,
       decoration: BoxDecoration(
@@ -566,8 +564,7 @@ class _AppearanceSettings extends StatelessWidget {
 }
 
 class _BrandMark extends StatelessWidget {
-  const _BrandMark({required this.isDark});
-  final bool isDark;
+  const _BrandMark();
 
   @override
   Widget build(BuildContext context) {
