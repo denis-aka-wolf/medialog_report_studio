@@ -13,6 +13,8 @@ dependencies:
   dart_odbc: ^6.2.2
   path_provider: ^2.1.5
   flutter_secure_storage: ^10.3.4
+  shared_preferences: ^2.5.3
+  window_manager: ^0.5.1
 
 dev_dependencies:
   flutter_test:
