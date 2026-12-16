@@ -131,7 +131,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                   contentPadding: EdgeInsets.all(18),
                   border: InputBorder.none,
                   hintText: 'Введите T-SQL...',
-                  hintStyle: TextStyle(color: Color(0xFF64748B)),
+                  hintStyle: TextStyle(color: Color(0xFF9AAAC0)),
                 ),
               ),
             ),
@@ -142,7 +142,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             'Для безопасного просмотра данных подключайтесь под отдельной учётной записью '
             'с правами только на чтение. Приложение пока не ограничивает изменяющие команды.',
             style: TextStyle(
-              color: Color(0xFF9A6700),
+              color: Color(0xFFE7B45A),
               fontSize: 11,
             ),
           ),
@@ -152,7 +152,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             'Разделитель GO пока не обрабатывается. Не запускайте пакет с несколькими '
             'результатами, пока не добавлена поддержка SQLMoreResults.',
             style: TextStyle(
-              color: Color(0xFF64748B),
+              color: scheme.onSurfaceVariant,
               fontSize: 11,
             ),
           ),
@@ -171,7 +171,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                   '${_result!.rows.length}${_result!.truncated ? '+' : ''} строк · '
                   '${_result!.elapsed.inMilliseconds} мс',
                   style: const TextStyle(
-                    color: Color(0xFF64748B),
+                    color: scheme.onSurfaceVariant,
                     fontSize: 12,
                   ),
                 ),
@@ -228,7 +228,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             padding: EdgeInsets.only(bottom: 6),
             child: Text(
               'Показаны первые 500 строк. Остальные строки не загружались.',
-              style: TextStyle(color: Color(0xFF9A6700), fontSize: 11),
+              style: TextStyle(color: scheme.tertiary, fontSize: 11),
             ),
           ),
         Expanded(child: _ResultGrid(result: result)),
@@ -320,8 +320,8 @@ class _ResultMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE5EAF2)),
+        color: Theme.of(context).colorScheme.surface,
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Center(
