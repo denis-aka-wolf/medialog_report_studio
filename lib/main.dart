@@ -228,9 +228,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   },
                   labelType: NavigationRailLabelType.all,
                   backgroundColor: railColor,
-                  leading: Padding(
+                  leading: const Padding(
                     padding: const EdgeInsets.fromLTRB(8, 18, 8, 28),
-                    child: const _BrandMark(),
+                    child: _BrandMark(),
                   ),
                   destinations: [
                     for (final section in StudioSection.values)
