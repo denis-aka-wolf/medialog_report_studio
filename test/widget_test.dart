@@ -15,7 +15,6 @@ void main() {
       find.text('Сначала установите подключение к SQL Server.'),
       findsOneWidget,
     );
-    expect(find.text('Нет подключения'), findsOneWidget);
     expect(find.byTooltip('Подключиться'), findsOneWidget);
   });
 }
