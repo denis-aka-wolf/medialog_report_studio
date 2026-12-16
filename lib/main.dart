@@ -682,11 +682,11 @@ class _AppearanceSettings extends StatelessWidget {
             children: [
               const Icon(Icons.palette_outlined),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'Оформление',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
@@ -837,7 +837,7 @@ class _PlaceholderPage extends StatelessWidget {
                       ),
                       child: Text(
                         stage,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
