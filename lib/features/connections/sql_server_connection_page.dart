@@ -691,7 +691,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                           const SizedBox(height: 18),
                           _StatusPanel(
                             icon: Icons.check_circle_outline,
-                            color: Theme.of(context).colorScheme.tertiary,
+                            color: const Color(0xFF12B76A),
                             title: 'Подключение установлено',
                             message: 'Сервер: ${_connectionInfo!.serverName}\n'
                                 'База данных: ${_connectionInfo!.databaseName}\n'
