@@ -66,6 +66,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -99,9 +101,15 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             flex: 5,
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF111827),
+                color: isDark
+                    ? const Color(0xFF0D1522)
+                    : const Color(0xFF172235),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF293548)),
+                border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF34445A)
+                      : const Color(0xFF293548),
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: TextField(
@@ -113,7 +121,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                 keyboardType: TextInputType.multiline,
                 textAlignVertical: TextAlignVertical.top,
                 style: const TextStyle(
-                  color: Color(0xFFE5E7EB),
+                  color: Color(0xFFE8EEF7),
                   fontFamily: 'Consolas',
                   fontSize: 14,
                   height: 1.5,
@@ -238,8 +246,8 @@ class _ResultGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE5EAF2)),
+        color: Theme.of(context).colorScheme.surface,
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(8),
       ),
       clipBehavior: Clip.antiAlias,
@@ -249,7 +257,7 @@ class _ResultGrid extends StatelessWidget {
           child: SingleChildScrollView(
             child: DataTable(
               headingRowColor: WidgetStateProperty.all(
-                const Color(0xFFF1F5F9),
+                Theme.of(context).colorScheme.surfaceContainerHigh,
               ),
               headingRowHeight: 40,
               dataRowMinHeight: 36,
@@ -320,12 +328,12 @@ class _ResultMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 30, color: const Color(0xFF94A3B8)),
+            Icon(icon, size: 30, color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(height: 10),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF64748B)),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
