@@ -147,6 +147,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   final GlobalKey<SqlServerConnectionPageState> _connectionPageKey =
       GlobalKey<SqlServerConnectionPageState>();
   bool _isConnected = false;
+  bool _isConnecting = false;
   bool _isMaximized = false;
   List<SqlServerConnectionProfile> _profiles = const [];
   String? _selectedProfileId;
@@ -179,9 +180,18 @@ class _StudioHomePageState extends State<StudioHomePage> {
           _CustomTitleBar(
             section: _section,
             isConnected: _isConnected,
+            isConnecting: _isConnecting,
             profiles: _profiles,
             selectedProfileId: _selectedProfileId,
             isMaximized: _isMaximized,
+            onConnect: () async {
+              final connectionPage = _connectionPageKey.currentState;
+              if (connectionPage == null) {
+                _openSettings();
+                return;
+              }
+              await connectionPage.connect();
+            },
             onProfileSelected: (id) async {
               setState(() => _selectedProfileId = id);
               if (id != null) {
@@ -278,6 +288,14 @@ class _StudioHomePageState extends State<StudioHomePage> {
                               onSelectedProfileChanged: (id) {
                                 setState(() => _selectedProfileId = id);
                               },
+                              onConnectionBusyChanged: (value) {
+                                setState(() => _isConnecting = value);
+                              },
+                              onConnectionError: (message) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(message)),
+                                );
+                              },
                             ),
                           ),
                         ],
@@ -298,10 +316,12 @@ class _CustomTitleBar extends StatelessWidget {
   const _CustomTitleBar({
     required this.section,
     required this.isConnected,
+    required this.isConnecting,
     required this.profiles,
     required this.selectedProfileId,
     required this.isMaximized,
     required this.onProfileSelected,
+    required this.onConnect,
     required this.onSettings,
     required this.onMinimize,
     required this.onMaximize,
@@ -310,10 +330,12 @@ class _CustomTitleBar extends StatelessWidget {
 
   final StudioSection section;
   final bool isConnected;
+  final bool isConnecting;
   final List<SqlServerConnectionProfile> profiles;
   final String? selectedProfileId;
   final bool isMaximized;
   final ValueChanged<String?> onProfileSelected;
+  final VoidCallback onConnect;
   final VoidCallback onSettings;
   final VoidCallback onMinimize;
   final VoidCallback onMaximize;
@@ -381,7 +403,27 @@ class _CustomTitleBar extends StatelessWidget {
               ),
             ),
           ),
-          _ConnectionIndicator(isConnected: isConnected),
+          _ConnectionIndicator(
+            isConnected: isConnected,
+            isConnecting: isConnecting,
+          ),
+          if (!isConnected) ...[
+            const SizedBox(width: 8),
+            SizedBox(
+              height: 34,
+              child: OutlinedButton.icon(
+                onPressed: isConnecting ? null : onConnect,
+                icon: isConnecting
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.link, size: 16),
+                label: Text(isConnecting ? 'Подключение...' : 'Подключиться'),
+              ),
+            ),
+          ],
           const SizedBox(width: 12),
           SizedBox(
             width: 210,
@@ -440,25 +482,45 @@ class _CustomTitleBar extends StatelessWidget {
 }
 
 class _ConnectionIndicator extends StatelessWidget {
-  const _ConnectionIndicator({required this.isConnected});
+  const _ConnectionIndicator({
+    required this.isConnected,
+    required this.isConnecting,
+  });
   final bool isConnected;
+  final bool isConnecting;
 
   @override
   Widget build(BuildContext context) {
     final color = isConnected
         ? const Color(0xFF12B76A)
-        : const Color(0xFF98A2B3);
+        : isConnecting
+            ? const Color(0xFF2563EB)
+            : const Color(0xFF98A2B3);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
+        if (isConnecting)
+          SizedBox(
+            width: 10,
+            height: 10,
+            child: CircularProgressIndicator(
+              strokeWidth: 1.8,
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          )
+        else
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
         const SizedBox(width: 7),
         Text(
-          isConnected ? 'Подключено' : 'Нет подключения',
+          isConnected
+              ? 'Подключено'
+              : isConnecting
+                  ? 'Подключение...'
+                  : 'Нет подключения',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: color,
                 fontWeight: FontWeight.w600,
