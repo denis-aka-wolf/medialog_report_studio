@@ -380,13 +380,16 @@ class _ColumnList extends StatelessWidget {
       title: table == null ? 'Колонки' : '$schema.$table',
       count: columns.length,
       child: table == null
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(18),
+                padding: const EdgeInsets.all(18),
                 child: Text(
                   'Выберите таблицу или представление',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             )
@@ -460,8 +463,8 @@ class _ExplorerPanel extends StatelessWidget {
                 ),
                 Text(
                   count.toString(),
-                  style: const TextStyle(
-                    color: Color(0xFF64748B),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 11,
                   ),
                 ),
