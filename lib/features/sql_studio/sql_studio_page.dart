@@ -170,7 +170,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                 Text(
                   '${_result!.rows.length}${_result!.truncated ? '+' : ''} строк · '
                   '${_result!.elapsed.inMilliseconds} мс',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: scheme.onSurfaceVariant,
                     fontSize: 12,
                   ),
@@ -188,6 +188,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   }
 
   Widget _buildResultArea(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     if (!widget.isConnected) {
       return const _ResultMessage(
         icon: Icons.link_off,
@@ -224,8 +225,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (result.truncated)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 6),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
             child: Text(
               'Показаны первые 500 строк. Остальные строки не загружались.',
               style: TextStyle(color: scheme.tertiary, fontSize: 11),
