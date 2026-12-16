@@ -218,7 +218,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     if (result.columns.isEmpty) {
       return const _ResultMessage(
         icon: Icons.check_circle_outline,
-        message: 'Команда выполнена. Результирующий набор строк отсутствует.',
+        message: 'Запрос не вернул строк. Это может быть пустой SELECT или команда без результирующего набора.',
       );
     }
 
