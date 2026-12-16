@@ -485,6 +485,69 @@ class _ColumnList extends StatelessWidget {
   }
 }
 
+class _ExplorerSearchField extends StatefulWidget {
+  const _ExplorerSearchField({
+    required this.hintText,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String hintText;
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_ExplorerSearchField> createState() => _ExplorerSearchFieldState();
+}
+
+class _ExplorerSearchFieldState extends State<_ExplorerSearchField> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.value);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ExplorerSearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != _controller.text) {
+      _controller.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      onChanged: widget.onChanged,
+      style: const TextStyle(fontSize: 12),
+      decoration: InputDecoration(
+        hintText: widget.hintText,
+        prefixIcon: const Icon(Icons.search, size: 17),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: 9,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(7),
+        ),
+      ),
+    );
+  }
+}
+
 class _ExplorerPanel extends StatelessWidget {
   const _ExplorerPanel({
     required this.title,
@@ -541,29 +604,10 @@ class _ExplorerPanel extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-            child: TextField(
-              controller: TextEditingController.fromValue(
-                TextEditingValue(
-                  text: searchText,
-                  selection: TextSelection.collapsed(
-                    offset: searchText.length,
-                  ),
-                ),
-              ),
+            child: _ExplorerSearchField(
+              hintText: searchHint,
+              value: searchText,
               onChanged: onSearchChanged,
-              style: const TextStyle(fontSize: 12),
-              decoration: InputDecoration(
-                hintText: searchHint,
-                prefixIcon: const Icon(Icons.search, size: 17),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 9,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(7),
-                ),
-              ),
             ),
           ),
           const Divider(height: 1),
