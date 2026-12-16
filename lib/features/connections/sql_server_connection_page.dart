@@ -167,6 +167,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
   }
 
   void _newProfile() {
+    widget.onSelectedProfileChanged(null);
     setState(() {
       _selectedProfileId = null;
       _nameController.text = 'Новое подключение';
