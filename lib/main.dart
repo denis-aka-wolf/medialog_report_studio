@@ -228,9 +228,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   },
                   labelType: NavigationRailLabelType.all,
                   backgroundColor: railColor,
-                  leading: const Padding(
+                  leading: Padding(
                     padding: const EdgeInsets.fromLTRB(8, 18, 8, 28),
-                    child: _BrandMark(),
+                    child: const _BrandMark(),
                   ),
                   destinations: [
                     for (final section in StudioSection.values)
@@ -533,9 +533,12 @@ class _ConnectionIndicator extends StatelessWidget {
   const _ConnectionIndicator({
     required this.isConnected,
     required this.isConnecting,
+    this.compact = false,
   });
+
   final bool isConnected;
   final bool isConnecting;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -562,18 +565,20 @@ class _ConnectionIndicator extends StatelessWidget {
             height: 8,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-        const SizedBox(width: 7),
-        Text(
-          isConnected
-              ? 'Подключено'
-              : isConnecting
-                  ? 'Подключение...'
-                  : 'Нет подключения',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
-        ),
+        if (!compact) ...[
+          const SizedBox(width: 7),
+          Text(
+            isConnected
+                ? 'Подключено'
+                : isConnecting
+                    ? 'Подключение...'
+                    : 'Нет подключения',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
       ],
     );
   }
@@ -634,8 +639,10 @@ class _AppearanceSettings extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Оформление',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      'Оформление',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     Text(
                       'Выберите тему интерфейса приложения',
                       style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
