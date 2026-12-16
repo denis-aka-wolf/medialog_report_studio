@@ -89,7 +89,44 @@ class _StudioHomePageState extends State<StudioHomePage> {
               child: Column(
                 children: [
                   _TopBar(section: _section, isConnected: _isConnected),
-                  Expanded(child: _buildSection()),
+                  Expanded(
+                    child: IndexedStack(
+                      index: StudioSection.values.indexOf(_section),
+                      children: [
+                        SqlServerConnectionPage(
+                          service: _connectionService,
+                          onConnectionChanged: (value) {
+                            setState(() => _isConnected = value);
+                          },
+                        ),
+                        const _PlaceholderPage(
+                          icon: Icons.account_tree_outlined,
+                          title: 'Обозреватель баз данных',
+                          description:
+                              'Структура сервера, базы данных, схемы, таблицы, представления и колонки.',
+                          stage: 'Этап 2 · Метаданные SQL Server',
+                        ),
+                        SqlStudioPage(
+                          service: _connectionService,
+                          isConnected: _isConnected,
+                        ),
+                        const _PlaceholderPage(
+                          icon: Icons.description_outlined,
+                          title: 'Конструктор отчётов',
+                          description:
+                              'Макеты, полосы отчёта, элементы, группировки, предпросмотр и экспорт.',
+                          stage: 'Этап 4 · Отчётный движок',
+                        ),
+                        const _PlaceholderPage(
+                          icon: Icons.library_books_outlined,
+                          title: 'Библиотека',
+                          description:
+                              'Сохранённые SQL-запросы, источники данных и шаблоны отчётов.',
+                          stage: 'Этап 5 · Повторное использование',
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -198,10 +235,10 @@ class _TopBar extends StatelessWidget {
                 ),
           ),
           const Spacer(),
-          const Icon(
+          Icon(
             Icons.circle,
             size: 9,
-            color: isConnected ? Color(0xFF12B76A) : Color(0xFF94A3B8),
+            color: isConnected ? const Color(0xFF12B76A) : const Color(0xFF94A3B8),
           ),
           const SizedBox(width: 8),
           Text(
