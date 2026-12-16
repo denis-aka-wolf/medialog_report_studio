@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'data/services/sql_server_connection_service.dart';
+import 'features/connections/sql_server_connection_page.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ReportStudioApp());
@@ -50,6 +53,9 @@ class StudioHomePage extends StatefulWidget {
 
 class _StudioHomePageState extends State<StudioHomePage> {
   StudioSection _section = StudioSection.connections;
+  final SqlServerConnectionService _connectionService =
+      SqlServerConnectionService();
+  bool _isConnected = false;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +87,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
             Expanded(
               child: Column(
                 children: [
-                  _TopBar(section: _section),
+                  _TopBar(section: _section, isConnected: _isConnected),
                   Expanded(child: _buildSection()),
                 ],
               ),
@@ -94,12 +100,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
 
   Widget _buildSection() {
     return switch (_section) {
-      StudioSection.connections => const _PlaceholderPage(
-          icon: Icons.dns_outlined,
-          title: 'Подключения к SQL Server',
-          description:
-              'Здесь будут профили серверов, параметры ODBC и проверка соединения.',
-          stage: 'Этап 1 · Слой доступа к данным',
+      StudioSection.connections => SqlServerConnectionPage(
+          service: _connectionService,
+          onConnectionChanged: (value) {
+            setState(() => _isConnected = value);
+          },
         ),
       StudioSection.database => const _PlaceholderPage(
           icon: Icons.account_tree_outlined,
@@ -170,9 +175,10 @@ class _BrandMark extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.section});
+  const _TopBar({required this.section, required this.isConnected});
 
   final StudioSection section;
+  final bool isConnected;
 
   @override
   Widget build(BuildContext context) {
@@ -197,11 +203,11 @@ class _TopBar extends StatelessWidget {
           const Icon(
             Icons.circle,
             size: 9,
-            color: Color(0xFF94A3B8),
+            color: isConnected ? Color(0xFF12B76A) : Color(0xFF94A3B8),
           ),
           const SizedBox(width: 8),
           Text(
-            'Нет подключения',
+            isConnected ? 'Подключено к SQL Server' : 'Нет подключения',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: const Color(0xFF64748B),
                 ),
