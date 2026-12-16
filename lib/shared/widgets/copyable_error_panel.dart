@@ -27,8 +27,7 @@ class CopyableErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.error;
-    final scheme = Theme.of(context).colorScheme;
+     final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(compact ? 10 : 14),
@@ -43,7 +42,11 @@ class CopyableErrorPanel extends StatelessWidget {
           if (title != null || !compact)
             Row(
               children: [
-                Icon(Icons.error_outline, color: scheme.onErrorContainer, size: 18),
+                Icon(
+                  Icons.error_outline,
+                  color: scheme.onErrorContainer,
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
                 if (title != null)
                   Expanded(
