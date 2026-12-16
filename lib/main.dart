@@ -346,139 +346,185 @@ class _CustomTitleBar extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final border = isDark ? const Color(0xFF374151) : const Color(0xFFE5EAF2);
-    return Container(
-      height: 58,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1F2937) : Colors.white,
-        border: Border(bottom: BorderSide(color: border)),
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onPanStart: (_) => windowManager.startDragging(),
-            child: Padding(
-              padding: const EdgeInsets.only(left: 16, right: 18),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.insert_chart_outlined_rounded,
-                      color: Colors.white,
-                      size: 19,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Medialog Report Studio',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 1120;
+        return Container(
+          height: 58,
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1F2937) : Colors.white,
+            border: Border(bottom: BorderSide(color: border)),
           ),
-          Container(width: 1, height: 22, color: border),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onPanStart: (_) => windowManager.startDragging(),
-              child: Align(
-                alignment: Alignment.centerLeft,
+          child: Row(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onPanStart: (_) => windowManager.startDragging(),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: Text(
-                    section.title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  padding: EdgeInsets.only(
+                    left: compact ? 10 : 16,
+                    right: compact ? 10 : 18,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.insert_chart_outlined_rounded,
+                          color: Colors.white,
+                          size: 19,
+                        ),
+                      ),
+                      if (!compact) ...[
+                        const SizedBox(width: 10),
+                        const Text(
+                          'Medialog Report Studio',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (!compact) Container(width: 1, height: 22, color: border),
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onPanStart: (_) => windowManager.startDragging(),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 6 : 18,
+                      ),
+                      child: Text(
+                        section.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-          _ConnectionIndicator(
-            isConnected: isConnected,
-            isConnecting: isConnecting,
-          ),
-          if (!isConnected) ...[
-            const SizedBox(width: 8),
-            SizedBox(
-              height: 34,
-              child: OutlinedButton.icon(
-                onPressed: isConnecting ? null : onConnect,
-                icon: isConnecting
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.link, size: 16),
-                label: Text(isConnecting ? 'Подключение...' : 'Подключиться'),
+              _ConnectionIndicator(
+                isConnected: isConnected,
+                isConnecting: isConnecting,
+                compact: compact,
               ),
-            ),
-          ],
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 210,
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value:
-                    profiles.any((profile) => profile.id == selectedProfileId)
+              if (!isConnected) ...[
+                SizedBox(width: compact ? 4 : 8),
+                SizedBox(
+                  height: 34,
+                  child: compact
+                      ? IconButton(
+                          tooltip: isConnecting
+                              ? 'Подключение...'
+                              : 'Подключиться',
+                          onPressed: isConnecting ? null : onConnect,
+                          icon: isConnecting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.link, size: 19),
+                        )
+                      : OutlinedButton.icon(
+                          onPressed: isConnecting ? null : onConnect,
+                          icon: isConnecting
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.link, size: 16),
+                          label: Text(
+                            isConnecting ? 'Подключение...' : 'Подключиться',
+                          ),
+                        ),
+                ),
+              ],
+              SizedBox(width: compact ? 4 : 12),
+              SizedBox(
+                width: compact ? 138 : 210,
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: profiles.any(
+                      (profile) => profile.id == selectedProfileId,
+                    )
                         ? selectedProfileId
                         : null,
-                isExpanded: true,
-                hint: const Text('Выбрать профиль',
-                    overflow: TextOverflow.ellipsis),
-                icon: const Icon(Icons.expand_more),
-                items: [
-                  for (final profile in profiles)
-                    DropdownMenuItem(
-                      value: profile.id,
-                      child: Text(
-                        profile.name,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    isExpanded: true,
+                    hint: Text(
+                      compact ? 'Профиль' : 'Выбрать профиль',
+                      overflow: TextOverflow.ellipsis,
                     ),
-                ],
-                onChanged: profiles.isEmpty ? null : onProfileSelected,
+                    icon: const Icon(Icons.expand_more),
+                    items: [
+                      for (final profile in profiles)
+                        DropdownMenuItem(
+                          value: profile.id,
+                          child: Text(
+                            profile.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged:
+                        profiles.isEmpty ? null : onProfileSelected,
+                  ),
+                ),
               ),
-            ),
+              SizedBox(width: compact ? 2 : 8),
+              IconButton(
+                tooltip: 'Настройки',
+                onPressed: onSettings,
+                icon: const Icon(Icons.settings_outlined),
+                visualDensity: compact
+                    ? VisualDensity.compact
+                    : VisualDensity.standard,
+              ),
+              SizedBox(width: compact ? 2 : 10),
+              Container(width: 1, height: 26, color: border),
+              const SizedBox(width: 4),
+              _WindowButton(
+                tooltip: 'Свернуть',
+                icon: Icons.remove,
+                onPressed: onMinimize,
+              ),
+              _WindowButton(
+                tooltip: isMaximized ? 'Восстановить' : 'Развернуть',
+                icon: isMaximized ? Icons.filter_none : Icons.crop_square,
+                onPressed: onMaximize,
+              ),
+              _WindowButton(
+                tooltip: 'Закрыть',
+                icon: Icons.close,
+                onPressed: onClose,
+                isClose: true,
+              ),
+              const SizedBox(width: 4),
+            ],
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            tooltip: 'Настройки',
-            onPressed: onSettings,
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          const SizedBox(width: 10),
-          Container(width: 1, height: 26, color: border),
-          const SizedBox(width: 6),
-          _WindowButton(
-            tooltip: 'Свернуть',
-            icon: Icons.remove,
-            onPressed: onMinimize,
-          ),
-          _WindowButton(
-            tooltip: isMaximized ? 'Восстановить' : 'Развернуть',
-            icon: isMaximized ? Icons.filter_none : Icons.crop_square,
-            onPressed: onMaximize,
-          ),
-          _WindowButton(
-            tooltip: 'Закрыть',
-            icon: Icons.close,
-            onPressed: onClose,
-            isClose: true,
-          ),
-          const SizedBox(width: 6),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -600,7 +646,7 @@ class _AppearanceSettings extends StatelessWidget {
               SizedBox(
                 width: 220,
                 child: DropdownButtonFormField<ThemeMode>(
-                  value: themeMode,
+                  initialValue: themeMode,
                   decoration: const InputDecoration(
                     isDense: true,
                     border: OutlineInputBorder(),
