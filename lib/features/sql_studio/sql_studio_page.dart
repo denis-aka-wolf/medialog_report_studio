@@ -258,7 +258,7 @@ class _ResultGrid extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: SingleChildScrollView(
             child: DataTable(
-              headingRowColor: MaterialStateProperty.all(
+              headingRowColor: WidgetStateProperty.all(
                 const Color(0xFFF1F5F9),
               ),
               headingRowHeight: 40,
