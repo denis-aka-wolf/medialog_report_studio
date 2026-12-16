@@ -13,5 +13,6 @@ void main() {
     expect(find.text('Обозреватель БД'), findsWidgets);
     expect(find.text('Сначала установите подключение к SQL Server.'), findsOneWidget);
     expect(find.text('Нет подключения'), findsOneWidget);
+    expect(find.text('Подключиться'), findsOneWidget);
   });
 }
