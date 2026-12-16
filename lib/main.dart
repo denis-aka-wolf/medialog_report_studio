@@ -430,9 +430,8 @@ class _CustomTitleBar extends StatelessWidget {
                   height: 34,
                   child: compact
                       ? IconButton(
-                          tooltip: isConnecting
-                              ? 'Подключение...'
-                              : 'Подключиться',
+                          tooltip:
+                              isConnecting ? 'Подключение...' : 'Подключиться',
                           onPressed: isConnecting ? null : onConnect,
                           icon: isConnecting
                               ? const SizedBox(
@@ -487,8 +486,7 @@ class _CustomTitleBar extends StatelessWidget {
                           ),
                         ),
                     ],
-                    onChanged:
-                        profiles.isEmpty ? null : onProfileSelected,
+                    onChanged: profiles.isEmpty ? null : onProfileSelected,
                   ),
                 ),
               ),
@@ -497,9 +495,8 @@ class _CustomTitleBar extends StatelessWidget {
                 tooltip: 'Настройки',
                 onPressed: onSettings,
                 icon: const Icon(Icons.settings_outlined),
-                visualDensity: compact
-                    ? VisualDensity.compact
-                    : VisualDensity.standard,
+                visualDensity:
+                    compact ? VisualDensity.compact : VisualDensity.standard,
               ),
               SizedBox(width: compact ? 2 : 10),
               Container(width: 1, height: 26, color: border),
