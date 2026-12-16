@@ -266,6 +266,12 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
   Future<void> _testConnection() async {
     if (!_formKey.currentState!.validate()) return;
 
+    if (_authentication == SqlServerAuthentication.sqlServer &&
+        _passwordController.text.isEmpty) {
+      setState(() => _error = 'Введите пароль SQL Server.');
+      return;
+    }
+
     final portText = _portController.text.trim();
     final port = portText.isEmpty ? null : int.tryParse(portText);
     if (portText.isNotEmpty && (port == null || port < 1 || port > 65535)) {
@@ -481,7 +487,6 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                                       ),
                                     ),
                                   ),
-                                  validator: _required,
                                 ),
                               ),
                             ],
@@ -513,10 +518,10 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                               }
                             },
                             title: const Text(
-                              'Запомнить пароль в защищённом хранилище Windows',
+                              'Запомнить пароль для этого профиля',
                             ),
                             subtitle: const Text(
-                              'Ключ шифрования управляется Windows Credential Manager; данные хранятся в зашифрованном виде.',
+                              'Пароль хранится отдельно от JSON. Сначала сохраните профиль, затем подключитесь с введённым паролем.',
                             ),
                             controlAffinity: ListTileControlAffinity.leading,
                           ),
