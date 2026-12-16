@@ -340,7 +340,7 @@ class _ObjectList extends StatelessWidget {
           return ListTile(
             dense: true,
             selected: selected,
-            selectedTileColor: const Color(0xFFEFF4FF),
+            selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
             leading: Icon(
               type.toUpperCase().contains('VIEW')
                   ? Icons.visibility_outlined
