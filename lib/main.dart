@@ -200,6 +200,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
   bool _isConnected = false;
   bool _isConnecting = false;
   bool _isMaximized = false;
+  String? _sqlStudioInitialQuery;
+  int _sqlStudioQueryRequestId = 0;
   List<SqlServerConnectionProfile> _profiles = const [];
   String? _selectedProfileId;
 
@@ -300,10 +302,19 @@ class _StudioHomePageState extends State<StudioHomePage> {
                       DatabaseExplorerPage(
                         service: _connectionService,
                         isConnected: _isConnected,
+                        onOpenQuery: (query) {
+                          setState(() {
+                            _sqlStudioInitialQuery = query;
+                            _sqlStudioQueryRequestId++;
+                            _section = StudioSection.query;
+                          });
+                        },
                       ),
                       SqlStudioPage(
                         service: _connectionService,
                         isConnected: _isConnected,
+                        initialQuery: _sqlStudioInitialQuery,
+                        queryRequestId: _sqlStudioQueryRequestId,
                       ),
                       const _PlaceholderPage(
                         icon: Icons.description_outlined,
