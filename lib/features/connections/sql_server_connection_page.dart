@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/widgets/copyable_error_panel.dart';
+
 import '../../data/models/sql_server_connection_profile.dart';
 import '../../data/services/sql_server_connection_profile_repository.dart';
 import '../../data/services/sql_server_password_vault.dart';
@@ -607,9 +609,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                         ),
                         if (_error != null) ...[
                           const SizedBox(height: 18),
-                          _StatusPanel(
-                            icon: Icons.error_outline,
-                            color: const Color(0xFFB42318),
+                          CopyableErrorPanel(
                             title: 'Не удалось подключиться',
                             message: _error!,
                           ),
@@ -710,9 +710,10 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
               ),
             if (_storageError != null) ...[
               const SizedBox(height: 10),
-              Text(
-                'Ошибка хранения профилей: $_storageError',
-                style: const TextStyle(color: Color(0xFFB42318)),
+              CopyableErrorPanel(
+                title: 'Ошибка хранения профилей',
+                message: _storageError!,
+                compact: true,
               ),
             ],
           ],
