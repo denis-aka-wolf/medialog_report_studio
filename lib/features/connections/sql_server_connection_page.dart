@@ -445,7 +445,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
               const SizedBox(height: 6),
               const Text(
                 'Подключение выполняется напрямую через Microsoft ODBC Driver for SQL Server.',
-                style: TextStyle(color: Color(0xFF64748B)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 20),
               _buildSavedProfilesCard(),
@@ -689,7 +689,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                           const SizedBox(height: 18),
                           _StatusPanel(
                             icon: Icons.check_circle_outline,
-                            color: const Color(0xFF067647),
+                            color: Theme.of(context).colorScheme.tertiary,
                             title: 'Подключение установлено',
                             message: 'Сервер: ${_connectionInfo!.serverName}\n'
                                 'База данных: ${_connectionInfo!.databaseName}\n'
@@ -705,7 +705,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
               const Text(
                 'Параметры профиля хранятся отдельно от пароля. Если включено запоминание, пароль сохраняется в защищённом хранилище Windows, а не в JSON.',
                 style: TextStyle(
-                  color: Color(0xFF64748B),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 12,
                   height: 1.5,
                 ),
