@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
 
 import '../../shared/widgets/copyable_error_panel.dart';
 
@@ -143,29 +144,41 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               children: [
                 const Text('При выборе таблицы в заголовке'),
                 const SizedBox(height: 12),
-                RadioListTile<TableSelectionBehavior>(
-                  value: TableSelectionBehavior.selectedOnly,
+                RadioGroup<TableSelectionBehavior>(
                   groupValue: selected,
-                  onChanged: (value) => setDialogState(() => selected = value!),
-                  title: const Text('А. Только менять выбранную таблицу'),
-                  subtitle: const Text('SQL-запрос остаётся без изменений.'),
-                  contentPadding: EdgeInsets.zero,
-                ),
-                RadioListTile<TableSelectionBehavior>(
-                  value: TableSelectionBehavior.selectTop1000,
-                  groupValue: selected,
-                  onChanged: (value) => setDialogState(() => selected = value!),
-                  title: const Text('Б. Подставлять SELECT TOP (1000)'),
-                  subtitle: const Text('Заменять текст редактора готовым запросом.'),
-                  contentPadding: EdgeInsets.zero,
-                ),
-                RadioListTile<TableSelectionBehavior>(
-                  value: TableSelectionBehavior.insertAtCursor,
-                  groupValue: selected,
-                  onChanged: (value) => setDialogState(() => selected = value!),
-                  title: const Text('В. Вставлять имя таблицы в позицию курсора'),
-                  subtitle: const Text('Вставляется полное имя [schema].[table].'),
-                  contentPadding: EdgeInsets.zero,
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selected = value);
+                    }
+                  },
+                  child: Column(
+                    children: [
+                      RadioListTile<TableSelectionBehavior>(
+                        value: TableSelectionBehavior.selectedOnly,
+                        title: const Text('А. Только менять выбранную таблицу'),
+                        subtitle: const Text('SQL-запрос остаётся без изменений.'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      RadioListTile<TableSelectionBehavior>(
+                        value: TableSelectionBehavior.selectTop1000,
+                        title: const Text('Б. Подставлять SELECT TOP (1000)'),
+                        subtitle: const Text(
+                          'Заменять текст редактора готовым запросом.',
+                        ),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      RadioListTile<TableSelectionBehavior>(
+                        value: TableSelectionBehavior.insertAtCursor,
+                        title: const Text(
+                          'В. Вставлять имя таблицы в позицию курсора',
+                        ),
+                        subtitle: const Text(
+                          'Вставляется полное имя [schema].[table].',
+                        ),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
