@@ -83,6 +83,35 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
+  Future<void> _selectDatabase(String database) async {
+    if (_isLoading || database == _currentDatabase) return;
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _columns = [];
+      _selectedSchema = null;
+      _selectedTable = null;
+    });
+
+    try {
+      await widget.service.switchDatabase(database);
+      final currentDatabase = await widget.service.getCurrentDatabase();
+      final tables = await widget.service.getTables();
+
+      if (!mounted) return;
+      setState(() {
+        _currentDatabase = currentDatabase;
+        _tables = tables;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   Future<void> _selectTable(
     String schema,
     String table,
@@ -177,6 +206,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     databases: _databases,
                     currentDatabase: _currentDatabase,
                     valueOf: _value,
+                    onSelect: _selectDatabase,
+                    isLoading: _isLoading,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -205,8 +236,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Список объектов и колонок относится к текущей базе подключения. '
-            'Переключение базы и просмотр зависимостей добавим следующим шагом.',
+            'Выберите базу данных слева, чтобы переключить активную базу подключения '
+            'и загрузить её таблицы, представления и колонки.',
             style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
           ),
         ],
@@ -220,11 +251,15 @@ class _DatabaseList extends StatelessWidget {
     required this.databases,
     required this.currentDatabase,
     required this.valueOf,
+    required this.onSelect,
+    required this.isLoading,
   });
 
   final List<Map<String, dynamic>> databases;
   final String currentDatabase;
   final dynamic Function(Map<String, dynamic>, String) valueOf;
+  final ValueChanged<String> onSelect;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -259,6 +294,10 @@ class _DatabaseList extends StatelessWidget {
             ),
             subtitle: Text(state, style: const TextStyle(fontSize: 10)),
             selectedTileColor: const Color(0xFFEFF4FF),
+            enabled: !isLoading && state.toUpperCase() == 'ONLINE',
+            onTap: state.toUpperCase() == 'ONLINE'
+                ? () => onSelect(name)
+                : null,
           );
         },
       ),
