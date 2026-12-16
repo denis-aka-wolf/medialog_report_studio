@@ -9,12 +9,14 @@ class DatabaseExplorerPage extends StatefulWidget {
     required this.service,
     required this.isConnected,
     required this.onOpenQuery,
+    required this.databaseChangeRequestId,
     super.key,
   });
 
   final SqlServerConnectionService service;
   final bool isConnected;
   final ValueChanged<String> onOpenQuery;
+  final int databaseChangeRequestId;
 
   @override
   State<DatabaseExplorerPage> createState() => _DatabaseExplorerPageState();
@@ -43,6 +45,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   void didUpdateWidget(covariant DatabaseExplorerPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isConnected && !oldWidget.isConnected) {
+      _loadMetadata();
+    }
+    if (widget.databaseChangeRequestId !=
+            oldWidget.databaseChangeRequestId &&
+        widget.isConnected) {
       _loadMetadata();
     }
     if (!widget.isConnected && oldWidget.isConnected) {
