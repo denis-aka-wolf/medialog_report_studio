@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:medialog_report_studio/main.dart';
@@ -16,6 +17,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Нет подключения'), findsOneWidget);
-    expect(find.text('Подключиться'), findsOneWidget);
+    expect(find.byTooltip('Подключиться'), findsOneWidget);
   });
 }
