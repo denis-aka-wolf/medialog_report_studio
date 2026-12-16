@@ -396,8 +396,7 @@ class _ObjectList extends StatelessWidget {
                 position: RelativeRect.fromLTRB(
                   details.globalPosition.dx,
                   details.globalPosition.dy,
-                  MediaQuery.of(context).size.width -
-                      details.globalPosition.dx,
+                  MediaQuery.of(context).size.width - details.globalPosition.dx,
                   MediaQuery.of(context).size.height -
                       details.globalPosition.dy,
                 ),
