@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'data/services/sql_server_connection_service.dart';
+import 'features/connections/sql_server_connection_page.dart';
+import 'features/database_explorer/database_explorer_page.dart';
+import 'features/sql_studio/sql_studio_page.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ReportStudioApp());
@@ -38,7 +43,12 @@ enum StudioSection {
   database('Обозреватель БД', Icons.account_tree_outlined),
   query('SQL Studio', Icons.code),
   reports('Отчёты', Icons.description_outlined),
-  library('Библиотека', Icons.library_books_outlined),
+  library('Библиотека', Icons.library_books_outlined);
+
+  const StudioSection(this.title, this.icon);
+
+  final String title;
+  final IconData icon;
 }
 
 class StudioHomePage extends StatefulWidget {
@@ -50,6 +60,9 @@ class StudioHomePage extends StatefulWidget {
 
 class _StudioHomePageState extends State<StudioHomePage> {
   StudioSection _section = StudioSection.connections;
+  final SqlServerConnectionService _connectionService =
+      SqlServerConnectionService();
+  bool _isConnected = false;
 
   @override
   Widget build(BuildContext context) {
@@ -81,8 +94,42 @@ class _StudioHomePageState extends State<StudioHomePage> {
             Expanded(
               child: Column(
                 children: [
-                  _TopBar(section: _section),
-                  Expanded(child: _buildSection()),
+                  _TopBar(section: _section, isConnected: _isConnected),
+                  Expanded(
+                    child: IndexedStack(
+                      index: StudioSection.values.indexOf(_section),
+                      children: [
+                        SqlServerConnectionPage(
+                          service: _connectionService,
+                          onConnectionChanged: (value) {
+                            setState(() => _isConnected = value);
+                          },
+                        ),
+                        DatabaseExplorerPage(
+                          service: _connectionService,
+                          isConnected: _isConnected,
+                        ),
+                        SqlStudioPage(
+                          service: _connectionService,
+                          isConnected: _isConnected,
+                        ),
+                        const _PlaceholderPage(
+                          icon: Icons.description_outlined,
+                          title: 'Конструктор отчётов',
+                          description:
+                              'Макеты, полосы отчёта, элементы, группировки, предпросмотр и экспорт.',
+                          stage: 'Этап 4 · Отчётный движок',
+                        ),
+                        const _PlaceholderPage(
+                          icon: Icons.library_books_outlined,
+                          title: 'Библиотека',
+                          description:
+                              'Сохранённые SQL-запросы, источники данных и шаблоны отчётов.',
+                          stage: 'Этап 5 · Повторное использование',
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -92,45 +139,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
   }
 
-  Widget _buildSection() {
-    return switch (_section) {
-      StudioSection.connections => const _PlaceholderPage(
-          icon: Icons.dns_outlined,
-          title: 'Подключения к SQL Server',
-          description:
-              'Здесь будут профили серверов, параметры ODBC и проверка соединения.',
-          stage: 'Этап 1 · Слой доступа к данным',
-        ),
-      StudioSection.database => const _PlaceholderPage(
-          icon: Icons.account_tree_outlined,
-          title: 'Обозреватель баз данных',
-          description:
-              'Структура сервера, базы данных, схемы, таблицы, представления и колонки.',
-          stage: 'Этап 2 · Метаданные SQL Server',
-        ),
-      StudioSection.query => const _PlaceholderPage(
-          icon: Icons.code,
-          title: 'SQL Studio',
-          description:
-              'Редактор T-SQL, выполнение запросов, параметры и просмотр нескольких наборов результатов.',
-          stage: 'Этап 3 · Выполнение T-SQL',
-        ),
-      StudioSection.reports => const _PlaceholderPage(
-          icon: Icons.description_outlined,
-          title: 'Конструктор отчётов',
-          description:
-              'Макеты, полосы отчёта, элементы, группировки, предпросмотр и экспорт.',
-          stage: 'Этап 4 · Отчётный движок',
-        ),
-      StudioSection.library => const _PlaceholderPage(
-          icon: Icons.library_books_outlined,
-          title: 'Библиотека',
-          description:
-              'Сохранённые SQL-запросы, источники данных и шаблоны отчётов.',
-          stage: 'Этап 5 · Повторное использование',
-        ),
-    };
-  }
+
 }
 
 class _BrandMark extends StatelessWidget {
@@ -170,9 +179,10 @@ class _BrandMark extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.section});
+  const _TopBar({required this.section, required this.isConnected});
 
   final StudioSection section;
+  final bool isConnected;
 
   @override
   Widget build(BuildContext context) {
@@ -194,14 +204,14 @@ class _TopBar extends StatelessWidget {
                 ),
           ),
           const Spacer(),
-          const Icon(
+          Icon(
             Icons.circle,
             size: 9,
-            color: Color(0xFF94A3B8),
+            color: isConnected ? const Color(0xFF12B76A) : const Color(0xFF94A3B8),
           ),
           const SizedBox(width: 8),
           Text(
-            'Нет подключения',
+            isConnected ? 'Подключено к SQL Server' : 'Нет подключения',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: const Color(0xFF64748B),
                 ),
