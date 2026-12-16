@@ -52,8 +52,7 @@
 
 ## Следующие этапы
 
-1. Проверить локально `flutter analyze` и `flutter test` на Windows x64.
-2. Добавить защищённое хранение паролей через Windows Credential Manager или DPAPI.
-3. Ввести typed query parameters с типами ODBC, nullable и значениями по умолчанию.
-4. Реализовать multi-result ODBC adapter и обработчик GO.
-5. После стабилизации SQL слоя строить визуальный query builder и систему отчётов.
+1. Проверить локально `flutter analyze`, `flutter test` и сборку Windows x64 с установленными C++ ATL libraries.
+2. Ввести typed query parameters с типами ODBC, nullable и значениями по умолчанию.
+3. Реализовать multi-result ODBC adapter и обработчик GO.
+4. После стабилизации SQL слоя строить визуальный query builder и систему отчётов.
