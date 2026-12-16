@@ -72,8 +72,6 @@ class SqlServerConnectionService {
     return client.execute(sql, params: parameters);
   }
 
-
-
   Future<SqlQueryResult> executePreview(
     String sql, {
     List<dynamic>? parameters,

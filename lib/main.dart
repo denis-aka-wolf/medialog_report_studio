@@ -138,8 +138,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
       ),
     );
   }
-
-
 }
 
 class _BrandMark extends StatelessWidget {
@@ -207,7 +205,8 @@ class _TopBar extends StatelessWidget {
           Icon(
             Icons.circle,
             size: 9,
-            color: isConnected ? const Color(0xFF12B76A) : const Color(0xFF94A3B8),
+            color:
+                isConnected ? const Color(0xFF12B76A) : const Color(0xFF94A3B8),
           ),
           const SizedBox(width: 8),
           Text(

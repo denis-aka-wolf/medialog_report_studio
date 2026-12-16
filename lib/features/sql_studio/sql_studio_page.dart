@@ -79,9 +79,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               ),
               const Spacer(),
               FilledButton.icon(
-                onPressed: !widget.isConnected || _isExecuting
-                    ? null
-                    : _execute,
+                onPressed:
+                    !widget.isConnected || _isExecuting ? null : _execute,
                 icon: _isExecuting
                     ? const SizedBox(
                         width: 16,
@@ -218,7 +217,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     if (result.columns.isEmpty) {
       return const _ResultMessage(
         icon: Icons.check_circle_outline,
-        message: 'Запрос не вернул строк. Это может быть пустой SELECT или команда без результирующего набора.',
+        message:
+            'Запрос не вернул строк. Это может быть пустой SELECT или команда без результирующего набора.',
       );
     }
 

@@ -177,7 +177,8 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                               child: _field(
                                 controller: _serverController,
                                 label: 'Сервер или экземпляр',
-                                hint: r'Например: SERVER01 или SERVER01\SQLEXPRESS',
+                                hint:
+                                    r'Например: SERVER01 или SERVER01\SQLEXPRESS',
                                 validator: _required,
                               ),
                             ),
@@ -193,7 +194,9 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                                     return null;
                                   }
                                   final port = int.tryParse(value.trim());
-                                  if (port == null || port < 1 || port > 65535) {
+                                  if (port == null ||
+                                      port < 1 ||
+                                      port > 65535) {
                                     return '1–65535';
                                   }
                                   return null;
@@ -220,7 +223,8 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                               selected: _authentication ==
                                   SqlServerAuthentication.windows,
                               onSelected: (_) => setState(() {
-                                _authentication = SqlServerAuthentication.windows;
+                                _authentication =
+                                    SqlServerAuthentication.windows;
                               }),
                             ),
                             ChoiceChip(
@@ -323,7 +327,9 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                                     )
                                   : const Icon(Icons.link),
                               label: Text(
-                                _isBusy ? 'Подключение...' : 'Проверить и подключиться',
+                                _isBusy
+                                    ? 'Подключение...'
+                                    : 'Проверить и подключиться',
                               ),
                             ),
                             OutlinedButton.icon(
@@ -350,8 +356,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                             icon: Icons.check_circle_outline,
                             color: const Color(0xFF067647),
                             title: 'Подключение установлено',
-                            message:
-                                'Сервер: ${_connectionInfo!.serverName}\n'
+                            message: 'Сервер: ${_connectionInfo!.serverName}\n'
                                 'База данных: ${_connectionInfo!.databaseName}\n'
                                 'Учетная запись: ${_connectionInfo!.loginName}',
                           ),

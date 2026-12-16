@@ -13,7 +13,8 @@ void main() {
 
       final connectionString = profile.toConnectionString();
 
-      expect(connectionString, contains('DRIVER={ODBC Driver 18 for SQL Server}'));
+      expect(
+          connectionString, contains('DRIVER={ODBC Driver 18 for SQL Server}'));
       expect(connectionString, contains(r'SERVER=.\SQLEXPRESS'));
       expect(connectionString, contains('DATABASE=Medialog'));
       expect(connectionString, contains('Trusted_Connection=Yes'));
@@ -32,8 +33,7 @@ void main() {
         username: 'report_user',
       );
 
-      final connectionString =
-          profile.toConnectionString(password: 'secret');
+      final connectionString = profile.toConnectionString(password: 'secret');
 
       expect(connectionString, contains('SERVER=sql.example.local,1433'));
       expect(connectionString, contains('UID=report_user'));

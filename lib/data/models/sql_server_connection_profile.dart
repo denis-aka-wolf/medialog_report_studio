@@ -54,8 +54,7 @@ class SqlServerConnectionProfile {
     return '${_escapeValue(host)},$port';
   }
 
-  static String _escapeDriver(String value) =>
-      value.replaceAll('}', '}}');
+  static String _escapeDriver(String value) => value.replaceAll('}', '}}');
 
   static String _escapeValue(String value) {
     if (value.contains(';') || value.contains('}') || value.startsWith(' ')) {
