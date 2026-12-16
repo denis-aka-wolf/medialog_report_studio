@@ -174,14 +174,20 @@ class SqlServerConnectionService {
     required String schema,
     required String table,
   }) async {
+    // Use escaped Unicode string literals here instead of ODBC-bound
+    // parameters. Some SQL Server ODBC configurations reject the parameter
+    // descriptor precision generated for this metadata query (HY104).
+    final schemaLiteral = _sqlStringLiteral(schema);
+    final tableLiteral = _sqlStringLiteral(table);
+
     return execute(
       'SELECT COLUMN_NAME, DATA_TYPE, '
       'CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, '
       'NUMERIC_SCALE, IS_NULLABLE, ORDINAL_POSITION '
       'FROM INFORMATION_SCHEMA.COLUMNS '
-      'WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? '
+      'WHERE TABLE_SCHEMA = $schemaLiteral '
+      'AND TABLE_NAME = $tableLiteral '
       'ORDER BY ORDINAL_POSITION',
-      parameters: [schema, table],
     );
   }
 
@@ -200,6 +206,8 @@ class SqlServerConnectionService {
     }
     return client;
   }
+
+  String _sqlStringLiteral(String value) => "N'${value.replaceAll("'", "''")}'";
 
   String _stringValue(dynamic value) => value?.toString() ?? '';
 }
