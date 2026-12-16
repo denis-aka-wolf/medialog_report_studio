@@ -6,7 +6,7 @@ void main() {
     test('builds Windows authentication connection string', () {
       const profile = SqlServerConnectionProfile(
         name: 'Local SQL',
-        server: r'.\SQLEXPRESS',
+        server: r'.\\SQLEXPRESS',
         database: 'Medialog',
         authentication: SqlServerAuthentication.windows,
       );
@@ -14,8 +14,10 @@ void main() {
       final connectionString = profile.toConnectionString();
 
       expect(
-          connectionString, contains('DRIVER={ODBC Driver 18 for SQL Server}'));
-      expect(connectionString, contains(r'SERVER=.\SQLEXPRESS'));
+        connectionString,
+        contains('DRIVER={ODBC Driver 18 for SQL Server}'),
+      );
+      expect(connectionString, contains(r'SERVER=.\\SQLEXPRESS'));
       expect(connectionString, contains('DATABASE=Medialog'));
       expect(connectionString, contains('Trusted_Connection=Yes'));
       expect(connectionString, contains('Encrypt=Yes'));
@@ -52,6 +54,41 @@ void main() {
 
       expect(connectionString, contains('SERVER={sql;node}'));
       expect(connectionString, contains('DATABASE={db}}name}'));
+    });
+
+    test('serializes profile settings without a password', () {
+      const profile = SqlServerConnectionProfile(
+        id: 'profile-1',
+        name: 'Production',
+        server: 'sql.example.local',
+        database: 'Medialog',
+        authentication: SqlServerAuthentication.sqlServer,
+        username: 'report_user',
+      );
+
+      final json = profile.toJson();
+      final restored = SqlServerConnectionProfile.fromJson(json);
+
+      expect(restored.id, 'profile-1');
+      expect(restored.name, profile.name);
+      expect(restored.server, profile.server);
+      expect(restored.database, profile.database);
+      expect(restored.authentication, SqlServerAuthentication.sqlServer);
+      expect(restored.username, 'report_user');
+      expect(json.containsKey('password'), isFalse);
+    });
+
+    test('uses safe defaults for missing optional JSON fields', () {
+      final profile = SqlServerConnectionProfile.fromJson({
+        'name': 'Legacy',
+        'server': 'localhost',
+      });
+
+      expect(profile.authentication, SqlServerAuthentication.windows);
+      expect(profile.driver, 'ODBC Driver 18 for SQL Server');
+      expect(profile.encrypt, isTrue);
+      expect(profile.trustServerCertificate, isTrue);
+      expect(profile.connectionTimeoutSeconds, 15);
     });
   });
 }
