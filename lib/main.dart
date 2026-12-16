@@ -49,16 +49,20 @@ class _ReportStudioAppState extends State<ReportStudioApp> {
   }
 
   Future<void> _loadThemeMode() async {
-    final preferences = await SharedPreferences.getInstance();
-    final value = preferences.getString(_themePreferenceKey);
-    if (!mounted) return;
-    setState(() {
-      _themeMode = switch (value) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
-    });
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final value = preferences.getString(_themePreferenceKey);
+      if (!mounted) return;
+      setState(() {
+        _themeMode = switch (value) {
+          'light' => ThemeMode.light,
+          'dark' => ThemeMode.dark,
+          _ => ThemeMode.system,
+        };
+      });
+    } catch (_) {
+      // Keep the system theme if local preferences are unavailable.
+    }
   }
 
   Future<void> _setThemeMode(ThemeMode mode) async {
@@ -158,8 +162,12 @@ class _StudioHomePageState extends State<StudioHomePage> {
   }
 
   Future<void> _refreshWindowState() async {
-    final maximized = await windowManager.isMaximized();
-    if (mounted) setState(() => _isMaximized = maximized);
+    try {
+      final maximized = await windowManager.isMaximized();
+      if (mounted) setState(() => _isMaximized = maximized);
+    } catch (_) {
+      // Window state is unavailable in widget tests.
+    }
   }
 
   void _openSettings() => setState(() => _section = StudioSection.settings);
