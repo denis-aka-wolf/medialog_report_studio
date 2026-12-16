@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/sql_server_connection_profile.dart';
+import '../../data/services/sql_server_connection_profile_repository.dart';
 import '../../data/services/sql_server_connection_service.dart';
 
 class SqlServerConnectionPage extends StatefulWidget {
@@ -20,6 +21,8 @@ class SqlServerConnectionPage extends StatefulWidget {
 
 class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
   final _formKey = GlobalKey<FormState>();
+  final _profileRepository = SqlServerConnectionProfileRepository();
+
   final _nameController = TextEditingController(text: 'Основное подключение');
   final _serverController = TextEditingController();
   final _portController = TextEditingController();
@@ -29,13 +32,23 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  List<SqlServerConnectionProfile> _profiles = [];
+  String? _selectedProfileId;
   SqlServerAuthentication _authentication = SqlServerAuthentication.windows;
   bool _encrypt = true;
   bool _trustServerCertificate = true;
   bool _hidePassword = true;
   bool _isBusy = false;
+  bool _isLoadingProfiles = true;
   String? _error;
+  String? _storageError;
   SqlServerConnectionInfo? _connectionInfo;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfiles();
+  }
 
   @override
   void dispose() {
@@ -49,20 +62,34 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
     super.dispose();
   }
 
-  Future<void> _testConnection() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final portText = _portController.text.trim();
-    final port = portText.isEmpty ? null : int.tryParse(portText);
-    if (portText.isNotEmpty && port == null) {
-      setState(() => _error = 'Порт должен быть целым числом.');
-      return;
+  Future<void> _loadProfiles() async {
+    try {
+      final profiles = await _profileRepository.loadAll();
+      if (!mounted) return;
+      setState(() {
+        _profiles = profiles;
+        _isLoadingProfiles = false;
+        _storageError = null;
+      });
+      if (profiles.isNotEmpty) {
+        _selectProfile(profiles.first, updateState: true);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingProfiles = false;
+        _storageError = _formatError(error);
+      });
     }
+  }
 
-    final profile = SqlServerConnectionProfile(
+  SqlServerConnectionProfile _profileFromForm({String? id}) {
+    final portText = _portController.text.trim();
+    return SqlServerConnectionProfile(
+      id: id ?? '',
       name: _nameController.text.trim(),
       server: _serverController.text.trim(),
-      port: port,
+      port: portText.isEmpty ? null : int.parse(portText),
       database: _databaseController.text.trim().isEmpty
           ? null
           : _databaseController.text.trim(),
@@ -74,7 +101,127 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       encrypt: _encrypt,
       trustServerCertificate: _trustServerCertificate,
     );
+  }
 
+  void _selectProfile(
+    SqlServerConnectionProfile profile, {
+    bool updateState = false,
+  }) {
+    void apply() {
+      _selectedProfileId = profile.id;
+      _nameController.text = profile.name;
+      _serverController.text = profile.server;
+      _portController.text = profile.port?.toString() ?? '';
+      _databaseController.text = profile.database ?? '';
+      _driverController.text = profile.driver;
+      _authentication = profile.authentication;
+      _usernameController.text = profile.username ?? '';
+      _passwordController.clear();
+      _encrypt = profile.encrypt;
+      _trustServerCertificate = profile.trustServerCertificate;
+      _error = null;
+    }
+
+    if (updateState && mounted) {
+      setState(apply);
+    } else {
+      apply();
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final id = _selectedProfileId ??
+        DateTime.now().microsecondsSinceEpoch.toString();
+    final profile = _profileFromForm(id: id);
+    final updated = [..._profiles];
+    final index = updated.indexWhere((item) => item.id == id);
+
+    if (index >= 0) {
+      updated[index] = profile;
+    } else {
+      updated.add(profile);
+    }
+
+    try {
+      await _profileRepository.saveAll(updated);
+      if (!mounted) return;
+      setState(() {
+        _profiles = updated;
+        _selectedProfileId = id;
+        _storageError = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Профиль подключения сохранён.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _storageError = _formatError(error));
+    }
+  }
+
+  Future<void> _deleteSelectedProfile() async {
+    final id = _selectedProfileId;
+    if (id == null) return;
+
+    final profile = _profiles.where((item) => item.id == id).firstOrNull;
+    if (profile == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Удалить профиль?'),
+        content: Text('Профиль «${profile.name}» будет удалён с этого компьютера.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final updated = _profiles.where((item) => item.id != id).toList();
+    try {
+      await _profileRepository.saveAll(updated);
+      if (!mounted) return;
+      setState(() {
+        _profiles = updated;
+        _selectedProfileId = null;
+        _passwordController.clear();
+        _storageError = null;
+        _nameController.text = 'Новое подключение';
+        _serverController.clear();
+        _portController.clear();
+        _databaseController.clear();
+        _usernameController.clear();
+        _authentication = SqlServerAuthentication.windows;
+        _encrypt = true;
+        _trustServerCertificate = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _storageError = _formatError(error));
+    }
+  }
+
+  Future<void> _testConnection() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final portText = _portController.text.trim();
+    final port = portText.isEmpty ? null : int.tryParse(portText);
+    if (portText.isNotEmpty && (port == null || port < 1 || port > 65535)) {
+      setState(() => _error = 'Порт должен быть числом от 1 до 65535.');
+      return;
+    }
+
+    final profile = _profileFromForm();
     setState(() {
       _isBusy = true;
       _error = null;
@@ -151,6 +298,8 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                 style: TextStyle(color: Color(0xFF64748B)),
               ),
               const SizedBox(height: 20),
+              _buildSavedProfilesCard(),
+              const SizedBox(height: 14),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -177,8 +326,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                               child: _field(
                                 controller: _serverController,
                                 label: 'Сервер или экземпляр',
-                                hint:
-                                    r'Например: SERVER01 или SERVER01\SQLEXPRESS',
+                                hint: r'Например: SERVER01 или SERVER01\SQLEXPRESS',
                                 validator: _required,
                               ),
                             ),
@@ -194,9 +342,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                                     return null;
                                   }
                                   final port = int.tryParse(value.trim());
-                                  if (port == null ||
-                                      port < 1 ||
-                                      port > 65535) {
+                                  if (port == null || port < 1 || port > 65535) {
                                     return '1–65535';
                                   }
                                   return null;
@@ -220,26 +366,21 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                           children: [
                             ChoiceChip(
                               label: const Text('Проверка Windows'),
-                              selected: _authentication ==
-                                  SqlServerAuthentication.windows,
+                              selected: _authentication == SqlServerAuthentication.windows,
                               onSelected: (_) => setState(() {
-                                _authentication =
-                                    SqlServerAuthentication.windows;
+                                _authentication = SqlServerAuthentication.windows;
                               }),
                             ),
                             ChoiceChip(
                               label: const Text('Проверка SQL Server'),
-                              selected: _authentication ==
-                                  SqlServerAuthentication.sqlServer,
+                              selected: _authentication == SqlServerAuthentication.sqlServer,
                               onSelected: (_) => setState(() {
-                                _authentication =
-                                    SqlServerAuthentication.sqlServer;
+                                _authentication = SqlServerAuthentication.sqlServer;
                               }),
                             ),
                           ],
                         ),
-                        if (_authentication ==
-                            SqlServerAuthentication.sqlServer) ...[
+                        if (_authentication == SqlServerAuthentication.sqlServer) ...[
                           const SizedBox(height: 14),
                           Row(
                             children: [
@@ -259,12 +400,10 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                                     labelText: 'Пароль',
                                     border: const OutlineInputBorder(),
                                     suffixIcon: IconButton(
-                                      tooltip: _hidePassword
-                                          ? 'Показать пароль'
-                                          : 'Скрыть пароль',
-                                      onPressed: () => setState(
-                                        () => _hidePassword = !_hidePassword,
-                                      ),
+                                      tooltip: _hidePassword ? 'Показать пароль' : 'Скрыть пароль',
+                                      onPressed: () => setState(() {
+                                        _hidePassword = !_hidePassword;
+                                      }),
                                       icon: Icon(
                                         _hidePassword
                                             ? Icons.visibility_outlined
@@ -291,20 +430,19 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                         CheckboxListTile(
                           contentPadding: EdgeInsets.zero,
                           value: _encrypt,
-                          onChanged: (value) =>
-                              setState(() => _encrypt = value ?? true),
+                          onChanged: (value) => setState(() {
+                            _encrypt = value ?? true;
+                          }),
                           title: const Text('Использовать шифрование'),
                           controlAffinity: ListTileControlAffinity.leading,
                         ),
                         CheckboxListTile(
                           contentPadding: EdgeInsets.zero,
                           value: _trustServerCertificate,
-                          onChanged: (value) => setState(
-                            () => _trustServerCertificate = value ?? false,
-                          ),
-                          title: const Text(
-                            'Доверять сертификату сервера',
-                          ),
+                          onChanged: (value) => setState(() {
+                            _trustServerCertificate = value ?? false;
+                          }),
+                          title: const Text('Доверять сертификату сервера'),
                           subtitle: const Text(
                             'Отключает проверку цепочки сертификата. Для рабочей среды предпочтителен корректный сертификат SQL Server.',
                           ),
@@ -321,23 +459,20 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                                   ? const SizedBox(
                                       width: 16,
                                       height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
+                                      child: CircularProgressIndicator(strokeWidth: 2),
                                     )
                                   : const Icon(Icons.link),
-                              label: Text(
-                                _isBusy
-                                    ? 'Подключение...'
-                                    : 'Проверить и подключиться',
-                              ),
+                              label: Text(_isBusy ? 'Подключение...' : 'Проверить и подключиться'),
                             ),
                             OutlinedButton.icon(
-                              onPressed: _isBusy || _connectionInfo == null
-                                  ? null
-                                  : _disconnect,
+                              onPressed: _isBusy || _connectionInfo == null ? null : _disconnect,
                               icon: const Icon(Icons.link_off),
                               label: const Text('Отключиться'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: _isBusy ? null : _saveProfile,
+                              icon: const Icon(Icons.save_outlined),
+                              label: const Text('Сохранить профиль'),
                             ),
                           ],
                         ),
@@ -368,7 +503,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
               ),
               const SizedBox(height: 14),
               const Text(
-                'Пароль пока используется только в текущем сеансе и не сохраняется в профиле. Хранение учётных данных добавим отдельно с использованием защищённого хранилища Windows.',
+                'Сохранённые профили содержат только параметры подключения. Пароли не записываются в файл и запрашиваются при подключении.',
                 style: TextStyle(
                   color: Color(0xFF64748B),
                   fontSize: 12,
@@ -377,6 +512,76 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSavedProfilesCard() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Сохранённые подключения',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                if (_selectedProfileId != null)
+                  IconButton(
+                    tooltip: 'Удалить выбранный профиль',
+                    onPressed: _isBusy ? null : _deleteSelectedProfile,
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (_isLoadingProfiles)
+              const LinearProgressIndicator()
+            else if (_profiles.isEmpty)
+              const Text(
+                'Пока нет сохранённых профилей. Заполните параметры и нажмите «Сохранить профиль».',
+                style: TextStyle(color: Color(0xFF64748B)),
+              )
+            else
+              DropdownButtonFormField<String>(
+                value: _selectedProfileId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Выберите профиль',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final profile in _profiles)
+                    DropdownMenuItem(
+                      value: profile.id,
+                      child: Text(
+                        '${profile.name}  ·  ${profile.server}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (id) {
+                  if (id == null) return;
+                  final profile = _profiles.firstWhere((item) => item.id == id);
+                  setState(() => _selectProfile(profile));
+                },
+              ),
+            if (_storageError != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Ошибка хранения профилей: $_storageError',
+                style: const TextStyle(color: Color(0xFFB42318)),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -411,9 +616,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
   }
 
   String? _required(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Обязательное поле';
-    }
+    if (value == null || value.trim().isEmpty) return 'Обязательное поле';
     return null;
   }
 }
@@ -458,10 +661,7 @@ class _StatusPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                SelectableText(
-                  message,
-                  style: const TextStyle(height: 1.45),
-                ),
+                SelectableText(message, style: const TextStyle(height: 1.45)),
               ],
             ),
           ),
