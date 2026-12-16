@@ -29,7 +29,7 @@ class CopyableErrorPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final errorBackground = Color.alphaBlend(
-      scheme.error.withValues(alpha: 0.10),
+      scheme.error.withValues(alpha: 0.16),
       scheme.surfaceContainerLow,
     );
     final errorForeground = scheme.onSurface;
@@ -39,7 +39,7 @@ class CopyableErrorPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: errorBackground,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.error.withValues(alpha: 0.24)),
+        border: Border.all(color: scheme.error.withValues(alpha: 0.30)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,7 +81,7 @@ class CopyableErrorPanel extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 onPressed: () => _copy(context),
                 icon:
-                    Icon(Icons.copy, size: 18, color: scheme.onErrorContainer),
+                    Icon(Icons.copy, size: 18, color: scheme.onSurfaceVariant),
               ),
             ),
           SelectableText(
