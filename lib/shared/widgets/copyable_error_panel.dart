@@ -27,14 +27,15 @@ class CopyableErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = Color(0xFFB42318);
+    final color = Theme.of(context).colorScheme.error;
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(compact ? 10 : 14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF1F0),
+        color: scheme.errorContainer,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFFECACA)),
+        border: Border.all(color: scheme.error.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -42,14 +43,14 @@ class CopyableErrorPanel extends StatelessWidget {
           if (title != null || !compact)
             Row(
               children: [
-                const Icon(Icons.error_outline, color: color, size: 18),
+                Icon(Icons.error_outline, color: scheme.onErrorContainer, size: 18),
                 const SizedBox(width: 8),
                 if (title != null)
                   Expanded(
                     child: Text(
                       title!,
                       style: const TextStyle(
-                        color: color,
+                        color: scheme.onErrorContainer,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -71,13 +72,13 @@ class CopyableErrorPanel extends StatelessWidget {
                 tooltip: 'Скопировать весь текст ошибки',
                 visualDensity: VisualDensity.compact,
                 onPressed: () => _copy(context),
-                icon: const Icon(Icons.copy, size: 18, color: color),
+                icon: Icon(Icons.copy, size: 18, color: scheme.onErrorContainer),
               ),
             ),
           SelectableText(
             message,
             style: const TextStyle(
-              color: color,
+              color: scheme.onErrorContainer,
               fontFamily: 'Consolas',
               fontSize: 12,
               height: 1.45,
