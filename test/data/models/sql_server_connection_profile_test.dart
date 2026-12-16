@@ -6,7 +6,7 @@ void main() {
     test('builds Windows authentication connection string', () {
       const profile = SqlServerConnectionProfile(
         name: 'Local SQL',
-        server: r'.\\SQLEXPRESS',
+        server: r'.\SQLEXPRESS',
         database: 'Medialog',
         authentication: SqlServerAuthentication.windows,
       );
@@ -17,7 +17,7 @@ void main() {
         connectionString,
         contains('DRIVER={ODBC Driver 18 for SQL Server}'),
       );
-      expect(connectionString, contains(r'SERVER=.\\SQLEXPRESS'));
+      expect(connectionString, contains(r'SERVER=.\SQLEXPRESS'));
       expect(connectionString, contains('DATABASE=Medialog'));
       expect(connectionString, contains('Trusted_Connection=Yes'));
       expect(connectionString, contains('Encrypt=Yes'));
