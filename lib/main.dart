@@ -803,7 +803,11 @@ class _PlaceholderPage extends StatelessWidget {
                       color: Theme.of(context).colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(18),
                     ),
-                    child: Icon(icon, size: 32, color: Theme.of(context).colorScheme.primary),
+                    child: Icon(
+                      icon,
+                      size: 32,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                   const SizedBox(height: 22),
                   Text(
