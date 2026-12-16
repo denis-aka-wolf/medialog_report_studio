@@ -443,9 +443,11 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                     ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Подключение выполняется напрямую через Microsoft ODBC Driver for SQL Server.',
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 20),
               _buildSavedProfilesCard(),
@@ -702,7 +704,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Параметры профиля хранятся отдельно от пароля. Если включено запоминание, пароль сохраняется в защищённом хранилище Windows, а не в JSON.',
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -751,7 +753,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
             if (_isLoadingProfiles)
               const LinearProgressIndicator()
             else if (_profiles.isEmpty)
-              const Text(
+              Text(
                 'Пока нет сохранённых профилей. Заполните параметры и нажмите «Сохранить профиль».',
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
