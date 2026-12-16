@@ -221,7 +221,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final railColor = Theme.of(context).colorScheme.surface;
 
     return Scaffold(
