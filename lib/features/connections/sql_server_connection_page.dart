@@ -13,6 +13,8 @@ class SqlServerConnectionPage extends StatefulWidget {
     required this.onConnectionChanged,
     required this.onProfilesChanged,
     required this.onSelectedProfileChanged,
+    required this.onConnectionBusyChanged,
+    required this.onConnectionError,
     super.key,
   });
 
@@ -20,6 +22,8 @@ class SqlServerConnectionPage extends StatefulWidget {
   final ValueChanged<bool> onConnectionChanged;
   final ValueChanged<List<SqlServerConnectionProfile>> onProfilesChanged;
   final ValueChanged<String?> onSelectedProfileChanged;
+  final ValueChanged<bool> onConnectionBusyChanged;
+  final ValueChanged<String> onConnectionError;
 
   @override
   SqlServerConnectionPageState createState() =>
@@ -29,6 +33,18 @@ class SqlServerConnectionPage extends StatefulWidget {
 class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
   List<SqlServerConnectionProfile> get profiles => List.unmodifiable(_profiles);
   String? get selectedProfileId => _selectedProfileId;
+
+  Future<void> connect() async {
+    if (_isBusy || _selectedProfileId == null) return;
+    if (_authentication == SqlServerAuthentication.sqlServer &&
+        _passwordController.text.isEmpty) {
+      widget.onConnectionError(
+        'Для этого профиля не сохранён пароль. Откройте настройки подключения и введите пароль SQL Server.',
+      );
+      return;
+    }
+    await _testConnection();
+  }
 
   Future<void> selectProfileById(String id) async {
     final matches = _profiles.where((profile) => profile.id == id);
@@ -91,6 +107,16 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       widget.onProfilesChanged(_profiles);
       if (profiles.isNotEmpty) {
         await _selectProfile(profiles.first, updateState: true);
+        if (!mounted) return;
+
+        // Windows Authentication needs no stored secret. For SQL Server
+        // Authentication, auto-connect only when a password is available.
+        final canAutoConnect =
+            _authentication == SqlServerAuthentication.windows ||
+            _passwordController.text.isNotEmpty;
+        if (canAutoConnect) {
+          await _testConnection();
+        }
       }
     } catch (error) {
       if (!mounted) return;
@@ -323,6 +349,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       _error = null;
       _connectionInfo = null;
     });
+    widget.onConnectionBusyChanged(true);
 
     try {
       final password = _authentication == SqlServerAuthentication.sqlServer
@@ -356,10 +383,15 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       widget.onConnectionChanged(true);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = _formatError(error));
+      final message = _formatError(error);
+      setState(() => _error = message);
       widget.onConnectionChanged(false);
+      widget.onConnectionError(message);
     } finally {
-      if (mounted) setState(() => _isBusy = false);
+      if (mounted) {
+        setState(() => _isBusy = false);
+        widget.onConnectionBusyChanged(false);
+      }
     }
   }
 
