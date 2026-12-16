@@ -166,6 +166,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       _trustServerCertificate = true;
       _connectionInfo = null;
       _error = null;
+      _storageError = null;
     });
   }
 
@@ -684,10 +685,10 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                       ),
                     ),
                 ],
-                onChanged: (id) {
+                onChanged: (id) async {
                   if (id == null) return;
                   final profile = _profiles.firstWhere((item) => item.id == id);
-                  _selectProfile(profile, updateState: true);
+                  await _selectProfile(profile, updateState: true);
                 },
               ),
             if (_storageError != null) ...[
