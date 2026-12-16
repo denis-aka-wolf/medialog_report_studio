@@ -239,7 +239,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Выберите базу данных слева, чтобы переключить активную базу подключения '
             'и загрузить её таблицы, представления и колонки.',
             style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11),
