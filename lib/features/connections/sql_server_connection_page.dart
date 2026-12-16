@@ -156,8 +156,10 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
         await widget.service.disconnect();
       } catch (error) {
         if (mounted) {
-          setState(() => _error =
-              'Не удалось переключить профиль: ${_formatError(error)}');
+          setState(
+            () => _error =
+                'Не удалось переключить профиль: ${_formatError(error)}',
+          );
         }
         return;
       }
@@ -652,12 +654,15 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                                       width: 16,
                                       height: 16,
                                       child: CircularProgressIndicator(
-                                          strokeWidth: 2),
+                                        strokeWidth: 2,
+                                      ),
                                     )
                                   : const Icon(Icons.link),
-                              label: Text(_isBusy
-                                  ? 'Подключение...'
-                                  : 'Проверить и подключиться'),
+                              label: Text(
+                                _isBusy
+                                    ? 'Подключение...'
+                                    : 'Проверить и подключиться',
+                              ),
                             ),
                             OutlinedButton.icon(
                               onPressed: _isBusy || _connectionInfo == null
@@ -752,7 +757,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
               )
             else
               DropdownButtonFormField<String>(
-                value: _selectedProfileId,
+                initialValue: _selectedProfileId,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Выберите профиль',
