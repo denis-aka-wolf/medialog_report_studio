@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/widgets/copyable_error_panel.dart';
+
 import '../../data/models/sql_query_result.dart';
 import '../../data/services/sql_server_connection_service.dart';
 
@@ -186,22 +188,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     }
 
     if (_error != null) {
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFF1F0),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFFECACA)),
-        ),
-        child: SingleChildScrollView(
-          child: SelectableText(
-            _error!,
-            style: const TextStyle(
-              color: Color(0xFFB42318),
-              fontFamily: 'Consolas',
-              fontSize: 12,
-            ),
-          ),
+      return SingleChildScrollView(
+        child: CopyableErrorPanel(
+          title: 'Ошибка выполнения SQL',
+          message: _error!,
         ),
       );
     }
