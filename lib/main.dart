@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'data/services/sql_server_connection_service.dart';
 import 'features/connections/sql_server_connection_page.dart';
+import 'features/sql_studio/sql_studio_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -113,12 +114,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
               'Структура сервера, базы данных, схемы, таблицы, представления и колонки.',
           stage: 'Этап 2 · Метаданные SQL Server',
         ),
-      StudioSection.query => const _PlaceholderPage(
-          icon: Icons.code,
-          title: 'SQL Studio',
-          description:
-              'Редактор T-SQL, выполнение запросов, параметры и просмотр нескольких наборов результатов.',
-          stage: 'Этап 3 · Выполнение T-SQL',
+      StudioSection.query => SqlStudioPage(
+          service: _connectionService,
+          isConnected: _isConnected,
         ),
       StudioSection.reports => const _PlaceholderPage(
           icon: Icons.description_outlined,
