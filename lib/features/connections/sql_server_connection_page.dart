@@ -11,18 +11,30 @@ class SqlServerConnectionPage extends StatefulWidget {
   const SqlServerConnectionPage({
     required this.service,
     required this.onConnectionChanged,
+    required this.onProfilesChanged,
+    required this.onSelectedProfileChanged,
     super.key,
   });
 
   final SqlServerConnectionService service;
   final ValueChanged<bool> onConnectionChanged;
+  final ValueChanged<List<SqlServerConnectionProfile>> onProfilesChanged;
+  final ValueChanged<String?> onSelectedProfileChanged;
 
   @override
-  State<SqlServerConnectionPage> createState() =>
-      _SqlServerConnectionPageState();
+  SqlServerConnectionPageState createState() =>
+      SqlServerConnectionPageState();
 }
 
-class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
+class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
+  List<SqlServerConnectionProfile> get profiles => List.unmodifiable(_profiles);
+  String? get selectedProfileId => _selectedProfileId;
+
+  Future<void> selectProfileById(String id) async {
+    final matches = _profiles.where((profile) => profile.id == id);
+    if (matches.isEmpty) return;
+    await _selectProfile(matches.first, updateState: true);
+  }
   final _formKey = GlobalKey<FormState>();
   final _profileRepository = SqlServerConnectionProfileRepository();
   final _passwordVault = SqlServerPasswordVault();
@@ -76,6 +88,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
         _isLoadingProfiles = false;
         _storageError = null;
       });
+      widget.onProfilesChanged(_profiles);
       if (profiles.isNotEmpty) {
         await _selectProfile(profiles.first, updateState: true);
       }
@@ -134,6 +147,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       apply();
     }
 
+    widget.onSelectedProfileChanged(profile.id);
     if (profile.authentication == SqlServerAuthentication.sqlServer) {
       try {
         final savedPassword = await _passwordVault.readPassword(profile.id);
@@ -204,6 +218,8 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
         _selectedProfileId = id;
         _storageError = null;
       });
+      widget.onProfilesChanged(_profiles);
+      widget.onSelectedProfileChanged(id);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Профиль подключения сохранён.')),
       );
@@ -261,6 +277,8 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
         _encrypt = true;
         _trustServerCertificate = true;
       });
+      widget.onProfilesChanged(_profiles);
+      widget.onSelectedProfileChanged(null);
     } catch (error) {
       if (!mounted) return;
       setState(() => _storageError = _formatError(error));
