@@ -429,7 +429,7 @@ class _ObjectList extends StatelessWidget {
               final escapedTable = table.replaceAll(']', ']]');
               final limit = action == 'select1000' ? 1000 : 1;
               onOpenQuery(
-                'SELECT TOP ($limit) *\\n'
+                'SELECT TOP ($limit) *\n'
                 'FROM [$escapedSchema].[$escapedTable];',
               );
             },
