@@ -1,6 +1,7 @@
 import 'package:dart_odbc/dart_odbc.dart';
 
 import '../models/sql_server_connection_profile.dart';
+import '../models/sql_query_result.dart';
 
 class SqlServerConnectionInfo {
   const SqlServerConnectionInfo({
@@ -71,6 +72,47 @@ class SqlServerConnectionService {
     return client.execute(sql, params: parameters);
   }
 
+
+
+  Future<SqlQueryResult> executePreview(
+    String sql, {
+    List<dynamic>? parameters,
+    int maxRows = 500,
+  }) async {
+    if (maxRows < 1) {
+      throw ArgumentError.value(maxRows, 'maxRows', 'Must be greater than 0.');
+    }
+
+    final stopwatch = Stopwatch()..start();
+    final cursor = await _requireClient().executeCursor(
+      sql,
+      params: parameters,
+    );
+    final rows = <Map<String, dynamic>>[];
+    var truncated = false;
+
+    try {
+      while (rows.length < maxRows) {
+        final result = await cursor.next();
+        if (result is CursorDone) break;
+        if (result is CursorItem) rows.add(result.value);
+      }
+
+      if (rows.length == maxRows) {
+        final next = await cursor.next();
+        truncated = next is CursorItem;
+      }
+    } finally {
+      await cursor.close();
+      stopwatch.stop();
+    }
+
+    return SqlQueryResult.fromRows(
+      rows,
+      elapsed: stopwatch.elapsed,
+      truncated: truncated,
+    );
+  }
 
   Future<String> getCurrentDatabase() async {
     final rows = await execute('SELECT DB_NAME() AS database_name');
