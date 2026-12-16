@@ -8,11 +8,13 @@ class DatabaseExplorerPage extends StatefulWidget {
   const DatabaseExplorerPage({
     required this.service,
     required this.isConnected,
+    required this.onOpenQuery,
     super.key,
   });
 
   final SqlServerConnectionService service;
   final bool isConnected;
+  final ValueChanged<String> onOpenQuery;
 
   @override
   State<DatabaseExplorerPage> createState() => _DatabaseExplorerPageState();
@@ -229,6 +231,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     selectedTable: _selectedTable,
                     valueOf: _value,
                     onSelect: _selectTable,
+                    onOpenQuery: widget.onOpenQuery,
                     searchText: _objectSearch,
                     onSearchChanged: (value) =>
                         setState(() => _objectSearch = value),
@@ -343,6 +346,7 @@ class _ObjectList extends StatelessWidget {
     required this.selectedTable,
     required this.valueOf,
     required this.onSelect,
+    required this.onOpenQuery,
     required this.searchText,
     required this.onSearchChanged,
   });
@@ -352,6 +356,7 @@ class _ObjectList extends StatelessWidget {
   final String? selectedTable;
   final dynamic Function(Map<String, dynamic>, String) valueOf;
   final void Function(String schema, String table) onSelect;
+  final ValueChanged<String> onOpenQuery;
   final String searchText;
   final ValueChanged<String> onSearchChanged;
 
@@ -383,23 +388,69 @@ class _ObjectList extends StatelessWidget {
           final type = valueOf(row, 'TABLE_TYPE')?.toString() ?? '';
           final selected = schema == selectedSchema && table == selectedTable;
 
-          return ListTile(
-            dense: true,
-            selected: selected,
-            selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
-            leading: Icon(
-              type.toUpperCase().contains('VIEW')
-                  ? Icons.visibility_outlined
-                  : Icons.table_chart_outlined,
-              size: 18,
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onSecondaryTapDown: (details) async {
+              final action = await showMenu<String>(
+                context: context,
+                position: RelativeRect.fromLTRB(
+                  details.globalPosition.dx,
+                  details.globalPosition.dy,
+                  MediaQuery.of(context).size.width -
+                      details.globalPosition.dx,
+                  MediaQuery.of(context).size.height -
+                      details.globalPosition.dy,
+                ),
+                items: const [
+                  PopupMenuItem(
+                    value: 'select1000',
+                    child: Row(
+                      children: [
+                        Icon(Icons.table_rows_outlined, size: 18),
+                        SizedBox(width: 10),
+                        Text('Выбрать первые 1000'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'edit1',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined, size: 18),
+                        SizedBox(width: 10),
+                        Text('Изменить первые 1'),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+              if (action == null) return;
+              final escapedSchema = schema.replaceAll(']', ']]');
+              final escapedTable = table.replaceAll(']', ']]');
+              final limit = action == 'select1000' ? 1000 : 1;
+              onOpenQuery(
+                'SELECT TOP ($limit) *\\n'
+                'FROM [$escapedSchema].[$escapedTable];',
+              );
+            },
+            child: ListTile(
+              dense: true,
+              selected: selected,
+              selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
+              leading: Icon(
+                type.toUpperCase().contains('VIEW')
+                    ? Icons.visibility_outlined
+                    : Icons.table_chart_outlined,
+                size: 18,
+              ),
+              title: Text(
+                table,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12),
+              ),
+              subtitle: Text(schema, style: const TextStyle(fontSize: 10)),
+              onTap: () => onSelect(schema, table),
             ),
-            title: Text(
-              table,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12),
-            ),
-            subtitle: Text(schema, style: const TextStyle(fontSize: 10)),
-            onTap: () => onSelect(schema, table),
           );
         },
       ),
