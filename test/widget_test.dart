@@ -9,7 +9,7 @@ void main() {
     await tester.pumpWidget(const ReportStudioApp());
     await tester.pump();
 
-    expect(find.text('Medialog Report Studio'), findsOneWidget);
+    expect(find.byIcon(Icons.insert_chart_outlined_rounded), findsOneWidget);
     expect(find.text('Обозреватель БД'), findsWidgets);
     expect(
       find.text('Сначала установите подключение к SQL Server.'),
