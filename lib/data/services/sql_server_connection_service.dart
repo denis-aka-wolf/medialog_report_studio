@@ -132,7 +132,8 @@ class SqlServerConnectionService {
   Future<void> switchDatabase(String database) async {
     final name = database.trim();
     if (name.isEmpty) {
-      throw ArgumentError.value(database, 'database', 'Database name is empty.');
+      throw ArgumentError.value(
+          database, 'database', 'Database name is empty.');
     }
 
     // SQL identifiers cannot be passed as ODBC parameters. Escape closing

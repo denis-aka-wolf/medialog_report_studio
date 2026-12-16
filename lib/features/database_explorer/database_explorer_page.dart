@@ -298,9 +298,8 @@ class _DatabaseList extends StatelessWidget {
             subtitle: Text(state, style: const TextStyle(fontSize: 10)),
             selectedTileColor: const Color(0xFFEFF4FF),
             enabled: !isLoading && state.toUpperCase() == 'ONLINE',
-            onTap: state.toUpperCase() == 'ONLINE'
-                ? () => onSelect(name)
-                : null,
+            onTap:
+                state.toUpperCase() == 'ONLINE' ? () => onSelect(name) : null,
           );
         },
       ),
