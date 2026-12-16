@@ -429,11 +429,13 @@ class _CustomTitleBar extends StatelessWidget {
             width: 210,
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
-                value: profiles.any((profile) => profile.id == selectedProfileId)
-                    ? selectedProfileId
-                    : null,
+                value:
+                    profiles.any((profile) => profile.id == selectedProfileId)
+                        ? selectedProfileId
+                        : null,
                 isExpanded: true,
-                hint: const Text('Выбрать профиль', overflow: TextOverflow.ellipsis),
+                hint: const Text('Выбрать профиль',
+                    overflow: TextOverflow.ellipsis),
                 icon: const Icon(Icons.expand_more),
                 items: [
                   for (final profile in profiles)
@@ -586,7 +588,8 @@ class _AppearanceSettings extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Оформление', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text('Оформление',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
                     Text(
                       'Выберите тему интерфейса приложения',
                       style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),

@@ -26,8 +26,7 @@ class SqlServerConnectionPage extends StatefulWidget {
   final ValueChanged<String> onConnectionError;
 
   @override
-  SqlServerConnectionPageState createState() =>
-      SqlServerConnectionPageState();
+  SqlServerConnectionPageState createState() => SqlServerConnectionPageState();
 }
 
 class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
@@ -51,6 +50,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
     if (matches.isEmpty) return;
     await _selectProfile(matches.first, updateState: true);
   }
+
   final _formKey = GlobalKey<FormState>();
   final _profileRepository = SqlServerConnectionProfileRepository();
   final _passwordVault = SqlServerPasswordVault();
@@ -113,7 +113,7 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
         // Authentication, auto-connect only when a password is available.
         final canAutoConnect =
             _authentication == SqlServerAuthentication.windows ||
-            _passwordController.text.isNotEmpty;
+                _passwordController.text.isNotEmpty;
         if (canAutoConnect) {
           await _testConnection();
         }
