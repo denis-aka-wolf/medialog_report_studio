@@ -9,11 +9,15 @@ class SqlStudioPage extends StatefulWidget {
   const SqlStudioPage({
     required this.service,
     required this.isConnected,
+    required this.initialQuery,
+    required this.queryRequestId,
     super.key,
   });
 
   final SqlServerConnectionService service;
   final bool isConnected;
+  final String? initialQuery;
+  final int queryRequestId;
 
   @override
   State<SqlStudioPage> createState() => _SqlStudioPageState();
@@ -30,6 +34,22 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   bool _isExecuting = false;
   String? _error;
   SqlQueryResult? _result;
+
+  @override
+  void didUpdateWidget(covariant SqlStudioPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.queryRequestId != oldWidget.queryRequestId &&
+        widget.initialQuery != null) {
+      _sqlController.value = TextEditingValue(
+        text: widget.initialQuery!,
+        selection: TextSelection.collapsed(
+          offset: widget.initialQuery!.length,
+        ),
+      );
+      _error = null;
+      _result = null;
+    }
+  }
 
   @override
   void dispose() {
