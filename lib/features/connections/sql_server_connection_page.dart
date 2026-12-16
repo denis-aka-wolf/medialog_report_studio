@@ -753,7 +753,9 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
             else if (_profiles.isEmpty)
               const Text(
                 'Пока нет сохранённых профилей. Заполните параметры и нажмите «Сохранить профиль».',
-                style: TextStyle(color: Color(0xFF64748B)),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               )
             else
               DropdownButtonFormField<String>(
