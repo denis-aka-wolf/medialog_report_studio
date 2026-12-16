@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 
 import '../../shared/widgets/copyable_error_panel.dart';
@@ -7,16 +6,13 @@ import '../../shared/widgets/copyable_error_panel.dart';
 import '../../data/models/sql_query_result.dart';
 import '../../data/services/sql_server_connection_service.dart';
 
-enum TableSelectionBehavior { selectedOnly, selectTop1000, insertAtCursor }
-
-const _tableSelectionBehaviorKey = 'sql_studio.table_selection_behavior';
-
 class SqlStudioPage extends StatefulWidget {
   const SqlStudioPage({
     required this.service,
     required this.isConnected,
     required this.initialQuery,
     required this.queryRequestId,
+    required this.onDatabaseChanged,
     super.key,
   });
 
@@ -24,6 +20,7 @@ class SqlStudioPage extends StatefulWidget {
   final bool isConnected;
   final String? initialQuery;
   final int queryRequestId;
+  final ValueChanged<String> onDatabaseChanged;
 
   @override
   State<SqlStudioPage> createState() => _SqlStudioPageState();
@@ -39,177 +36,75 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
   bool _isExecuting = false;
   String? _error;
-  List<Map<String, dynamic>> _tables = const [];
-  String? _selectedTableKey;
-  TableSelectionBehavior _tableSelectionBehavior =
-      TableSelectionBehavior.selectTop1000;
+  List<Map<String, dynamic>> _databases = const [];
+  String _currentDatabase = '';
+  bool _isChangingDatabase = false;
   SqlQueryResult? _result;
 
   @override
   void initState() {
     super.initState();
-    _loadTableSelectionBehavior();
-    if (widget.isConnected) _loadTables();
+    if (widget.isConnected) _loadDatabases();
   }
 
-  Future<void> _loadTableSelectionBehavior() async {
+  String _databaseName(Map<String, dynamic> row) {
+    for (final entry in row.entries) {
+      if (entry.key.toLowerCase() == 'name') {
+        return entry.value?.toString() ?? '';
+      }
+    }
+    return '';
+  }
+
+  Future<void> _loadDatabases() async {
     try {
-      final preferences = await SharedPreferences.getInstance();
-      final value = preferences.getString(_tableSelectionBehaviorKey);
+      final currentDatabase = await widget.service.getCurrentDatabase();
+      final databases = await widget.service.getDatabases();
       if (!mounted) return;
       setState(() {
-        _tableSelectionBehavior = TableSelectionBehavior.values.firstWhere(
-          (behavior) => behavior.name == value,
-          orElse: () => TableSelectionBehavior.selectTop1000,
-        );
+        _currentDatabase = currentDatabase;
+        _databases = databases;
       });
-    } catch (_) {
-      // Keep the default behavior when preferences are unavailable.
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
     }
   }
 
-  Future<void> _saveTableSelectionBehavior(
-    TableSelectionBehavior behavior,
-  ) async {
-    setState(() => _tableSelectionBehavior = behavior);
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(_tableSelectionBehaviorKey, behavior.name);
-  }
+  Future<void> _selectDatabase(String? database) async {
+    if (database == null ||
+        database == _currentDatabase ||
+        _isChangingDatabase ||
+        !widget.isConnected) {
+      return;
+    }
 
-  Future<void> _loadTables() async {
+    setState(() {
+      _isChangingDatabase = true;
+      _error = null;
+      _result = null;
+    });
+
     try {
-      final tables = await widget.service.getTables();
+      await widget.service.switchDatabase(database);
+      final currentDatabase = await widget.service.getCurrentDatabase();
       if (!mounted) return;
-      setState(() {
-        _tables = tables;
-        if (!_tables.any((table) => _tableKey(table) == _selectedTableKey)) {
-          _selectedTableKey = null;
-        }
-      });
-    } catch (_) {
-      if (mounted) setState(() => _tables = const []);
+      setState(() => _currentDatabase = currentDatabase);
+      widget.onDatabaseChanged(currentDatabase);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _isChangingDatabase = false);
     }
-  }
-
-  String _tableKey(Map<String, dynamic> table) =>
-      '${table['TABLE_SCHEMA']}.${table['TABLE_NAME']}';
-
-  void _selectTable(String? key) {
-    if (key == null) return;
-    final table = _tables.firstWhere((item) => _tableKey(item) == key);
-    final schema = table['TABLE_SCHEMA'].toString();
-    final name = table['TABLE_NAME'].toString();
-    final qualifiedName = '[${schema.replaceAll(']', ']]')}].'
-        '[${name.replaceAll(']', ']]')}]';
-    setState(() => _selectedTableKey = key);
-
-    switch (_tableSelectionBehavior) {
-      case TableSelectionBehavior.selectedOnly:
-        break;
-      case TableSelectionBehavior.selectTop1000:
-        final query = 'SELECT TOP (1000) * FROM $qualifiedName;';
-        _sqlController.value = TextEditingValue(
-          text: query,
-          selection: TextSelection.collapsed(offset: query.length),
-        );
-        _error = null;
-        _result = null;
-        break;
-      case TableSelectionBehavior.insertAtCursor:
-        final selection = _sqlController.selection;
-        final start =
-            selection.start < 0 ? _sqlController.text.length : selection.start;
-        final end = selection.end < 0 ? start : selection.end;
-        final text =
-            _sqlController.text.replaceRange(start, end, qualifiedName);
-        _sqlController.value = TextEditingValue(
-          text: text,
-          selection:
-              TextSelection.collapsed(offset: start + qualifiedName.length),
-        );
-    }
-  }
-
-  Future<void> _showSettings() async {
-    var selected = _tableSelectionBehavior;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Настройки SQL Studio'),
-          content: SizedBox(
-            width: 460,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('При выборе таблицы в заголовке'),
-                const SizedBox(height: 12),
-                RadioGroup<TableSelectionBehavior>(
-                  groupValue: selected,
-                  onChanged: (value) {
-                    if (value != null) {
-                      setDialogState(() => selected = value);
-                    }
-                  },
-                  child: const Column(
-                    children: [
-                      RadioListTile<TableSelectionBehavior>(
-                        value: TableSelectionBehavior.selectedOnly,
-                        title: Text('А. Только менять выбранную таблицу'),
-                        subtitle:
-                            Text('SQL-запрос остаётся без изменений.'),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      RadioListTile<TableSelectionBehavior>(
-                        value: TableSelectionBehavior.selectTop1000,
-                        title: Text('Б. Подставлять SELECT TOP (1000)'),
-                        subtitle: Text(
-                          'Заменять текст редактора готовым запросом.',
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      RadioListTile<TableSelectionBehavior>(
-                        value: TableSelectionBehavior.insertAtCursor,
-                        title: Text(
-                          'В. Вставлять имя таблицы в позицию курсора',
-                        ),
-                        subtitle: Text(
-                          'Вставляется полное имя [schema].[table].',
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Отмена'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                await _saveTableSelectionBehavior(selected);
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-              },
-              child: const Text('Сохранить'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   @override
   void didUpdateWidget(covariant SqlStudioPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isConnected && !oldWidget.isConnected) _loadTables();
+    if (widget.isConnected && !oldWidget.isConnected) _loadDatabases();
     if (!widget.isConnected && oldWidget.isConnected) {
-      _tables = const [];
-      _selectedTableKey = null;
+      _databases = const [];
+      _currentDatabase = '';
+      _isChangingDatabase = false;
     }
     if (widget.queryRequestId != oldWidget.queryRequestId &&
         widget.initialQuery != null) {
@@ -288,32 +183,45 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                   width: 250,
                   height: 38,
                   child: DropdownButtonFormField<String>(
-                    key: ValueKey(_selectedTableKey),
-                    initialValue: _selectedTableKey,
+                    key: ValueKey(_currentDatabase),
+                    initialValue: _currentDatabase.isEmpty
+                        ? null
+                        : _currentDatabase,
                     isExpanded: true,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
-                      contentPadding:
-                          EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      hintText: 'Выбрать таблицу',
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      hintText: 'Выбрать базу данных',
+                      suffixIcon: _isChangingDatabase
+                          ? const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                          : null,
                     ),
                     items: [
-                      for (final table in _tables)
+                      for (final database in _databases)
                         DropdownMenuItem<String>(
-                          value: _tableKey(table),
+                          value: _databaseName(database),
                           child: Text(
-                            _tableKey(table),
+                            _databaseName(database),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                     ],
-                    onChanged: widget.isConnected ? _selectTable : null,
+                    onChanged: widget.isConnected && !_isChangingDatabase
+                        ? _selectDatabase
+                        : null,
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Настройки SQL Studio',
-                  onPressed: _showSettings,
-                  icon: const Icon(Icons.settings_outlined),
                 ),
                 const SizedBox(width: 8),
                 FilledButton.icon(
