@@ -79,21 +79,71 @@ class _ReportStudioAppState extends State<ReportStudioApp> {
   }
 
   ThemeData _buildTheme(Brightness brightness) {
-    const seedColor = Color(0xFF2563EB);
+    const seedColor = Color(0xFF4F8DF7);
     final isDark = brightness == Brightness.dark;
+    final scheme = ColorScheme.fromSeed(
+      seedColor: seedColor,
+      brightness: brightness,
+    ).copyWith(
+      surface: isDark ? const Color(0xFF1B2432) : const Color(0xFFFFFFFF),
+      onSurface: isDark ? const Color(0xFFE6EDF7) : const Color(0xFF182230),
+      outline: isDark ? const Color(0xFF3A485B) : const Color(0xFFD8E0EA),
+      outlineVariant: isDark ? const Color(0xFF2D394A) : const Color(0xFFE8EDF3),
+      surfaceContainerLowest:
+          isDark ? const Color(0xFF111927) : const Color(0xFFFFFFFF),
+      surfaceContainerLow:
+          isDark ? const Color(0xFF1B2432) : const Color(0xFFF9FAFC),
+      surfaceContainer:
+          isDark ? const Color(0xFF222E3E) : const Color(0xFFF2F5F9),
+      surfaceContainerHigh:
+          isDark ? const Color(0xFF293649) : const Color(0xFFEAF0F6),
+      surfaceContainerHighest:
+          isDark ? const Color(0xFF334258) : const Color(0xFFE2EAF2),
+    );
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: seedColor,
-        brightness: brightness,
-      ),
+      colorScheme: scheme,
       scaffoldBackgroundColor:
-          isDark ? const Color(0xFF111827) : const Color(0xFFF6F8FC),
+          isDark ? const Color(0xFF121A26) : const Color(0xFFF3F6FA),
+      canvasColor: scheme.surface,
+      cardColor: scheme.surface,
+      dividerColor: scheme.outlineVariant,
       appBarTheme: AppBarTheme(
-        backgroundColor: isDark ? const Color(0xFF1F2937) : Colors.white,
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: scheme.surface,
+        indicatorColor: scheme.primaryContainer,
+        selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer),
+        selectedLabelTextStyle: TextStyle(
+          color: scheme.onSurface,
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+        unselectedLabelTextStyle: TextStyle(color: scheme.onSurfaceVariant),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surfaceContainerLowest,
+        labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+        hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+        border: OutlineInputBorder(
+          borderSide: BorderSide(color: scheme.outline),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderSide: BorderSide(color: scheme.outline),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+          borderRadius: BorderRadius.circular(8),
+        ),
       ),
     );
   }
@@ -172,7 +222,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final railColor = isDark ? const Color(0xFF1F2937) : Colors.white;
+    final railColor = Theme.of(context).colorScheme.surface;
 
     return Scaffold(
       body: Column(
@@ -345,7 +395,7 @@ class _CustomTitleBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final border = isDark ? const Color(0xFF374151) : const Color(0xFFE5EAF2);
+    final border = theme.colorScheme.outlineVariant;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -353,7 +403,7 @@ class _CustomTitleBar extends StatelessWidget {
         return Container(
           height: 58,
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1F2937) : Colors.white,
+            color: theme.colorScheme.surface,
             border: Border(bottom: BorderSide(color: border)),
           ),
           child: Row(
@@ -604,7 +654,7 @@ class _WindowButton extends StatelessWidget {
         onPressed: onPressed,
         style: IconButton.styleFrom(
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-          foregroundColor: isClose ? const Color(0xFFB42318) : null,
+          foregroundColor: isClose ? Theme.of(context).colorScheme.error : null,
         ),
         icon: Icon(icon, size: 17),
       ),
@@ -749,10 +799,10 @@ class _PlaceholderPage extends StatelessWidget {
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFF4FF),
+                      color: Theme.of(context).colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(18),
                     ),
-                    child: Icon(icon, size: 32, color: const Color(0xFF2563EB)),
+                    child: Icon(icon, size: 32, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(height: 22),
                   Text(
@@ -767,14 +817,14 @@ class _PlaceholderPage extends StatelessWidget {
                     description,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: const Color(0xFF64748B),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           height: 1.5,
                         ),
                   ),
                   const SizedBox(height: 24),
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: Theme.of(context).colorScheme.surfaceContainer,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Padding(
