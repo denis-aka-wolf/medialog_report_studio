@@ -116,14 +116,15 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         break;
       case TableSelectionBehavior.insertAtCursor:
         final selection = _sqlController.selection;
-        final start = selection.start < 0
-            ? _sqlController.text.length
-            : selection.start;
+        final start =
+            selection.start < 0 ? _sqlController.text.length : selection.start;
         final end = selection.end < 0 ? start : selection.end;
-        final text = _sqlController.text.replaceRange(start, end, qualifiedName);
+        final text =
+            _sqlController.text.replaceRange(start, end, qualifiedName);
         _sqlController.value = TextEditingValue(
           text: text,
-          selection: TextSelection.collapsed(offset: start + qualifiedName.length),
+          selection:
+              TextSelection.collapsed(offset: start + qualifiedName.length),
         );
     }
   }
@@ -156,15 +157,18 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                   groupValue: selected,
                   onChanged: (value) => setDialogState(() => selected = value!),
                   title: const Text('Б. Подставлять SELECT TOP (1000)'),
-                  subtitle: const Text('Заменять текст редактора готовым запросом.'),
+                  subtitle:
+                      const Text('Заменять текст редактора готовым запросом.'),
                   contentPadding: EdgeInsets.zero,
                 ),
                 RadioListTile<TableSelectionBehavior>(
                   value: TableSelectionBehavior.insertAtCursor,
                   groupValue: selected,
                   onChanged: (value) => setDialogState(() => selected = value!),
-                  title: const Text('В. Вставлять имя таблицы в позицию курсора'),
-                  subtitle: const Text('Вставляется полное имя [schema].[table].'),
+                  title:
+                      const Text('В. Вставлять имя таблицы в позицию курсора'),
+                  subtitle:
+                      const Text('Вставляется полное имя [schema].[table].'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ],
@@ -248,7 +252,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Focus(
       onKeyEvent: (node, event) {
-        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.f5) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.f5) {
           _execute();
           return KeyEventResult.handled;
         }
@@ -257,147 +262,150 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Text(
-                'SQL-запрос',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const Spacer(),
-              SizedBox(
-                width: 250,
-                height: 38,
-                child: DropdownButtonFormField<String>(
-                  key: ValueKey(_selectedTableKey),
-                  initialValue: _selectedTableKey,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    hintText: 'Выбрать таблицу',
-                  ),
-                  items: [
-                    for (final table in _tables)
-                      DropdownMenuItem<String>(
-                        value: _tableKey(table),
-                        child: Text(
-                          _tableKey(table),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: widget.isConnected ? _selectTable : null,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Настройки SQL Studio',
-                onPressed: _showSettings,
-                icon: const Icon(Icons.settings_outlined),
-              ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                onPressed:
-                    !widget.isConnected || _isExecuting ? null : _execute,
-                icon: _isExecuting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.play_arrow),
-                label: Text(_isExecuting ? 'Выполнение...' : 'Выполнить (F5)'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            flex: 5,
-            child: Container(
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF0D1522) : const Color(0xFF172235),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isDark
-                      ? const Color(0xFF34445A)
-                      : const Color(0xFF293548),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: TextField(
-                controller: _sqlController,
-                enabled: widget.isConnected && !_isExecuting,
-                expands: true,
-                minLines: null,
-                maxLines: null,
-                keyboardType: TextInputType.multiline,
-                textAlignVertical: TextAlignVertical.top,
-                style: const TextStyle(
-                  color: Color(0xFFE8EEF7),
-                  fontFamily: 'Consolas',
-                  fontSize: 14,
-                  height: 1.5,
-                ),
-                cursorColor: const Color(0xFF60A5FA),
-                decoration: const InputDecoration(
-                  contentPadding: EdgeInsets.all(18),
-                  border: InputBorder.none,
-                  hintText: 'Введите T-SQL...',
-                  hintStyle: TextStyle(color: Color(0xFF9AAAC0)),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Запрос выполняется с правами текущей учётной записи SQL Server. '
-            'Для безопасного просмотра данных подключайтесь под отдельной учётной записью '
-            'с правами только на чтение. Приложение пока не ограничивает изменяющие команды.',
-            style: TextStyle(
-              color: Color(0xFFE7B45A),
-              fontSize: 11,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'В текущем ODBC-адаптере отображается один результирующий набор. '
-            'Разделитель GO пока не обрабатывается. Не запускайте пакет с несколькими '
-            'результатами, пока не добавлена поддержка SQLMoreResults.',
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontSize: 11,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Text(
-                'Результат',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const Spacer(),
-              if (_result != null)
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
                 Text(
-                  '${_result!.rows.length}${_result!.truncated ? '+' : ''} строк · '
-                  '${_result!.elapsed.inMilliseconds} мс',
-                  style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 12,
+                  'SQL-запрос',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const Spacer(),
+                SizedBox(
+                  width: 250,
+                  height: 38,
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey(_selectedTableKey),
+                    initialValue: _selectedTableKey,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      hintText: 'Выбрать таблицу',
+                    ),
+                    items: [
+                      for (final table in _tables)
+                        DropdownMenuItem<String>(
+                          value: _tableKey(table),
+                          child: Text(
+                            _tableKey(table),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: widget.isConnected ? _selectTable : null,
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Expanded(
-            flex: 4,
-            child: _buildResultArea(context),
-          ),
+                IconButton(
+                  tooltip: 'Настройки SQL Studio',
+                  onPressed: _showSettings,
+                  icon: const Icon(Icons.settings_outlined),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  onPressed:
+                      !widget.isConnected || _isExecuting ? null : _execute,
+                  icon: _isExecuting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.play_arrow),
+                  label:
+                      Text(_isExecuting ? 'Выполнение...' : 'Выполнить (F5)'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              flex: 5,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF0D1522)
+                      : const Color(0xFF172235),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF34445A)
+                        : const Color(0xFF293548),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: TextField(
+                  controller: _sqlController,
+                  enabled: widget.isConnected && !_isExecuting,
+                  expands: true,
+                  minLines: null,
+                  maxLines: null,
+                  keyboardType: TextInputType.multiline,
+                  textAlignVertical: TextAlignVertical.top,
+                  style: const TextStyle(
+                    color: Color(0xFFE8EEF7),
+                    fontFamily: 'Consolas',
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                  cursorColor: const Color(0xFF60A5FA),
+                  decoration: const InputDecoration(
+                    contentPadding: EdgeInsets.all(18),
+                    border: InputBorder.none,
+                    hintText: 'Введите T-SQL...',
+                    hintStyle: TextStyle(color: Color(0xFF9AAAC0)),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Запрос выполняется с правами текущей учётной записи SQL Server. '
+              'Для безопасного просмотра данных подключайтесь под отдельной учётной записью '
+              'с правами только на чтение. Приложение пока не ограничивает изменяющие команды.',
+              style: TextStyle(
+                color: Color(0xFFE7B45A),
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'В текущем ODBC-адаптере отображается один результирующий набор. '
+              'Разделитель GO пока не обрабатывается. Не запускайте пакет с несколькими '
+              'результатами, пока не добавлена поддержка SQLMoreResults.',
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Text(
+                  'Результат',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const Spacer(),
+                if (_result != null)
+                  Text(
+                    '${_result!.rows.length}${_result!.truncated ? '+' : ''} строк · '
+                    '${_result!.elapsed.inMilliseconds} мс',
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              flex: 4,
+              child: _buildResultArea(context),
+            ),
           ],
         ),
       ),
