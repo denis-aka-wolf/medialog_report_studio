@@ -136,41 +136,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
     );
   }
 
-  Widget _buildSection() {
-    return switch (_section) {
-      StudioSection.connections => SqlServerConnectionPage(
-          service: _connectionService,
-          onConnectionChanged: (value) {
-            setState(() => _isConnected = value);
-          },
-        ),
-      StudioSection.database => const _PlaceholderPage(
-          icon: Icons.account_tree_outlined,
-          title: 'Обозреватель баз данных',
-          description:
-              'Структура сервера, базы данных, схемы, таблицы, представления и колонки.',
-          stage: 'Этап 2 · Метаданные SQL Server',
-        ),
-      StudioSection.query => SqlStudioPage(
-          service: _connectionService,
-          isConnected: _isConnected,
-        ),
-      StudioSection.reports => const _PlaceholderPage(
-          icon: Icons.description_outlined,
-          title: 'Конструктор отчётов',
-          description:
-              'Макеты, полосы отчёта, элементы, группировки, предпросмотр и экспорт.',
-          stage: 'Этап 4 · Отчётный движок',
-        ),
-      StudioSection.library => const _PlaceholderPage(
-          icon: Icons.library_books_outlined,
-          title: 'Библиотека',
-          description:
-              'Сохранённые SQL-запросы, источники данных и шаблоны отчётов.',
-          stage: 'Этап 5 · Повторное использование',
-        ),
-    };
-  }
+
 }
 
 class _BrandMark extends StatelessWidget {
