@@ -129,6 +129,24 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
     }
   }
 
+  void _newProfile() {
+    setState(() {
+      _selectedProfileId = null;
+      _nameController.text = 'Новое подключение';
+      _serverController.clear();
+      _portController.clear();
+      _databaseController.clear();
+      _driverController.text = 'ODBC Driver 18 for SQL Server';
+      _usernameController.clear();
+      _passwordController.clear();
+      _authentication = SqlServerAuthentication.windows;
+      _encrypt = true;
+      _trustServerCertificate = true;
+      _connectionInfo = null;
+      _error = null;
+    });
+  }
+
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -534,6 +552,11 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                           fontWeight: FontWeight.w700,
                         ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Создать новый профиль',
+                  onPressed: _isBusy ? null : _newProfile,
+                  icon: const Icon(Icons.add),
                 ),
                 if (_selectedProfileId != null)
                   IconButton(
