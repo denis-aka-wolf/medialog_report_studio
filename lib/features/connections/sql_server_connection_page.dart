@@ -239,12 +239,14 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
 
     final updated = _profiles.where((item) => item.id != id).toList();
     try {
+      await _passwordVault.deletePassword(id);
       await _profileRepository.saveAll(updated);
       if (!mounted) return;
       setState(() {
         _profiles = updated;
         _selectedProfileId = null;
         _passwordController.clear();
+        _rememberPassword = false;
         _storageError = null;
         _nameController.text = 'Новое подключение';
         _serverController.clear();
@@ -286,10 +288,21 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       final selectedId = _selectedProfileId;
       if (selectedId != null &&
           _authentication == SqlServerAuthentication.sqlServer) {
-        if (_rememberPassword && password != null && password.isNotEmpty) {
-          await _passwordVault.savePassword(selectedId, password);
-        } else {
-          await _passwordVault.deletePassword(selectedId);
+        try {
+          if (_rememberPassword && password != null && password.isNotEmpty) {
+            await _passwordVault.savePassword(selectedId, password);
+          } else {
+            await _passwordVault.deletePassword(selectedId);
+          }
+          if (mounted) setState(() => _storageError = null);
+        } catch (storageError) {
+          if (mounted) {
+            setState(() {
+              _storageError =
+                  'Подключение работает, но пароль не удалось сохранить: '
+                  '${_formatError(storageError)}';
+            });
+          }
         }
       }
       if (!mounted) return;
@@ -483,7 +496,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                               'Запомнить пароль в защищённом хранилище Windows',
                             ),
                             subtitle: const Text(
-                              'Пароль будет зашифрован и привязан к учётной записи Windows.',
+                              'Ключ шифрования управляется Windows Credential Manager; данные хранятся в зашифрованном виде.',
                             ),
                             controlAffinity: ListTileControlAffinity.leading,
                           ),
