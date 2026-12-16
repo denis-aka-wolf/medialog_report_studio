@@ -489,9 +489,29 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                           CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
                             value: _rememberPassword,
-                            onChanged: (value) => setState(() {
-                              _rememberPassword = value ?? false;
-                            }),
+                            onChanged: (value) async {
+                              final shouldRemember = value ?? false;
+                              setState(() {
+                                _rememberPassword = shouldRemember;
+                              });
+                              final profileId = _selectedProfileId;
+                              if (!shouldRemember && profileId != null) {
+                                try {
+                                  await _passwordVault.deletePassword(profileId);
+                                  if (mounted) {
+                                    setState(() => _storageError = null);
+                                  }
+                                } catch (error) {
+                                  if (mounted) {
+                                    setState(() {
+                                      _storageError =
+                                          'Не удалось удалить сохранённый пароль: '
+                                          '${_formatError(error)}';
+                                    });
+                                  }
+                                }
+                              }
+                            },
                             title: const Text(
                               'Запомнить пароль в защищённом хранилище Windows',
                             ),
