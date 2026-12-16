@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'data/services/sql_server_connection_service.dart';
 import 'features/connections/sql_server_connection_page.dart';
+import 'features/database_explorer/database_explorer_page.dart';
 import 'features/sql_studio/sql_studio_page.dart';
 
 void main() {
@@ -99,12 +100,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
                             setState(() => _isConnected = value);
                           },
                         ),
-                        const _PlaceholderPage(
-                          icon: Icons.account_tree_outlined,
-                          title: 'Обозреватель баз данных',
-                          description:
-                              'Структура сервера, базы данных, схемы, таблицы, представления и колонки.',
-                          stage: 'Этап 2 · Метаданные SQL Server',
+                        DatabaseExplorerPage(
+                          service: _connectionService,
+                          isConnected: _isConnected,
                         ),
                         SqlStudioPage(
                           service: _connectionService,
