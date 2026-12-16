@@ -692,7 +692,10 @@ class _AppearanceSettings extends StatelessWidget {
                     ),
                     Text(
                       'Выберите тему интерфейса приложения',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -835,7 +838,7 @@ class _PlaceholderPage extends StatelessWidget {
                       child: Text(
                         stage,
                         style: const TextStyle(
-                          color: Color(0xFF475569),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
