@@ -292,10 +292,12 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
           : null;
       final info = await widget.service.connect(profile, password: password);
       final selectedId = _selectedProfileId;
-      if (selectedId != null &&
-          _authentication == SqlServerAuthentication.sqlServer) {
+      if (selectedId != null) {
         try {
-          if (_rememberPassword && password != null && password.isNotEmpty) {
+          if (_authentication == SqlServerAuthentication.sqlServer &&
+              _rememberPassword &&
+              password != null &&
+              password.isNotEmpty) {
             await _passwordVault.savePassword(selectedId, password);
           } else {
             await _passwordVault.deletePassword(selectedId);
@@ -305,7 +307,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
           if (mounted) {
             setState(() {
               _storageError =
-                  'Подключение работает, но пароль не удалось сохранить: '
+                  'Подключение работает, но защищённое хранилище не обновлено: '
                   '${_formatError(storageError)}';
             });
           }
