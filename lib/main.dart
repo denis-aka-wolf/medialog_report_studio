@@ -95,10 +95,6 @@ class _ReportStudioAppState extends State<ReportStudioApp> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
-      cardTheme: CardThemeData(
-        color: isDark ? const Color(0xFF1F2937) : Colors.white,
-        surfaceTintColor: Colors.transparent,
-      ),
     );
   }
 
