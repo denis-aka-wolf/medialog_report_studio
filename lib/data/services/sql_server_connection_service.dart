@@ -177,22 +177,16 @@ class SqlServerConnectionService {
     required String schema,
     required String table,
   }) async {
-    // Use escaped Unicode string literals here instead of ODBC-bound
-    // parameters. Some SQL Server ODBC configurations reject the parameter
-    // descriptor precision generated for this metadata query (HY104).
+    // Keep this metadata result minimal and non-nullable. The explorer only
+    // displays the column name, SQL type and nullability; omitting unused
+    // nullable metadata avoids unnecessary ODBC data-fetch operations.
     final schemaLiteral = _sqlStringLiteral(schema);
     final tableLiteral = _sqlStringLiteral(table);
 
-    // Return metadata as text. This avoids ODBC descriptor/buffer issues
-    // when the driver fetches mixed integer and character result columns.
     return execute(
       'SELECT '
       'CAST(COLUMN_NAME AS nvarchar(128)) AS COLUMN_NAME, '
       'CAST(DATA_TYPE AS nvarchar(128)) AS DATA_TYPE, '
-      'CAST(CHARACTER_MAXIMUM_LENGTH AS nvarchar(20)) '
-      'AS CHARACTER_MAXIMUM_LENGTH, '
-      'CAST(NUMERIC_PRECISION AS nvarchar(20)) AS NUMERIC_PRECISION, '
-      'CAST(NUMERIC_SCALE AS nvarchar(20)) AS NUMERIC_SCALE, '
       'CAST(IS_NULLABLE AS nvarchar(3)) AS IS_NULLABLE, '
       'CAST(ORDINAL_POSITION AS nvarchar(20)) AS ORDINAL_POSITION '
       'FROM INFORMATION_SCHEMA.COLUMNS '
