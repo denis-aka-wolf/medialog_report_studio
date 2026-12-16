@@ -88,7 +88,8 @@ class _ReportStudioAppState extends State<ReportStudioApp> {
       surface: isDark ? const Color(0xFF1B2432) : const Color(0xFFFFFFFF),
       onSurface: isDark ? const Color(0xFFE6EDF7) : const Color(0xFF182230),
       outline: isDark ? const Color(0xFF3A485B) : const Color(0xFFD8E0EA),
-      outlineVariant: isDark ? const Color(0xFF2D394A) : const Color(0xFFE8EDF3),
+      outlineVariant:
+          isDark ? const Color(0xFF2D394A) : const Color(0xFFE8EDF3),
       surfaceContainerLowest:
           isDark ? const Color(0xFF111927) : const Color(0xFFFFFFFF),
       surfaceContainerLow:
@@ -393,7 +394,7 @@ class _CustomTitleBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-     final border = theme.colorScheme.outlineVariant;
+    final border = theme.colorScheme.outlineVariant;
 
     return LayoutBuilder(
       builder: (context, constraints) {

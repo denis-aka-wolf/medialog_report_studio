@@ -27,7 +27,7 @@ class CopyableErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-     final scheme = Theme.of(context).colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(compact ? 10 : 14),
@@ -75,7 +75,8 @@ class CopyableErrorPanel extends StatelessWidget {
                 tooltip: 'Скопировать весь текст ошибки',
                 visualDensity: VisualDensity.compact,
                 onPressed: () => _copy(context),
-                icon: Icon(Icons.copy, size: 18, color: scheme.onErrorContainer),
+                icon:
+                    Icon(Icons.copy, size: 18, color: scheme.onErrorContainer),
               ),
             ),
           SelectableText(

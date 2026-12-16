@@ -101,9 +101,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             flex: 5,
             child: Container(
               decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF0D1522)
-                    : const Color(0xFF172235),
+                color:
+                    isDark ? const Color(0xFF0D1522) : const Color(0xFF172235),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: isDark
