@@ -71,6 +71,13 @@ class SqlServerConnectionService {
     return client.execute(sql, params: parameters);
   }
 
+
+  Future<String> getCurrentDatabase() async {
+    final rows = await execute('SELECT DB_NAME() AS database_name');
+    if (rows.isEmpty) return '';
+    return _stringValue(rows.first['database_name']);
+  }
+
   Future<List<Map<String, dynamic>>> getDatabases() async {
     return execute(
       'SELECT name, state_desc '
