@@ -319,7 +319,6 @@ class _CustomTitleBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final foreground = theme.colorScheme.onSurface;
     final border = isDark ? const Color(0xFF374151) : const Color(0xFFE5EAF2);
     return Container(
       height: 58,
