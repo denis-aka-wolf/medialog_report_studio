@@ -60,17 +60,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     });
 
     try {
-      final values = await Future.wait([
-        widget.service.getCurrentDatabase(),
-        widget.service.getDatabases(),
-        widget.service.getTables(),
-      ]);
+      final currentDatabase = await widget.service.getCurrentDatabase();
+      final databases = await widget.service.getDatabases();
+      final tables = await widget.service.getTables();
 
       if (!mounted) return;
       setState(() {
-        _currentDatabase = values[0] as String;
-        _databases = values[1] as List<Map<String, dynamic>>;
-        _tables = values[2] as List<Map<String, dynamic>>;
+        _currentDatabase = currentDatabase;
+        _databases = databases;
+        _tables = tables;
         _columns = [];
         _selectedSchema = null;
         _selectedTable = null;
