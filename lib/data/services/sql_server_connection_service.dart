@@ -183,10 +183,18 @@ class SqlServerConnectionService {
     final schemaLiteral = _sqlStringLiteral(schema);
     final tableLiteral = _sqlStringLiteral(table);
 
+    // Return metadata as text. This avoids ODBC descriptor/buffer issues
+    // when the driver fetches mixed integer and character result columns.
     return execute(
-      'SELECT COLUMN_NAME, DATA_TYPE, '
-      'CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, '
-      'NUMERIC_SCALE, IS_NULLABLE, ORDINAL_POSITION '
+      'SELECT '
+      'CAST(COLUMN_NAME AS nvarchar(128)) AS COLUMN_NAME, '
+      'CAST(DATA_TYPE AS nvarchar(128)) AS DATA_TYPE, '
+      'CAST(CHARACTER_MAXIMUM_LENGTH AS nvarchar(20)) '
+      'AS CHARACTER_MAXIMUM_LENGTH, '
+      'CAST(NUMERIC_PRECISION AS nvarchar(20)) AS NUMERIC_PRECISION, '
+      'CAST(NUMERIC_SCALE AS nvarchar(20)) AS NUMERIC_SCALE, '
+      'CAST(IS_NULLABLE AS nvarchar(3)) AS IS_NULLABLE, '
+      'CAST(ORDINAL_POSITION AS nvarchar(20)) AS ORDINAL_POSITION '
       'FROM INFORMATION_SCHEMA.COLUMNS '
       'WHERE TABLE_SCHEMA = $schemaLiteral '
       'AND TABLE_NAME = $tableLiteral '
