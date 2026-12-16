@@ -165,8 +165,9 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
     final id = _selectedProfileId;
     if (id == null) return;
 
-    final profile = _profiles.where((item) => item.id == id).firstOrNull;
-    if (profile == null) return;
+    final matches = _profiles.where((item) => item.id == id);
+    if (matches.isEmpty) return;
+    final profile = matches.first;
 
     final confirmed = await showDialog<bool>(
       context: context,
