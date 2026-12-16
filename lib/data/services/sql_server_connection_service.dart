@@ -103,8 +103,11 @@ class SqlServerConnectionService {
         truncated = next is CursorItem;
       }
     } finally {
-      await cursor.close();
-      stopwatch.stop();
+      try {
+        await cursor.close();
+      } finally {
+        stopwatch.stop();
+      }
     }
 
     return SqlQueryResult.fromRows(
