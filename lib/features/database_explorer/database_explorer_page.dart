@@ -27,6 +27,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   List<Map<String, dynamic>> _columns = [];
   String? _selectedSchema;
   String? _selectedTable;
+  String _databaseSearch = '';
+  String _objectSearch = '';
+  String _columnSearch = '';
 
   @override
   void initState() {
@@ -212,6 +215,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     valueOf: _value,
                     onSelect: _selectDatabase,
                     isLoading: _isLoading,
+                    searchText: _databaseSearch,
+                    onSearchChanged: (value) =>
+                        setState(() => _databaseSearch = value),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -223,6 +229,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     selectedTable: _selectedTable,
                     valueOf: _value,
                     onSelect: _selectTable,
+                    searchText: _objectSearch,
+                    onSearchChanged: (value) =>
+                        setState(() => _objectSearch = value),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -233,6 +242,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     table: _selectedTable,
                     columns: _columns,
                     valueOf: _value,
+                    searchText: _columnSearch,
+                    onSearchChanged: (value) =>
+                        setState(() => _columnSearch = value),
                   ),
                 ),
               ],
@@ -257,6 +269,8 @@ class _DatabaseList extends StatelessWidget {
     required this.valueOf,
     required this.onSelect,
     required this.isLoading,
+    required this.searchText,
+    required this.onSearchChanged,
   });
 
   final List<Map<String, dynamic>> databases;
@@ -264,16 +278,30 @@ class _DatabaseList extends StatelessWidget {
   final dynamic Function(Map<String, dynamic>, String) valueOf;
   final ValueChanged<String> onSelect;
   final bool isLoading;
+  final String searchText;
+  final ValueChanged<String> onSearchChanged;
 
   @override
   Widget build(BuildContext context) {
+    final query = searchText.trim().toLowerCase();
+    final filteredDatabases = databases.where((row) {
+      final name = valueOf(row, 'name')?.toString() ?? '';
+      final state = valueOf(row, 'state_desc')?.toString() ?? '';
+      return query.isEmpty ||
+          name.toLowerCase().contains(query) ||
+          state.toLowerCase().contains(query);
+    }).toList();
+
     return _ExplorerPanel(
       title: 'Базы данных',
-      count: databases.length,
+      count: filteredDatabases.length,
+      searchHint: 'Поиск базы данных...',
+      searchText: searchText,
+      onSearchChanged: onSearchChanged,
       child: ListView.builder(
-        itemCount: databases.length,
+        itemCount: filteredDatabases.length,
         itemBuilder: (context, index) {
-          final row = databases[index];
+          final row = filteredDatabases[index];
           final name = valueOf(row, 'name')?.toString() ?? '';
           final state = valueOf(row, 'state_desc')?.toString() ?? '';
           final isCurrent = name == currentDatabase;
@@ -315,6 +343,8 @@ class _ObjectList extends StatelessWidget {
     required this.selectedTable,
     required this.valueOf,
     required this.onSelect,
+    required this.searchText,
+    required this.onSearchChanged,
   });
 
   final List<Map<String, dynamic>> tables;
@@ -322,16 +352,32 @@ class _ObjectList extends StatelessWidget {
   final String? selectedTable;
   final dynamic Function(Map<String, dynamic>, String) valueOf;
   final void Function(String schema, String table) onSelect;
+  final String searchText;
+  final ValueChanged<String> onSearchChanged;
 
   @override
   Widget build(BuildContext context) {
+    final query = searchText.trim().toLowerCase();
+    final filteredTables = tables.where((row) {
+      final schema = valueOf(row, 'TABLE_SCHEMA')?.toString() ?? '';
+      final table = valueOf(row, 'TABLE_NAME')?.toString() ?? '';
+      final type = valueOf(row, 'TABLE_TYPE')?.toString() ?? '';
+      return query.isEmpty ||
+          table.toLowerCase().contains(query) ||
+          schema.toLowerCase().contains(query) ||
+          type.toLowerCase().contains(query);
+    }).toList();
+
     return _ExplorerPanel(
       title: 'Таблицы и представления',
-      count: tables.length,
+      count: filteredTables.length,
+      searchHint: 'Поиск таблицы или представления...',
+      searchText: searchText,
+      onSearchChanged: onSearchChanged,
       child: ListView.builder(
-        itemCount: tables.length,
+        itemCount: filteredTables.length,
         itemBuilder: (context, index) {
-          final row = tables[index];
+          final row = filteredTables[index];
           final schema = valueOf(row, 'TABLE_SCHEMA')?.toString() ?? '';
           final table = valueOf(row, 'TABLE_NAME')?.toString() ?? '';
           final type = valueOf(row, 'TABLE_TYPE')?.toString() ?? '';
@@ -367,18 +413,34 @@ class _ColumnList extends StatelessWidget {
     required this.table,
     required this.columns,
     required this.valueOf,
+    required this.searchText,
+    required this.onSearchChanged,
   });
 
   final String? schema;
   final String? table;
   final List<Map<String, dynamic>> columns;
   final dynamic Function(Map<String, dynamic>, String) valueOf;
+  final String searchText;
+  final ValueChanged<String> onSearchChanged;
 
   @override
   Widget build(BuildContext context) {
+    final query = searchText.trim().toLowerCase();
+    final filteredColumns = columns.where((row) {
+      final name = valueOf(row, 'COLUMN_NAME')?.toString() ?? '';
+      final type = valueOf(row, 'DATA_TYPE')?.toString() ?? '';
+      return query.isEmpty ||
+          name.toLowerCase().contains(query) ||
+          type.toLowerCase().contains(query);
+    }).toList();
+
     return _ExplorerPanel(
       title: table == null ? 'Колонки' : '$schema.$table',
-      count: columns.length,
+      count: filteredColumns.length,
+      searchHint: 'Поиск колонки...',
+      searchText: searchText,
+      onSearchChanged: onSearchChanged,
       child: table == null
           ? Center(
               child: Padding(
@@ -394,11 +456,11 @@ class _ColumnList extends StatelessWidget {
               ),
             )
           : ListView.separated(
-              itemCount: columns.length,
+              itemCount: filteredColumns.length,
               separatorBuilder: (_, __) =>
                   const Divider(height: 1, indent: 12, endIndent: 12),
               itemBuilder: (context, index) {
-                final row = columns[index];
+                final row = filteredColumns[index];
                 final name = valueOf(row, 'COLUMN_NAME')?.toString() ?? '';
                 final type = valueOf(row, 'DATA_TYPE')?.toString() ?? '';
                 final nullable =
@@ -428,11 +490,17 @@ class _ExplorerPanel extends StatelessWidget {
     required this.title,
     required this.count,
     required this.child,
+    required this.searchHint,
+    required this.searchText,
+    required this.onSearchChanged,
   });
 
   final String title;
   final int count;
   final Widget child;
+  final String searchHint;
+  final String searchText;
+  final ValueChanged<String> onSearchChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -469,6 +537,33 @@ class _ExplorerPanel extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+            child: TextField(
+              controller: TextEditingController.fromValue(
+                TextEditingValue(
+                  text: searchText,
+                  selection: TextSelection.collapsed(
+                    offset: searchText.length,
+                  ),
+                ),
+              ),
+              onChanged: onSearchChanged,
+              style: const TextStyle(fontSize: 12),
+              decoration: InputDecoration(
+                hintText: searchHint,
+                prefixIcon: const Icon(Icons.search, size: 17),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(7),
+                ),
+              ),
             ),
           ),
           const Divider(height: 1),
