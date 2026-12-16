@@ -147,7 +147,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'В текущем ODBC-адаптере отображается один результирующий набор. '
             'Разделитель GO пока не обрабатывается. Не запускайте пакет с несколькими '
             'результатами, пока не добавлена поддержка SQLMoreResults.',
