@@ -43,7 +43,12 @@ enum StudioSection {
   database('Обозреватель БД', Icons.account_tree_outlined),
   query('SQL Studio', Icons.code),
   reports('Отчёты', Icons.description_outlined),
-  library('Библиотека', Icons.library_books_outlined),
+  library('Библиотека', Icons.library_books_outlined);
+
+  const StudioSection(this.title, this.icon);
+
+  final String title;
+  final IconData icon;
 }
 
 class StudioHomePage extends StatefulWidget {
