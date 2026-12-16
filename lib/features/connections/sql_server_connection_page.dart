@@ -125,6 +125,21 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
     SqlServerConnectionProfile profile, {
     bool updateState = false,
   }) async {
+    if (_connectionInfo != null && _selectedProfileId != profile.id) {
+      try {
+        await widget.service.disconnect();
+      } catch (error) {
+        if (mounted) {
+          setState(() => _error =
+              'Не удалось переключить профиль: ${_formatError(error)}');
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _connectionInfo = null);
+      widget.onConnectionChanged(false);
+    }
+
     void apply() {
       _selectedProfileId = profile.id;
       _nameController.text = profile.name;
