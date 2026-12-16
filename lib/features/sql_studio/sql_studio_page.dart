@@ -40,7 +40,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   String? _error;
   List<Map<String, dynamic>> _tables = const [];
   String? _selectedTableKey;
-  TableSelectionBehavior _tableSelectionBehavior = TableSelectionBehavior.selectTop1000;
+  TableSelectionBehavior _tableSelectionBehavior =
+      TableSelectionBehavior.selectTop1000;
   SqlQueryResult? _result;
 
   @override
@@ -66,7 +67,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     }
   }
 
-  Future<void> _saveTableSelectionBehavior(TableSelectionBehavior behavior) async {
+  Future<void> _saveTableSelectionBehavior(
+    TableSelectionBehavior behavior,
+  ) async {
     setState(() => _tableSelectionBehavior = behavior);
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_tableSelectionBehaviorKey, behavior.name);
@@ -108,10 +111,14 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           text: query,
           selection: TextSelection.collapsed(offset: query.length),
         );
-        setState(() { _error = null; _result = null; });
+        _error = null;
+        _result = null;
+        break;
       case TableSelectionBehavior.insertAtCursor:
         final selection = _sqlController.selection;
-        final start = selection.start < 0 ? _sqlController.text.length : selection.start;
+        final start = selection.start < 0
+            ? _sqlController.text.length
+            : selection.start;
         final end = selection.end < 0 ? start : selection.end;
         final text = _sqlController.text.replaceRange(start, end, qualifiedName);
         _sqlController.value = TextEditingValue(
@@ -164,7 +171,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Отмена'),
+            ),
             FilledButton(
               onPressed: () async {
                 await _saveTableSelectionBehavior(selected);
@@ -237,6 +247,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Focus(
+      autofocus: true,
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.f5) {
           _execute();
@@ -245,8 +256,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         return KeyEventResult.ignored;
       },
       child: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
+        padding: const EdgeInsets.all(20),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
@@ -274,7 +285,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                     for (final table in _tables)
                       DropdownMenuItem<String>(
                         value: _tableKey(table),
-                        child: Text(_tableKey(table), overflow: TextOverflow.ellipsis),
+                        child: Text(
+                          _tableKey(table),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                   onChanged: widget.isConnected ? _selectTable : null,
@@ -385,8 +399,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             flex: 4,
             child: _buildResultArea(context),
           ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
