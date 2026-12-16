@@ -38,14 +38,31 @@ class SqlServerConnectionProfileRepository {
   Future<void> saveAll(List<SqlServerConnectionProfile> profiles) async {
     final file = await _profileFile();
     final temporaryFile = File('${file.path}.tmp');
+    final backupFile = File('${file.path}.bak');
     final payload = jsonEncode(
       profiles.map((profile) => profile.toJson()).toList(),
     );
 
     await temporaryFile.writeAsString(payload, flush: true);
-    if (await file.exists()) {
-      await file.delete();
+
+    final hadOriginal = await file.exists();
+    if (hadOriginal) {
+      if (await backupFile.exists()) {
+        await backupFile.delete();
+      }
+      await file.rename(backupFile.path);
     }
-    await temporaryFile.rename(file.path);
+
+    try {
+      await temporaryFile.rename(file.path);
+      if (await backupFile.exists()) {
+        await backupFile.delete();
+      }
+    } catch (_) {
+      if (hadOriginal && await backupFile.exists() && !await file.exists()) {
+        await backupFile.rename(file.path);
+      }
+      rethrow;
+    }
   }
 }
