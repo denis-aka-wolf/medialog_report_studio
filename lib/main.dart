@@ -1,139 +1,564 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:window_manager/window_manager.dart';
 
+import 'data/models/sql_server_connection_profile.dart';
 import 'data/services/sql_server_connection_service.dart';
 import 'features/connections/sql_server_connection_page.dart';
 import 'features/database_explorer/database_explorer_page.dart';
 import 'features/sql_studio/sql_studio_page.dart';
 
-void main() {
+const _appTitle = 'Medialog Report Studio';
+const _themePreferenceKey = 'appearance.theme_mode';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await windowManager.ensureInitialized();
+
+  const windowOptions = WindowOptions(
+    size: Size(1440, 900),
+    minimumSize: Size(1100, 700),
+    center: true,
+    backgroundColor: Colors.transparent,
+    titleBarStyle: TitleBarStyle.hidden,
+  );
+  await windowManager.waitUntilReadyToShow(windowOptions, () async {
+    await windowManager.show();
+    await windowManager.focus();
+  });
+
   runApp(const ReportStudioApp());
 }
 
-class ReportStudioApp extends StatelessWidget {
+class ReportStudioApp extends StatefulWidget {
   const ReportStudioApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    const seedColor = Color(0xFF2563EB);
+  State<ReportStudioApp> createState() => _ReportStudioAppState();
+}
 
-    return MaterialApp(
-      title: 'Medialog Report Studio',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.light,
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF6F8FC),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.white,
-          elevation: 0,
-        ),
+class _ReportStudioAppState extends State<ReportStudioApp> {
+  ThemeMode _themeMode = ThemeMode.system;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadThemeMode();
+  }
+
+  Future<void> _loadThemeMode() async {
+    final preferences = await SharedPreferences.getInstance();
+    final value = preferences.getString(_themePreferenceKey);
+    if (!mounted) return;
+    setState(() {
+      _themeMode = switch (value) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+    });
+  }
+
+  Future<void> _setThemeMode(ThemeMode mode) async {
+    setState(() => _themeMode = mode);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(
+      _themePreferenceKey,
+      switch (mode) {
+        ThemeMode.light => 'light',
+        ThemeMode.dark => 'dark',
+        ThemeMode.system => 'system',
+      },
+    );
+  }
+
+  ThemeData _buildTheme(Brightness brightness) {
+    const seedColor = Color(0xFF2563EB);
+    final isDark = brightness == Brightness.dark;
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: seedColor,
+        brightness: brightness,
       ),
-      home: const StudioHomePage(),
+      scaffoldBackgroundColor:
+          isDark ? const Color(0xFF111827) : const Color(0xFFF6F8FC),
+      appBarTheme: AppBarTheme(
+        backgroundColor: isDark ? const Color(0xFF1F2937) : Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
+      cardTheme: CardThemeData(
+        color: isDark ? const Color(0xFF1F2937) : Colors.white,
+        surfaceTintColor: Colors.transparent,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: _appTitle,
+      debugShowCheckedModeBanner: false,
+      theme: _buildTheme(Brightness.light),
+      darkTheme: _buildTheme(Brightness.dark),
+      themeMode: _themeMode,
+      home: StudioHomePage(
+        themeMode: _themeMode,
+        onThemeModeChanged: _setThemeMode,
+      ),
     );
   }
 }
 
 enum StudioSection {
-  connections('Подключения', Icons.dns_outlined),
   database('Обозреватель БД', Icons.account_tree_outlined),
   query('SQL Studio', Icons.code),
   reports('Отчёты', Icons.description_outlined),
-  library('Библиотека', Icons.library_books_outlined);
+  library('Библиотека', Icons.library_books_outlined),
+  settings('Настройки', Icons.settings_outlined);
 
   const StudioSection(this.title, this.icon);
-
   final String title;
   final IconData icon;
 }
 
 class StudioHomePage extends StatefulWidget {
-  const StudioHomePage({super.key});
+  const StudioHomePage({
+    required this.themeMode,
+    required this.onThemeModeChanged,
+    super.key,
+  });
+
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeModeChanged;
 
   @override
   State<StudioHomePage> createState() => _StudioHomePageState();
 }
 
 class _StudioHomePageState extends State<StudioHomePage> {
-  StudioSection _section = StudioSection.connections;
+  StudioSection _section = StudioSection.database;
   final SqlServerConnectionService _connectionService =
       SqlServerConnectionService();
+  final GlobalKey<SqlServerConnectionPageState> _connectionPageKey =
+      GlobalKey<SqlServerConnectionPageState>();
   bool _isConnected = false;
+  bool _isMaximized = false;
+  List<SqlServerConnectionProfile> _profiles = const [];
+  String? _selectedProfileId;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshWindowState();
+  }
+
+  Future<void> _refreshWindowState() async {
+    final maximized = await windowManager.isMaximized();
+    if (mounted) setState(() => _isMaximized = maximized);
+  }
+
+  void _openSettings() => setState(() => _section = StudioSection.settings);
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final railColor = isDark ? const Color(0xFF1F2937) : Colors.white;
+
     return Scaffold(
-      body: SafeArea(
-        child: Row(
-          children: [
-            NavigationRail(
-              selectedIndex: StudioSection.values.indexOf(_section),
-              onDestinationSelected: (index) {
-                setState(() => _section = StudioSection.values[index]);
-              },
-              labelType: NavigationRailLabelType.all,
-              backgroundColor: Colors.white,
-              leading: const Padding(
-                padding: EdgeInsets.fromLTRB(8, 18, 8, 28),
-                child: _BrandMark(),
-              ),
-              destinations: [
-                for (final section in StudioSection.values)
-                  NavigationRailDestination(
-                    icon: Icon(section.icon),
-                    selectedIcon: Icon(section.icon),
-                    label: Text(section.title),
+      body: Column(
+        children: [
+          _CustomTitleBar(
+            section: _section,
+            isConnected: _isConnected,
+            profiles: _profiles,
+            selectedProfileId: _selectedProfileId,
+            isMaximized: _isMaximized,
+            onProfileSelected: (id) async {
+              setState(() => _selectedProfileId = id);
+              if (id != null) {
+                await _connectionPageKey.currentState?.selectProfileById(id);
+              }
+            },
+            onSettings: _openSettings,
+            onMinimize: () => windowManager.minimize(),
+            onMaximize: () async {
+              if (await windowManager.isMaximized()) {
+                await windowManager.unmaximize();
+              } else {
+                await windowManager.maximize();
+              }
+              await _refreshWindowState();
+            },
+            onClose: () => windowManager.close(),
+          ),
+          Expanded(
+            child: Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: StudioSection.values
+                      .where((section) => section != StudioSection.settings)
+                      .toList()
+                      .indexOf(_section),
+                  onDestinationSelected: (index) {
+                    final sections = StudioSection.values
+                        .where((section) => section != StudioSection.settings)
+                        .toList();
+                    setState(() => _section = sections[index]);
+                  },
+                  labelType: NavigationRailLabelType.all,
+                  backgroundColor: railColor,
+                  leading: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 18, 8, 28),
+                    child: _BrandMark(isDark: isDark),
                   ),
+                  destinations: [
+                    for (final section in StudioSection.values)
+                      if (section != StudioSection.settings)
+                        NavigationRailDestination(
+                          icon: Icon(section.icon),
+                          selectedIcon: Icon(section.icon),
+                          label: Text(section.title),
+                        ),
+                  ],
+                ),
+                const VerticalDivider(width: 1, thickness: 1),
+                Expanded(
+                  child: IndexedStack(
+                    index: StudioSection.values.indexOf(_section),
+                    children: [
+                      DatabaseExplorerPage(
+                        service: _connectionService,
+                        isConnected: _isConnected,
+                      ),
+                      SqlStudioPage(
+                        service: _connectionService,
+                        isConnected: _isConnected,
+                      ),
+                      const _PlaceholderPage(
+                        icon: Icons.description_outlined,
+                        title: 'Конструктор отчётов',
+                        description:
+                            'Макеты, полосы отчёта, элементы, группировки, предпросмотр и экспорт.',
+                        stage: 'Этап 4 · Отчётный движок',
+                      ),
+                      const _PlaceholderPage(
+                        icon: Icons.library_books_outlined,
+                        title: 'Библиотека',
+                        description:
+                            'Сохранённые SQL-запросы, источники данных и шаблоны отчётов.',
+                        stage: 'Этап 5 · Повторное использование',
+                      ),
+                      Column(
+                        children: [
+                          _AppearanceSettings(
+                            themeMode: widget.themeMode,
+                            onChanged: widget.onThemeModeChanged,
+                          ),
+                          Expanded(
+                            child: SqlServerConnectionPage(
+                              key: _connectionPageKey,
+                              service: _connectionService,
+                              onConnectionChanged: (value) {
+                                setState(() => _isConnected = value);
+                              },
+                              onProfilesChanged: (profiles) {
+                                setState(() => _profiles = profiles);
+                              },
+                              onSelectedProfileChanged: (id) {
+                                setState(() => _selectedProfileId = id);
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
-            const VerticalDivider(width: 1, thickness: 1),
-            Expanded(
-              child: Column(
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomTitleBar extends StatelessWidget {
+  const _CustomTitleBar({
+    required this.section,
+    required this.isConnected,
+    required this.profiles,
+    required this.selectedProfileId,
+    required this.isMaximized,
+    required this.onProfileSelected,
+    required this.onSettings,
+    required this.onMinimize,
+    required this.onMaximize,
+    required this.onClose,
+  });
+
+  final StudioSection section;
+  final bool isConnected;
+  final List<SqlServerConnectionProfile> profiles;
+  final String? selectedProfileId;
+  final bool isMaximized;
+  final ValueChanged<String?> onProfileSelected;
+  final VoidCallback onSettings;
+  final VoidCallback onMinimize;
+  final VoidCallback onMaximize;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final foreground = theme.colorScheme.onSurface;
+    final border = isDark ? const Color(0xFF374151) : const Color(0xFFE5EAF2);
+    final selectedProfile = profiles
+        .where((profile) => profile.id == selectedProfileId)
+        .firstOrNull;
+
+    return Container(
+      height: 58,
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1F2937) : Colors.white,
+        border: Border(bottom: BorderSide(color: border)),
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onPanStart: (_) => windowManager.startDragging(),
+            child: Padding(
+              padding: const EdgeInsets.only(left: 16, right: 18),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _TopBar(section: _section, isConnected: _isConnected),
-                  Expanded(
-                    child: IndexedStack(
-                      index: StudioSection.values.indexOf(_section),
-                      children: [
-                        SqlServerConnectionPage(
-                          service: _connectionService,
-                          onConnectionChanged: (value) {
-                            setState(() => _isConnected = value);
-                          },
-                        ),
-                        DatabaseExplorerPage(
-                          service: _connectionService,
-                          isConnected: _isConnected,
-                        ),
-                        SqlStudioPage(
-                          service: _connectionService,
-                          isConnected: _isConnected,
-                        ),
-                        const _PlaceholderPage(
-                          icon: Icons.description_outlined,
-                          title: 'Конструктор отчётов',
-                          description:
-                              'Макеты, полосы отчёта, элементы, группировки, предпросмотр и экспорт.',
-                          stage: 'Этап 4 · Отчётный движок',
-                        ),
-                        const _PlaceholderPage(
-                          icon: Icons.library_books_outlined,
-                          title: 'Библиотека',
-                          description:
-                              'Сохранённые SQL-запросы, источники данных и шаблоны отчётов.',
-                          stage: 'Этап 5 · Повторное использование',
-                        ),
-                      ],
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary,
+                      borderRadius: BorderRadius.circular(8),
                     ),
+                    child: const Icon(
+                      Icons.insert_chart_outlined_rounded,
+                      color: Colors.white,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'Medialog Report Studio',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                 ],
               ),
             ),
-          ],
+          ),
+          Container(width: 1, height: 22, color: border),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onPanStart: (_) => windowManager.startDragging(),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Text(
+                    section.title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          _ConnectionIndicator(isConnected: isConnected),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 210,
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: profiles.any((profile) => profile.id == selectedProfileId)
+                    ? selectedProfileId
+                    : null,
+                isExpanded: true,
+                hint: const Text('Выбрать профиль', overflow: TextOverflow.ellipsis),
+                icon: const Icon(Icons.expand_more),
+                items: [
+                  for (final profile in profiles)
+                    DropdownMenuItem(
+                      value: profile.id,
+                      child: Text(
+                        profile.name,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: profiles.isEmpty ? null : onProfileSelected,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Настройки',
+            onPressed: onSettings,
+            icon: const Icon(Icons.settings_outlined),
+          ),
+          const SizedBox(width: 10),
+          Container(width: 1, height: 26, color: border),
+          const SizedBox(width: 6),
+          _WindowButton(
+            tooltip: 'Свернуть',
+            icon: Icons.remove,
+            onPressed: onMinimize,
+          ),
+          _WindowButton(
+            tooltip: isMaximized ? 'Восстановить' : 'Развернуть',
+            icon: isMaximized ? Icons.filter_none : Icons.crop_square,
+            onPressed: onMaximize,
+          ),
+          _WindowButton(
+            tooltip: 'Закрыть',
+            icon: Icons.close,
+            onPressed: onClose,
+            isClose: true,
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConnectionIndicator extends StatelessWidget {
+  const _ConnectionIndicator({required this.isConnected});
+  final bool isConnected;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isConnected
+        ? const Color(0xFF12B76A)
+        : const Color(0xFF98A2B3);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 7),
+        Text(
+          isConnected ? 'Подключено' : 'Нет подключения',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WindowButton extends StatelessWidget {
+  const _WindowButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.isClose = false,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool isClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 44,
+      height: 58,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+          foregroundColor: isClose ? const Color(0xFFB42318) : null,
+        ),
+        icon: Icon(icon, size: 17),
+      ),
+    );
+  }
+}
+
+class _AppearanceSettings extends StatelessWidget {
+  const _AppearanceSettings({
+    required this.themeMode,
+    required this.onChanged,
+  });
+
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 0),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Row(
+            children: [
+              const Icon(Icons.palette_outlined),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Оформление', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      'Выберите тему интерфейса приложения',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 220,
+                child: DropdownButtonFormField<ThemeMode>(
+                  value: themeMode,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                    labelText: 'Тема',
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: ThemeMode.system,
+                      child: Text('Системная'),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.light,
+                      child: Text('Светлая'),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.dark,
+                      child: Text('Тёмная'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) onChanged(value);
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -141,7 +566,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
 }
 
 class _BrandMark extends StatelessWidget {
-  const _BrandMark();
+  const _BrandMark({required this.isDark});
+  final bool isDark;
 
   @override
   Widget build(BuildContext context) {
@@ -172,61 +598,6 @@ class _BrandMark extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.section, required this.isConnected});
-
-  final StudioSection section;
-  final bool isConnected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 66,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFE5EAF2)),
-        ),
-      ),
-      child: Row(
-        children: [
-          Text(
-            section.title,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-          const Spacer(),
-          Icon(
-            Icons.circle,
-            size: 9,
-            color:
-                isConnected ? const Color(0xFF12B76A) : const Color(0xFF94A3B8),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            isConnected ? 'Подключено к SQL Server' : 'Нет подключения',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: const Color(0xFF64748B),
-                ),
-          ),
-          const SizedBox(width: 20),
-          const CircleAvatar(
-            radius: 16,
-            backgroundColor: Color(0xFFEFF4FF),
-            child: Icon(
-              Icons.person_outline,
-              size: 19,
-              color: Color(0xFF2563EB),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
