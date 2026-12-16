@@ -152,28 +152,29 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       setDialogState(() => selected = value);
                     }
                   },
-                  child: Column(
+                  child: const Column(
                     children: [
                       RadioListTile<TableSelectionBehavior>(
                         value: TableSelectionBehavior.selectedOnly,
-                        title: const Text('А. Только менять выбранную таблицу'),
-                        subtitle: const Text('SQL-запрос остаётся без изменений.'),
+                        title: Text('А. Только менять выбранную таблицу'),
+                        subtitle:
+                            Text('SQL-запрос остаётся без изменений.'),
                         contentPadding: EdgeInsets.zero,
                       ),
                       RadioListTile<TableSelectionBehavior>(
                         value: TableSelectionBehavior.selectTop1000,
-                        title: const Text('Б. Подставлять SELECT TOP (1000)'),
-                        subtitle: const Text(
+                        title: Text('Б. Подставлять SELECT TOP (1000)'),
+                        subtitle: Text(
                           'Заменять текст редактора готовым запросом.',
                         ),
                         contentPadding: EdgeInsets.zero,
                       ),
                       RadioListTile<TableSelectionBehavior>(
                         value: TableSelectionBehavior.insertAtCursor,
-                        title: const Text(
+                        title: Text(
                           'В. Вставлять имя таблицы в позицию курсора',
                         ),
-                        subtitle: const Text(
+                        subtitle: Text(
                           'Вставляется полное имя [schema].[table].',
                         ),
                         contentPadding: EdgeInsets.zero,
