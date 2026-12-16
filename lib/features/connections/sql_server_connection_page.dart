@@ -112,7 +112,11 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       widget.onConnectionChanged(false);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = _formatError(error));
+      setState(() {
+        _connectionInfo = null;
+        _error = _formatError(error);
+      });
+      widget.onConnectionChanged(false);
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
