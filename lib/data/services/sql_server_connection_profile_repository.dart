@@ -59,7 +59,9 @@ class SqlServerConnectionProfileRepository {
         await backupFile.delete();
       }
     } catch (_) {
-      if (hadOriginal && await backupFile.exists() && !await file.exists()) {
+      final backupExists = await backupFile.exists();
+      final targetExists = await file.exists();
+      if (hadOriginal && backupExists && !targetExists) {
         await backupFile.rename(file.path);
       }
       rethrow;
