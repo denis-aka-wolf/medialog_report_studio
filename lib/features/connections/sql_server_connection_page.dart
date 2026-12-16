@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/sql_server_connection_profile.dart';
 import '../../data/services/sql_server_connection_profile_repository.dart';
+import '../../data/services/sql_server_password_vault.dart';
 import '../../data/services/sql_server_connection_service.dart';
 
 class SqlServerConnectionPage extends StatefulWidget {
@@ -22,6 +23,7 @@ class SqlServerConnectionPage extends StatefulWidget {
 class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
   final _formKey = GlobalKey<FormState>();
   final _profileRepository = SqlServerConnectionProfileRepository();
+  final _passwordVault = SqlServerPasswordVault();
 
   final _nameController = TextEditingController(text: 'Основное подключение');
   final _serverController = TextEditingController();
@@ -38,6 +40,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
   bool _encrypt = true;
   bool _trustServerCertificate = true;
   bool _hidePassword = true;
+  bool _rememberPassword = false;
   bool _isBusy = false;
   bool _isLoadingProfiles = true;
   String? _error;
@@ -72,7 +75,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
         _storageError = null;
       });
       if (profiles.isNotEmpty) {
-        _selectProfile(profiles.first, updateState: true);
+        await _selectProfile(profiles.first, updateState: true);
       }
     } catch (error) {
       if (!mounted) return;
@@ -103,10 +106,10 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
     );
   }
 
-  void _selectProfile(
+  Future<void> _selectProfile(
     SqlServerConnectionProfile profile, {
     bool updateState = false,
-  }) {
+  }) async {
     void apply() {
       _selectedProfileId = profile.id;
       _nameController.text = profile.name;
@@ -117,6 +120,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       _authentication = profile.authentication;
       _usernameController.text = profile.username ?? '';
       _passwordController.clear();
+      _rememberPassword = false;
       _encrypt = profile.encrypt;
       _trustServerCertificate = profile.trustServerCertificate;
       _error = null;
@@ -126,6 +130,23 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       setState(apply);
     } else {
       apply();
+    }
+
+    if (profile.authentication == SqlServerAuthentication.sqlServer) {
+      try {
+        final savedPassword = await _passwordVault.readPassword(profile.id);
+        if (!mounted || _selectedProfileId != profile.id) return;
+        setState(() {
+          _passwordController.text = savedPassword ?? '';
+          _rememberPassword = savedPassword != null;
+        });
+      } catch (error) {
+        if (!mounted || _selectedProfileId != profile.id) return;
+        setState(() {
+          _storageError =
+              'Не удалось прочитать сохранённый пароль: ${_formatError(error)}';
+        });
+      }
     }
   }
 
@@ -139,6 +160,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       _driverController.text = 'ODBC Driver 18 for SQL Server';
       _usernameController.clear();
       _passwordController.clear();
+      _rememberPassword = false;
       _authentication = SqlServerAuthentication.windows;
       _encrypt = true;
       _trustServerCertificate = true;
@@ -164,6 +186,15 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
 
     try {
       await _profileRepository.saveAll(updated);
+      if (profile.authentication == SqlServerAuthentication.sqlServer) {
+        if (_rememberPassword && _passwordController.text.isNotEmpty) {
+          await _passwordVault.savePassword(id, _passwordController.text);
+        } else {
+          await _passwordVault.deletePassword(id);
+        }
+      } else {
+        await _passwordVault.deletePassword(id);
+      }
       if (!mounted) return;
       setState(() {
         _profiles = updated;
@@ -248,12 +279,19 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
     });
 
     try {
-      final info = await widget.service.connect(
-        profile,
-        password: _authentication == SqlServerAuthentication.sqlServer
-            ? _passwordController.text
-            : null,
-      );
+      final password = _authentication == SqlServerAuthentication.sqlServer
+          ? _passwordController.text
+          : null;
+      final info = await widget.service.connect(profile, password: password);
+      final selectedId = _selectedProfileId;
+      if (selectedId != null &&
+          _authentication == SqlServerAuthentication.sqlServer) {
+        if (_rememberPassword && password != null && password.isNotEmpty) {
+          await _passwordVault.savePassword(selectedId, password);
+        } else {
+          await _passwordVault.deletePassword(selectedId);
+        }
+      }
       if (!mounted) return;
       setState(() => _connectionInfo = info);
       widget.onConnectionChanged(true);
@@ -435,6 +473,20 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                               ),
                             ],
                           ),
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _rememberPassword,
+                            onChanged: (value) => setState(() {
+                              _rememberPassword = value ?? false;
+                            }),
+                            title: const Text(
+                              'Запомнить пароль в защищённом хранилище Windows',
+                            ),
+                            subtitle: const Text(
+                              'Пароль будет зашифрован и привязан к учётной записи Windows.',
+                            ),
+                            controlAffinity: ListTileControlAffinity.leading,
+                          ),
                         ],
                         const SizedBox(height: 22),
                         _sectionTitle(context, 'Драйвер и шифрование'),
@@ -522,7 +574,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
               ),
               const SizedBox(height: 14),
               const Text(
-                'Сохранённые профили содержат только параметры подключения. Пароли не записываются в файл и запрашиваются при подключении.',
+                'Параметры профиля хранятся отдельно от пароля. Если включено запоминание, пароль сохраняется в защищённом хранилище Windows, а не в JSON.',
                 style: TextStyle(
                   color: Color(0xFF64748B),
                   fontSize: 12,
@@ -595,7 +647,7 @@ class _SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
                 onChanged: (id) {
                   if (id == null) return;
                   final profile = _profiles.firstWhere((item) => item.id == id);
-                  setState(() => _selectProfile(profile));
+                  _selectProfile(profile, updateState: true);
                 },
               ),
             if (_storageError != null) ...[
