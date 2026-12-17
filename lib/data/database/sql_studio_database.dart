@@ -35,10 +35,10 @@ class SqlStudioDatabase extends GeneratedDatabase {
   int get schemaVersion => 1;
 
   @override
-  Iterable<TableInfo<Table, Object?>> get allTables => const [];
+  Iterable<TableInfo<Table, dynamic>> get allTables => const [];
 
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => const [];
+  Iterable<DatabaseSchemaEntity> get allSchemaEntities => const [];
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
