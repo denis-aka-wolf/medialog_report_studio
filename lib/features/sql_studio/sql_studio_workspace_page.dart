@@ -1061,12 +1061,11 @@ class _StudioSectionPanel extends StatelessWidget {
                 .clamp(0.0, objectSidebarWidth)
                 .toDouble();
         return Row(
-          mainAxisSize: MainAxisSize.max,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!tabsOnRight) navigation,
             if (showObjectSidebar)
-              SizedBox(
-                width: availableObjectWidth,
+              Expanded(
                 child: _StudioObjectSidebar(
                   key: ValueKey(section),
                   section: section,
