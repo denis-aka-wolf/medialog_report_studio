@@ -171,6 +171,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                 'analytics' => DockLayout.analytics(),
                 _ => DockLayout.explorer(),
               };
+              _autoHidden.clear();
               _commit(next);
             },
             itemBuilder: (context) => const [
