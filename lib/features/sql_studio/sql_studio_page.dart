@@ -752,7 +752,9 @@ class _ResultGridState extends State<_ResultGrid> {
                     width: 2,
                     height: 20,
                     decoration: BoxDecoration(
-                      color: scheme.outlineVariant,
+                      color: Theme.of(context).brightness == Brightness.dark
+                        ? scheme.onSurface.withValues(alpha: 0.65)
+                        : scheme.onSurface.withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
