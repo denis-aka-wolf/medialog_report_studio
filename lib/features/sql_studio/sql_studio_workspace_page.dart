@@ -414,17 +414,18 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           final savedPlacements =
               preferences['documentResultsPlacements'] as Map?;
           if (savedPlacements != null) {
-            _documentResultsPlacements
-              ..clear()
-              ..addAll(savedPlacements.entries.map((entry) {
-                final id = int.tryParse(entry.key.toString());
-                final placementName = entry.value?.toString();
-                if (id == null) return null;
-                final placement = SqlResultsPlacement.values.where(
-                  (value) => value.name == placementName,
-                );
-                return placement.isEmpty ? null : MapEntry(id, placement.first);
-              }).whereType<MapEntry<int, SqlResultsPlacement>>());
+            _documentResultsPlacements.clear();
+            for (final entry in savedPlacements.entries) {
+              final id = int.tryParse(entry.key.toString());
+              if (id == null) continue;
+              final placementName = entry.value?.toString();
+              for (final placement in SqlResultsPlacement.values) {
+                if (placement.name == placementName) {
+                  _documentResultsPlacements[id] = placement;
+                  break;
+                }
+              }
+            }
           }
           _showLeftMenu = preferences['showLeftMenu'] as bool? ?? true;
           _showProperties = preferences['showProperties'] as bool? ?? true;
