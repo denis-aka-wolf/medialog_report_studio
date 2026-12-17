@@ -48,8 +48,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final scheme = Theme.of(context).colorScheme;
 
     return LayoutBuilder(
       builder: (context, constraints) {
