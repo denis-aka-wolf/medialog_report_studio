@@ -500,8 +500,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 tabsOnRight: _sectionTabsOnRight,
                 textBottomToTop: _sectionTextBottomToTop,
                 objectSidebarWidth: _sectionPanelWidth,
-                onSectionChanged: (section) =>
-                    setState(() => _section = section),
+                onSectionChanged: (section) {
+                  setState(() => _section = section);
+                  unawaited(_persistWorkspacePreferences());
+                },
                 onTabsSideChanged: (onRight) {
                   setState(() => _sectionTabsOnRight = onRight);
                   unawaited(_persistWorkspacePreferences());
