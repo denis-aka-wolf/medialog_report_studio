@@ -20,6 +20,7 @@ dependencies:
   shared_preferences: ^2.5.3
   window_manager: ^0.5.1
   desktop_multi_window: ^0.3.1
+  screen_retriever: ^0.2.2
   drift: 2.28.1
   sqlite3_flutter_libs: ^0.5.42
   path: ^1.9.1
