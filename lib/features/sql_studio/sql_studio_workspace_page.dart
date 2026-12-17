@@ -260,7 +260,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     WindowController controller,
     Map<String, Object?> snapshot,
   ) async {
-    await controller.invokeMethod('updateSnapshot', snapshot);
+    try {
+      await controller.invokeMethod('updateSnapshot', snapshot);
+    } catch (_) {
+      // The detached window may still be starting; its initial snapshot is valid.
+    }
   }
 
   void _restoreFloatingPanel(String panelId) {
