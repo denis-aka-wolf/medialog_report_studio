@@ -58,6 +58,8 @@ class SqlStudioWorkspacePage extends StatefulWidget {
 class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   _StudioSidebarSection _section = _StudioSidebarSection.database;
   bool _showProperties = true;
+  bool _sectionTabsOnRight = false;
+  bool _sectionTextBottomToTop = true;
   bool _isBusy = false;
   SqlResultsPlacement _resultsPlacement = SqlResultsPlacement.bottom;
   int _nextDocumentId = 2;
@@ -170,41 +172,18 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
         return Row(
           children: [
-            Container(
-              width: 40,
-              color: scheme.surface,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final section in _StudioSidebarSection.values)
-                    _StudioSectionTab(
-                      section: section,
-                      selected: section == _section,
-                      onTap: () => setState(() => _section = section),
-                    ),
-                ],
-              ),
+            _StudioSectionPanel(
+              section: _section,
+              isConnected: widget.isConnected,
+              showObjectSidebar: showObjectSidebar,
+              tabsOnRight: _sectionTabsOnRight,
+              textBottomToTop: _sectionTextBottomToTop,
+              onSectionChanged: (section) => setState(() => _section = section),
+              onTabsSideChanged: (onRight) =>
+                  setState(() => _sectionTabsOnRight = onRight),
+              onTextDirectionChanged: (bottomToTop) =>
+                  setState(() => _sectionTextBottomToTop = bottomToTop),
             ),
-            if (showObjectSidebar) ...[
-              VerticalDivider(
-                width: 1,
-                thickness: 1,
-                color: scheme.outlineVariant,
-              ),
-              SizedBox(
-                width: 224,
-                child: _StudioObjectSidebar(
-                  section: _section,
-                  isConnected: widget.isConnected,
-                ),
-              ),
-            ],
-            if (showObjectSidebar)
-              VerticalDivider(
-                width: 1,
-                thickness: 1,
-                color: scheme.outlineVariant,
-              ),
             Expanded(
               child: Column(
                 children: [
@@ -330,29 +309,158 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   }
 }
 
+class _StudioSectionPanel extends StatelessWidget {
+  const _StudioSectionPanel({
+    required this.section,
+    required this.isConnected,
+    required this.showObjectSidebar,
+    required this.tabsOnRight,
+    required this.textBottomToTop,
+    required this.onSectionChanged,
+    required this.onTabsSideChanged,
+    required this.onTextDirectionChanged,
+  });
+
+  final _StudioSidebarSection section;
+  final bool isConnected;
+  final bool showObjectSidebar;
+  final bool tabsOnRight;
+  final bool textBottomToTop;
+  final ValueChanged<_StudioSidebarSection> onSectionChanged;
+  final ValueChanged<bool> onTabsSideChanged;
+  final ValueChanged<bool> onTextDirectionChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final navigation = _StudioSectionNavigation(
+      section: section,
+      tabsOnRight: tabsOnRight,
+      textBottomToTop: textBottomToTop,
+      onSectionChanged: onSectionChanged,
+      onTabsSideChanged: onTabsSideChanged,
+      onTextDirectionChanged: onTextDirectionChanged,
+    );
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!tabsOnRight) navigation,
+        if (showObjectSidebar)
+          SizedBox(
+            width: 224,
+            child: _StudioObjectSidebar(
+              section: section,
+              isConnected: isConnected,
+            ),
+          ),
+        if (tabsOnRight) navigation,
+        VerticalDivider(
+          width: 1,
+          thickness: 1,
+          color: scheme.outlineVariant,
+        ),
+      ],
+    );
+  }
+}
+
+class _StudioSectionNavigation extends StatelessWidget {
+  const _StudioSectionNavigation({
+    required this.section,
+    required this.tabsOnRight,
+    required this.textBottomToTop,
+    required this.onSectionChanged,
+    required this.onTabsSideChanged,
+    required this.onTextDirectionChanged,
+  });
+
+  final _StudioSidebarSection section;
+  final bool tabsOnRight;
+  final bool textBottomToTop;
+  final ValueChanged<_StudioSidebarSection> onSectionChanged;
+  final ValueChanged<bool> onTabsSideChanged;
+  final ValueChanged<bool> onTextDirectionChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: 36,
+      color: scheme.surface,
+      child: Column(
+        children: [
+          Tooltip(
+            message: tabsOnRight
+                ? 'Переместить вкладки влево'
+                : 'Переместить вкладки вправо',
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 30),
+              padding: EdgeInsets.zero,
+              onPressed: () => onTabsSideChanged(!tabsOnRight),
+              icon: Icon(
+                tabsOnRight ? Icons.align_horizontal_left : Icons.align_horizontal_right,
+                size: 15,
+              ),
+            ),
+          ),
+          Tooltip(
+            message: textBottomToTop
+                ? 'Направление текста: снизу вверх'
+                : 'Направление текста: сверху вниз',
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 30),
+              padding: EdgeInsets.zero,
+              onPressed: () => onTextDirectionChanged(!textBottomToTop),
+              icon: Icon(
+                textBottomToTop ? Icons.rotate_90_degrees_ccw : Icons.rotate_90_degrees_cw,
+                size: 15,
+              ),
+            ),
+          ),
+          Divider(height: 1, color: scheme.outlineVariant),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  for (final item in _StudioSidebarSection.values)
+                    _StudioSectionTab(
+                      section: item,
+                      selected: item == section,
+                      textBottomToTop: textBottomToTop,
+                      onTap: () => onSectionChanged(item),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StudioSectionTab extends StatelessWidget {
   const _StudioSectionTab({
     required this.section,
     required this.selected,
+    required this.textBottomToTop,
     required this.onTap,
   });
 
   final _StudioSidebarSection section;
   final bool selected;
+  final bool textBottomToTop;
   final VoidCallback onTap;
 
-  double get _tabLength => switch (section) {
-        _StudioSidebarSection.database => 126,
-        _StudioSidebarSection.queries => 132,
-        _StudioSidebarSection.views => 104,
-        _StudioSidebarSection.pipelines => 88,
-        _StudioSidebarSection.history => 76,
-      };
+  static const double _tabLength = 112;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final length = _tabLength;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -360,45 +468,40 @@ class _StudioSectionTab extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(4),
           child: Container(
-            width: 36,
-            height: length,
+            width: 32,
+            height: _tabLength,
             decoration: BoxDecoration(
               color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
               border: Border.all(
                 color: selected ? scheme.outline : scheme.outlineVariant,
                 width: selected ? 1 : 0.7,
               ),
-              borderRadius: BorderRadius.circular(5),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: RotatedBox(
-              quarterTurns: 3,
+              quarterTurns: textBottomToTop ? 3 : 1,
               child: SizedBox(
-                width: length,
-                height: 36,
+                width: _tabLength,
+                height: 32,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       section.icon,
                       size: 14,
-                      color: selected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
+                      color: selected ? scheme.primary : scheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       section.title,
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 11,
                         letterSpacing: 0.1,
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected
-                            ? scheme.onSurface
-                            : scheme.onSurfaceVariant,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
