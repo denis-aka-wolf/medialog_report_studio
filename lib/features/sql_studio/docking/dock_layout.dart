@@ -103,6 +103,46 @@ class DockLayout {
 
   final DockNode root;
 
+  factory DockLayout.development() => DockLayout.defaults();
+
+  factory DockLayout.analytics() => const DockLayout(
+        DockSplit(
+          axis: DockAxis.vertical,
+          ratio: .68,
+          first: DockSplit(
+            axis: DockAxis.horizontal,
+            ratio: .24,
+            first: DockTabs(
+              panels: ['queryLibrary'],
+              activePanel: 'queryLibrary',
+            ),
+            second: DockTabs(
+              panels: ['sqlEditor'],
+              activePanel: 'sqlEditor',
+            ),
+          ),
+          second: DockTabs(
+            panels: ['properties'],
+            activePanel: 'properties',
+          ),
+        ),
+      );
+
+  factory DockLayout.explorer() => const DockLayout(
+        DockSplit(
+          axis: DockAxis.horizontal,
+          ratio: .36,
+          first: DockTabs(
+            panels: ['queryLibrary', 'properties'],
+            activePanel: 'queryLibrary',
+          ),
+          second: DockTabs(
+            panels: ['sqlEditor'],
+            activePanel: 'sqlEditor',
+          ),
+        ),
+      );
+
   factory DockLayout.defaults() => const DockLayout(
         DockSplit(
           axis: DockAxis.horizontal,
