@@ -65,6 +65,7 @@ class FloatingPanelWindowApp extends StatefulWidget {
 class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
     with WindowListener, ScreenListener {
   bool _returning = false;
+  late Map<String, dynamic> _snapshot;
 
   String get _panelId => widget.arguments['panelId'] as String? ?? '';
   String get _mainWindowId => widget.arguments['mainWindowId'] as String? ?? '';
@@ -72,9 +73,27 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
   @override
   void initState() {
     super.initState();
+    _snapshot = Map<String, dynamic>.from(
+      widget.arguments['snapshot'] as Map? ?? const {},
+    );
+    unawaited(_registerSnapshotHandler());
     windowManager.addListener(this);
     screenRetriever.addListener(this);
     unawaited(windowManager.setPreventClose(true));
+  }
+
+  Future<void> _registerSnapshotHandler() async {
+    final controller = await WindowController.fromCurrentEngine();
+    await controller.setWindowMethodHandler((call) async {
+      if (call.method == 'updateSnapshot') {
+        final next = Map<String, dynamic>.from(
+          call.arguments as Map? ?? const {},
+        );
+        if (mounted) setState(() => _snapshot = next);
+        return true;
+      }
+      return null;
+    });
   }
 
   @override
@@ -159,9 +178,6 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
   @override
   Widget build(BuildContext context) {
     final title = widget.arguments['title'] as String? ?? 'Панель SQL Studio';
-    final snapshot = Map<String, dynamic>.from(
-      widget.arguments['snapshot'] as Map? ?? const {},
-    );
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Scaffold(
@@ -177,7 +193,7 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
         ),
         body: _FloatingPanelSnapshot(
           panelId: _panelId,
-          snapshot: snapshot,
+          snapshot: _snapshot,
         ),
       ),
     );
