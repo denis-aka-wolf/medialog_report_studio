@@ -35,6 +35,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
   void initState() {
     super.initState();
     _layout = widget.layout;
+    _autoHidden.addAll(widget.layout.autoHiddenPanels);
   }
 
   @override
@@ -42,12 +43,19 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.layout.encode() != widget.layout.encode()) {
       _layout = widget.layout;
+      _autoHidden
+        ..clear()
+        ..addAll(widget.layout.autoHiddenPanels);
     }
   }
 
   void _commit(DockLayout value) {
-    setState(() => _layout = value);
-    widget.onLayoutChanged(value);
+    final next = DockLayout(
+      value.root,
+      autoHiddenPanels: _autoHidden.toList(),
+    );
+    setState(() => _layout = next);
+    widget.onLayoutChanged(next);
   }
 
   DockNode _activate(DockNode node, String panelId) {
