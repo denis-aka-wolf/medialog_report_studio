@@ -351,15 +351,17 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       success: outcome.error == null,
       errorText: outcome.error,
     );
-    if (mounted) {
-      setState(() => _historyRevision++);
-    }
-    if (outcome.error == null) {
-      await repository.saveDocument(
-        _toStoredDocument(document ?? _documents.first)
-            .copyWith(sqlText: outcome.sqlText),
-        createVersion: true,
-      );
+    try {
+      if (outcome.error == null && document != null) {
+        await repository.saveDocument(
+          _toStoredDocument(document).copyWith(sqlText: outcome.sqlText),
+          createVersion: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _historyRevision++);
+      }
     }
   }
 
