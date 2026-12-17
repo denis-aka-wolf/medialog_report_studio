@@ -667,7 +667,12 @@ class _ExplorerPanel extends StatelessWidget {
             ),
           ),
           const Divider(height: 1),
-          Expanded(child: child),
+          Expanded(
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: child,
+            ),
+          ),
         ],
       ),
     );
