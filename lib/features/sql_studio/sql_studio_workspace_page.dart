@@ -375,6 +375,28 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     await _persistSession();
   }
 
+  Future<void> _renameLibraryDocument(int id, String title) async {
+    await _repository?.renameDocument(id, title);
+    final index = _documents.indexWhere((item) => item.id == id);
+    if (index >= 0 && mounted) {
+      setState(() => _documents[index] = _documents[index].copyWith(title: title));
+      await _flushDocument(id);
+    }
+  }
+
+  Future<void> _moveLibraryDocument(int id, int? folderId) async {
+    await _repository?.moveDocument(id, folderId);
+    final index = _documents.indexWhere((item) => item.id == id);
+    if (index >= 0 && mounted) {
+      setState(() {
+        _documents[index] = folderId == null
+            ? _documents[index].copyWith(clearFolder: true)
+            : _documents[index].copyWith(folderId: folderId);
+      });
+      await _flushDocument(id);
+    }
+  }
+
   Future<void> _openLibraryDocument(SqlStudioDocument stored) async {
     if (_isBusy) return;
     await _flushPendingSaves();
@@ -532,6 +554,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                   (document) => document.id == _activeDocumentId,
                 ),
                 onOpenDocument: _openLibraryDocument,
+                onRenameDocument: _renameLibraryDocument,
+                onMoveDocument: _moveLibraryDocument,
                 onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
                 onSectionChanged: (section) {
                   setState(() => _section = section);
@@ -761,6 +785,8 @@ class _StudioSectionPanel extends StatelessWidget {
     required this.repository,
     required this.activeDocument,
     required this.onOpenDocument,
+    required this.onRenameDocument,
+    required this.onMoveDocument,
     required this.onOpenSql,
     required this.onSectionChanged,
     required this.onTabsSideChanged,
@@ -776,6 +802,8 @@ class _StudioSectionPanel extends StatelessWidget {
   final SqlStudioRepository repository;
   final _StudioSqlDocument activeDocument;
   final ValueChanged<SqlStudioDocument> onOpenDocument;
+  final Future<void> Function(int id, String title) onRenameDocument;
+  final Future<void> Function(int id, int? folderId) onMoveDocument;
   final Future<void> Function(String sql, String title) onOpenSql;
   final ValueChanged<_StudioSidebarSection> onSectionChanged;
   final ValueChanged<bool> onTabsSideChanged;
@@ -807,6 +835,8 @@ class _StudioSectionPanel extends StatelessWidget {
               repository: repository,
               activeDocument: activeDocument,
               onOpenDocument: onOpenDocument,
+              onRenameDocument: onRenameDocument,
+              onMoveDocument: onMoveDocument,
               onOpenSql: onOpenSql,
             ),
           ),
@@ -962,6 +992,8 @@ class _StudioObjectSidebar extends StatefulWidget {
     required this.repository,
     required this.activeDocument,
     required this.onOpenDocument,
+    required this.onRenameDocument,
+    required this.onMoveDocument,
     required this.onOpenSql,
     super.key,
   });
@@ -971,6 +1003,8 @@ class _StudioObjectSidebar extends StatefulWidget {
   final SqlStudioRepository repository;
   final _StudioSqlDocument activeDocument;
   final ValueChanged<SqlStudioDocument> onOpenDocument;
+  final Future<void> Function(int id, String title) onRenameDocument;
+  final Future<void> Function(int id, int? folderId) onMoveDocument;
   final Future<void> Function(String sql, String title) onOpenSql;
 
   @override
@@ -1111,12 +1145,12 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   Future<void> _renameDocument(SqlStudioDocument document) async {
     final title = await _askText('Переименовать запрос', 'Название', initial: document.title);
     if (title == null) return;
-    await widget.repository.renameDocument(document.id, title);
+    await widget.onRenameDocument(document.id, title);
     await _reload();
   }
 
   Future<void> _moveDocument(SqlStudioDocument document, int? folderId) async {
-    await widget.repository.moveDocument(document.id, folderId);
+    await widget.onMoveDocument(document.id, folderId);
     await _reload();
   }
 
@@ -1369,8 +1403,12 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                   if (widget.section == _StudioSidebarSection.queries) ...[
                     _folderSelector(),
                     const Divider(height: 1),
-                    for (final document in _visibleDocuments) _documentTile(document),
-                    if (_visibleDocuments.isEmpty) _emptyState('В этом разделе пока нет запросов. Создайте запрос или сохраните текущий.'),
+                    if (_queryView == 'favorites')
+                      _favoritesList()
+                    else ...[
+                      for (final document in _visibleDocuments) _documentTile(document),
+                      if (_visibleDocuments.isEmpty) _emptyState('В этом разделе пока нет запросов. Создайте запрос или сохраните текущий.'),
+                    ],
                   ] else if (widget.section == _StudioSidebarSection.history) ...[
                     _historyList(),
                   ] else if (widget.section == _StudioSidebarSection.database) ...[
