@@ -300,6 +300,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                   onDatabaseChanged:
                                       widget.onDatabaseChanged,
                                   resultsPlacement: _resultsPlacement,
+                                  isActive: document.id == _activeDocumentId,
                                 ),
                             ],
                           ),
