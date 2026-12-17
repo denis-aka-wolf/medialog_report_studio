@@ -500,6 +500,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     final index = _documents.indexWhere((document) => document.id == documentId);
     if (repository == null || index < 0) return;
     final document = _documents[index];
+    if (!document.isDirty) return;
     await repository.saveDocument(_toStoredDocument(document));
     if (!mounted) return;
     final latestIndex =
@@ -513,8 +514,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   Future<void> _flushPendingSaves() async {
     _saveDebounce?.cancel();
     _saveDebounce = null;
-    final ids = _documents.map((document) => document.id).toList();
-    for (final id in ids) {
+    final dirtyIds = _documents
+        .where((document) => document.isDirty)
+        .map((document) => document.id)
+        .toList();
+    for (final id in dirtyIds) {
       await _flushDocument(id);
     }
   }
