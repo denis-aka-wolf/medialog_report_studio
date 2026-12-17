@@ -32,6 +32,7 @@ class _StudioSqlDocument {
     this.isDirty = false,
     this.isExecuting = false,
     this.folderId,
+    this.isFavorite = false,
   });
 
   final int id;
@@ -43,6 +44,7 @@ class _StudioSqlDocument {
   final bool isDirty;
   final bool isExecuting;
   final int? folderId;
+  final bool isFavorite;
 
   _StudioSqlDocument copyWith({
     String? title,
@@ -52,6 +54,7 @@ class _StudioSqlDocument {
     double? scrollOffset,
     bool? isDirty,
     bool? isExecuting,
+    bool? isFavorite,
     int? folderId,
     bool clearFolder = false,
   }) {
@@ -65,6 +68,7 @@ class _StudioSqlDocument {
       isDirty: isDirty ?? this.isDirty,
       isExecuting: isExecuting ?? this.isExecuting,
       folderId: clearFolder ? null : folderId ?? this.folderId,
+      isFavorite: isFavorite ?? this.isFavorite,
     );
   }
 }
@@ -111,6 +115,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   Timer? _preferencesDebounce;
 
   final List<_StudioSqlDocument> _documents = [];
+  final Set<String> _favoriteKeys = {};
+
+  String _favoriteKey(String title, String sqlText) =>
+      jsonEncode([title, sqlText]);
 
   @override
   void initState() {
@@ -165,6 +173,13 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       }
       final hasIncomingQuery = widget.initialQuery != null;
       final storedDocuments = await repository.loadDocuments();
+      final storedFavorites = await repository.loadFavorites();
+      _favoriteKeys
+        ..clear()
+        ..addAll(storedFavorites.map((favorite) => _favoriteKey(
+          favorite['title']?.toString() ?? '',
+          favorite['sql_text']?.toString() ?? '',
+        )));
       final session = await repository.loadSession();
       final byId = {for (final document in storedDocuments) document.id: document};
 
@@ -230,6 +245,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       cursorOffset: document.cursorOffset,
       scrollOffset: document.scrollOffset,
       folderId: document.folderId,
+      isFavorite: _favoriteKeys.contains(
+        _favoriteKey(document.title, document.sqlText),
+      ),
     );
   }
 
@@ -386,16 +404,27 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     final index = _documents.indexWhere((item) => item.id == id);
     if (repository == null || index < 0) return;
     final document = _documents[index];
-    await repository.addFavorite(
+    final sqlText = document.initialQuery ?? '';
+    final isFavorite = await repository.toggleFavorite(
       title: document.title,
-      sqlText: document.initialQuery ?? '',
+      sqlText: sqlText,
       folderId: document.folderId,
     );
-    // The object sidebar owns its own state, so explicitly invalidate its
-    // data after inserting a favorite to refresh the visible favorites list.
-    if (mounted) {
-      setState(() => _historyRevision++);
-    }
+    if (!mounted) return;
+    final key = _favoriteKey(document.title, sqlText);
+    setState(() {
+      if (isFavorite) {
+        _favoriteKeys.add(key);
+      } else {
+        _favoriteKeys.remove(key);
+      }
+      final currentIndex = _documents.indexWhere((item) => item.id == id);
+      if (currentIndex >= 0) {
+        _documents[currentIndex] =
+            _documents[currentIndex].copyWith(isFavorite: isFavorite);
+      }
+      _historyRevision++;
+    });
   }
 
   Future<void> _renameLibraryDocument(int id, String title) async {
@@ -744,6 +773,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                       _handleQueryExecuted(document.id, outcome),
                                   onRenameDocument: () => _renameDocument(document),
                                   onDuplicateDocument: () => _duplicateDocument(document),
+                                  isFavorite: document.isFavorite,
                                   onFavorite: () => _favoriteDocument(document.id),
                                   onDatabaseChanged: widget.onDatabaseChanged,
                                   resultsPlacement: _resultsPlacement,
@@ -1189,8 +1219,14 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     await _reload();
   }
 
+  bool _isFavorite(SqlStudioDocument document) {
+    return _favorites.any((favorite) =>
+        _stringValue(favorite, 'title') == document.title &&
+        _stringValue(favorite, 'sql_text') == document.sqlText);
+  }
+
   Future<void> _favoriteDocument(SqlStudioDocument document) async {
-    await widget.repository.addFavorite(
+    await widget.repository.toggleFavorite(
       title: document.title,
       sqlText: document.sqlText,
       folderId: document.folderId,
@@ -1284,7 +1320,19 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         overflow: TextOverflow.ellipsis,
       ),
       onTap: () => widget.onOpenDocument(document),
-      trailing: PopupMenuButton<String>(
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: _isFavorite(document)
+                ? 'Убрать из избранного'
+                : 'Добавить в избранное',
+            visualDensity: VisualDensity.compact,
+            iconSize: 17,
+            onPressed: () => _favoriteDocument(document),
+            icon: Icon(_isFavorite(document) ? Icons.star : Icons.star_border),
+          ),
+          PopupMenuButton<String>(
         padding: EdgeInsets.zero,
         iconSize: 16,
         tooltip: 'Действия с запросом',
@@ -1299,7 +1347,12 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         },
         itemBuilder: (context) => [
           const PopupMenuItem(value: 'rename', child: Text('Переименовать')),
-          const PopupMenuItem(value: 'favorite', child: Text('В избранное')),
+          PopupMenuItem(
+            value: 'favorite',
+            child: Text(_isFavorite(document)
+                ? 'Убрать из избранного'
+                : 'Добавить в избранное'),
+          ),
           const PopupMenuDivider(),
           const PopupMenuItem(value: 'unfiled', child: Text('Переместить в корень')),
           for (final folder in _folders)
@@ -1307,6 +1360,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
               value: 'move:${_intValue(folder, 'id')}',
               child: Text('В папку: ${_stringValue(folder, 'name')}'),
             ),
+        ],
+      ),
         ],
       ),
     );
@@ -1469,8 +1524,10 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.star_border, size: 17),
               onPressed: () async {
-                final id = _intValue(favorite, 'id');
-                if (id != null) await widget.repository.removeFavorite(id);
+                await widget.repository.toggleFavorite(
+                  title: _stringValue(favorite, 'title'),
+                  sqlText: _stringValue(favorite, 'sql_text'),
+                );
                 await _reload();
               },
             ),
