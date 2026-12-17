@@ -704,6 +704,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       oldWidget.service.busyListenable.removeListener(_handleServiceBusyChanged);
       widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     }
+    if (oldWidget.isConnected != widget.isConnected) {
+      _refreshFloatingPanelSnapshot();
+    }
     if (!_isRestoring &&
         widget.queryRequestId != oldWidget.queryRequestId &&
         widget.queryRequestId != _lastExplorerRequestId &&
