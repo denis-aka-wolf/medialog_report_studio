@@ -106,7 +106,12 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     );
     _editorScrollOffset = widget.initialScrollOffset;
     _sqlController.addListener(_notifyDocumentChanged);
+    widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     if (widget.isConnected && widget.isActive) _loadDatabases();
+  }
+
+  void _handleServiceBusyChanged() {
+    if (mounted) setState(() {});
   }
 
   void _notifyDocumentChanged() {
@@ -170,7 +175,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     } finally {
       if (mounted) {
         setState(() => _isChangingDatabase = false);
-        widget.onBusyChanged?.call(false);
+        widget.onBusyChanged?.call(widget.service.isBusy);
       }
     }
   }
@@ -178,6 +183,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   @override
   void didUpdateWidget(covariant SqlStudioPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.service != widget.service) {
+      oldWidget.service.busyListenable.removeListener(_handleServiceBusyChanged);
+      widget.service.busyListenable.addListener(_handleServiceBusyChanged);
+    }
     if (widget.isConnected &&
         widget.isActive &&
         (!oldWidget.isConnected || !oldWidget.isActive)) {
@@ -211,13 +220,14 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
   @override
   void dispose() {
+    widget.service.busyListenable.removeListener(_handleServiceBusyChanged);
     _sqlController.removeListener(_notifyDocumentChanged);
     _sqlController.dispose();
     super.dispose();
   }
 
   Future<void> _execute() async {
-    if (!widget.isConnected || _isExecuting) return;
+    if (!widget.isConnected || _isExecuting || widget.service.isBusy) return;
 
     final sql = _sqlController.text.trim();
     if (sql.isEmpty) {
@@ -351,7 +361,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                     if (narrow)
                       IconButton.filled(
                         tooltip: _isExecuting ? 'Выполнение...' : 'Выполнить (F5)',
-                        onPressed: !widget.isConnected || _isExecuting
+                        onPressed: !widget.isConnected || _isExecuting || widget.service.isBusy
                             ? null
                             : _execute,
                         icon: _isExecuting
@@ -367,7 +377,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                     else
                       Flexible(
                         child: FilledButton.icon(
-                          onPressed: !widget.isConnected || _isExecuting
+                          onPressed: !widget.isConnected || _isExecuting || widget.service.isBusy
                               ? null
                               : _execute,
                           icon: _isExecuting
@@ -494,7 +504,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               },
               child: CodeField(
                 controller: _sqlController,
-                enabled: widget.isConnected && !_isExecuting,
+                enabled: widget.isConnected && !_isExecuting && !widget.service.isBusy,
                 expands: true,
                 minLines: null,
                 maxLines: null,
