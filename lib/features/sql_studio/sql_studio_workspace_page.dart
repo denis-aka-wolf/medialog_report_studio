@@ -209,7 +209,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     if (mounted) setState(() {});
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 650), () {
-      unawaited(_flushDocument(documentId));
+      unawaited(_flushPendingSaves());
     });
   }
 
@@ -258,7 +258,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       documentId: documentId,
       title: document?.title ?? 'SQL-запрос',
       sqlText: outcome.sqlText,
-      databaseName: '',
+      databaseName: outcome.databaseName,
       startedAt: outcome.startedAt,
       durationMs: outcome.durationMs,
       rowCount: outcome.result?.rows.length ?? 0,
