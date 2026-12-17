@@ -183,12 +183,12 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     );
   }
 
-  void _migrateDocumentPanels() {
-    if (_documents.isEmpty) return;
+  DockLayout _ensureDocumentPanels(DockLayout source) {
+    if (_documents.isEmpty) return source;
     final firstId = _editorPanelId(_documents.first.id);
     var layout = DockLayout(
-      _replacePanelId(_dockLayout.root, 'sqlEditor', firstId),
-      autoHiddenPanels: _dockLayout.autoHiddenPanels,
+      _replacePanelId(source.root, 'sqlEditor', firstId),
+      autoHiddenPanels: source.autoHiddenPanels,
     );
     if (!layout.panelIds.contains(firstId)) {
       layout = layout.ensurePanel(firstId, 'properties', DockSide.center);
@@ -203,10 +203,14 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         layout = layout.ensurePanel(resultId, editorId, DockSide.center);
       }
     }
-    _dockLayout = DockLayout(
+    return DockLayout(
       _activateDockPanel(layout.root, firstId),
       autoHiddenPanels: layout.autoHiddenPanels,
     );
+  }
+
+  void _migrateDocumentPanels() {
+    _dockLayout = _ensureDocumentPanels(_dockLayout);
   }
 
   @override
@@ -735,6 +739,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     setState(() {
       if (existing >= 0) {
         _activeDocumentId = stored.id;
+        _dockLayout = DockLayout(
+          _activateDockPanel(_dockLayout.root, _editorPanelId(stored.id)),
+          autoHiddenPanels: _dockLayout.autoHiddenPanels,
+        );
       } else {
         final document = _fromStoredDocument(stored);
         _documents.add(document);
@@ -1007,6 +1015,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 }
               }
             }
+            effectiveLayout = _ensureDocumentPanels(effectiveLayout);
             setState(() {
               _dockLayout = effectiveLayout;
               _showLeftMenu = effectiveLayout.panelIds.contains('queryLibrary');
