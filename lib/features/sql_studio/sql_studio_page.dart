@@ -12,6 +12,27 @@ import '../../shared/widgets/copyable_error_panel.dart';
 import '../../data/models/sql_query_result.dart';
 import '../../data/services/sql_server_connection_service.dart';
 
+class SqlDocumentEdit {
+  const SqlDocumentEdit({required this.sqlText, required this.cursorOffset});
+  final String sqlText;
+  final int cursorOffset;
+}
+
+class SqlExecutionOutcome {
+  const SqlExecutionOutcome({
+    required this.sqlText,
+    required this.startedAt,
+    required this.durationMs,
+    this.result,
+    this.error,
+  });
+  final String sqlText;
+  final DateTime startedAt;
+  final int durationMs;
+  final SqlQueryResult? result;
+  final String? error;
+}
+
 enum SqlResultsPlacement {
   bottom,
   right,
@@ -27,6 +48,9 @@ class SqlStudioPage extends StatefulWidget {
     this.resultsPlacement = SqlResultsPlacement.bottom,
     this.isActive = true,
     this.onBusyChanged,
+    this.initialCursorOffset = 0,
+    this.onDocumentChanged,
+    this.onQueryExecuted,
     super.key,
   });
 
@@ -38,6 +62,9 @@ class SqlStudioPage extends StatefulWidget {
   final SqlResultsPlacement resultsPlacement;
   final bool isActive;
   final ValueChanged<bool>? onBusyChanged;
+  final int initialCursorOffset;
+  final ValueChanged<SqlDocumentEdit>? onDocumentChanged;
+  final ValueChanged<SqlExecutionOutcome>? onQueryExecuted;
 
   @override
   State<SqlStudioPage> createState() => _SqlStudioPageState();
@@ -57,15 +84,26 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   @override
   void initState() {
     super.initState();
-    _sqlController = CodeController(
-      text: widget.initialQuery ??
-          'SELECT\n'
-              '    @@SERVERNAME AS ServerName,\n'
-              '    DB_NAME() AS DatabaseName,\n'
-              '    SUSER_SNAME() AS LoginName;',
-      language: sql,
+    final initialText = widget.initialQuery ??
+        'SELECT\n'
+            '    @@SERVERNAME AS ServerName,\n'
+            '    DB_NAME() AS DatabaseName,\n'
+            '    SUSER_SNAME() AS LoginName;';
+    _sqlController = CodeController(text: initialText, language: sql);
+    _sqlController.selection = TextSelection.collapsed(
+      offset: widget.initialCursorOffset.clamp(0, initialText.length),
     );
+    _sqlController.addListener(_notifyDocumentChanged);
     if (widget.isConnected && widget.isActive) _loadDatabases();
+  }
+
+  void _notifyDocumentChanged() {
+    widget.onDocumentChanged?.call(
+      SqlDocumentEdit(
+        sqlText: _sqlController.text,
+        cursorOffset: _sqlController.selection.baseOffset.clamp(0, _sqlController.text.length),
+      ),
+    );
   }
 
   String _databaseName(Map<String, dynamic> row) {
@@ -149,6 +187,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             offset: widget.initialQuery!.length,
           ),
         );
+        _notifyDocumentChanged();
         _error = null;
         _result = null;
         _selectedResultRowIndex = null;
@@ -158,6 +197,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
   @override
   void dispose() {
+    _sqlController.removeListener(_notifyDocumentChanged);
     _sqlController.dispose();
     super.dispose();
   }
@@ -171,6 +211,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       return;
     }
 
+    final startedAt = DateTime.now();
+    final stopwatch = Stopwatch()..start();
+    SqlQueryResult? executionResult;
+    String? executionError;
     widget.onBusyChanged?.call(true);
     setState(() {
       _isExecuting = true;
@@ -181,9 +225,11 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
     try {
       final result = await widget.service.executePreview(sql);
+      executionResult = result;
       if (!mounted) return;
       setState(() => _result = result);
     } catch (error, stackTrace) {
+      executionError = error.toString();
       if (kDebugMode) {
         debugPrint('[SQL Studio] Query execution failed: $error');
         debugPrintStack(stackTrace: stackTrace);
@@ -191,6 +237,16 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
+      stopwatch.stop();
+      widget.onQueryExecuted?.call(
+        SqlExecutionOutcome(
+          sqlText: sql,
+          startedAt: startedAt,
+          durationMs: stopwatch.elapsedMilliseconds,
+          result: executionResult,
+          error: executionError,
+        ),
+      );
       if (mounted) {
         setState(() => _isExecuting = false);
         widget.onBusyChanged?.call(false);
