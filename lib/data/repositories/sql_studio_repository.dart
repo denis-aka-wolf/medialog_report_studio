@@ -42,6 +42,36 @@ class SqlStudioRepository {
     return rows.map(_documentFromRow).toList();
   }
 
+  /// Returns every query ordered by its most recent execution.
+  /// Queries that have never been executed remain at the bottom.
+  Future<List<SqlStudioDocument>> loadRecentlyExecutedDocuments({
+    String? search,
+    int limit = 500,
+  }) async {
+    final conditions = <String>[];
+    final variables = <Variable<Object>>[];
+    if (search != null && search.trim().isNotEmpty) {
+      conditions.add('(d.title LIKE ? OR d.sql_text LIKE ?)');
+      final pattern = '%${search.trim()}%';
+      variables
+        ..add(Variable.withString(pattern))
+        ..add(Variable.withString(pattern));
+    }
+    variables.add(Variable.withInt(limit));
+    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
+    final rows = await database.customSelect(
+      'SELECT d.* FROM sql_documents d '
+      'LEFT JOIN (SELECT document_id, MAX(started_at) AS last_executed '
+      'FROM sql_query_history WHERE document_id IS NOT NULL GROUP BY document_id) h '
+      'ON h.document_id = d.id '
+      '$where'
+      'ORDER BY COALESCE(h.last_executed, 0) DESC, d.updated_at DESC, d.id DESC '
+      'LIMIT ?',
+      variables: variables,
+    ).get();
+    return rows.map(_documentFromRow).toList();
+  }
+
   Future<SqlStudioDocument> createDocument({
     required String title,
     String sqlText = '',
