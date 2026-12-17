@@ -131,7 +131,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       final index = _documents.indexOf(document);
       _documents.remove(document);
       if (_activeDocumentId == document.id) {
-        final nextIndex = (index - 1).clamp(0, _documents.length - 1);
+        final nextIndex = (index - 1)
+            .clamp(0, _documents.length - 1)
+            .toInt();
         _activeDocumentId = _documents[nextIndex].id;
       }
     });
