@@ -204,7 +204,7 @@ class SqlServerConnectionService {
       'FROM INFORMATION_SCHEMA.TABLES '
       '$whereClause'
       'ORDER BY TABLE_SCHEMA, TABLE_NAME',
-      parameters: params,
+      parameters: params.isEmpty ? null : params,
     );
   }
 
