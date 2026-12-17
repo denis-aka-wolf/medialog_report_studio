@@ -744,7 +744,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           onPanelSelected: (_) {},
           onFloatPanel: _floatDockPanel,
           onLayoutChanged: (layout) {
-            setState(() => _dockLayout = layout);
+            setState(() {
+              _dockLayout = layout;
+              _showLeftMenu = layout.panelIds.contains('queryLibrary');
+              _showProperties = layout.panelIds.contains('properties');
+            });
             _scheduleWorkspacePreferencesSave();
           },
           panels: {
