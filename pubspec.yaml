@@ -22,5 +22,9 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^4.0.0
 
+dependency_overrides:
+  dart_odbc:
+    path: third_party/dart_odbc
+
 flutter:
   uses-material-design: true

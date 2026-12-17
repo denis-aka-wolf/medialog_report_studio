@@ -76,10 +76,9 @@ packages:
   dart_odbc:
     dependency: "direct main"
     description:
-      name: dart_odbc
-      sha256: d05ae2e4611671bf4f87048932bd12594e147a86e73d696699e4f9c7245528f0
-      url: "https://pub.dev"
-    source: hosted
+      path: third_party/dart_odbc
+      relative: true
+    source: path
     version: "6.2.2"
   fake_async:
     dependency: transitive
