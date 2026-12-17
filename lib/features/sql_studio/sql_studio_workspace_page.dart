@@ -58,6 +58,7 @@ class SqlStudioWorkspacePage extends StatefulWidget {
 class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   _StudioSidebarSection _section = _StudioSidebarSection.database;
   bool _showProperties = true;
+  bool _showLeftMenu = true;
   bool _sectionTabsOnRight = false;
   bool _sectionTextBottomToTop = true;
   bool _isBusy = false;
@@ -172,18 +173,20 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
         return Row(
           children: [
-            _StudioSectionPanel(
-              section: _section,
-              isConnected: widget.isConnected,
-              showObjectSidebar: showObjectSidebar,
-              tabsOnRight: _sectionTabsOnRight,
-              textBottomToTop: _sectionTextBottomToTop,
-              onSectionChanged: (section) => setState(() => _section = section),
-              onTabsSideChanged: (onRight) =>
-                  setState(() => _sectionTabsOnRight = onRight),
-              onTextDirectionChanged: (bottomToTop) =>
-                  setState(() => _sectionTextBottomToTop = bottomToTop),
-            ),
+            if (_showLeftMenu)
+              _StudioSectionPanel(
+                section: _section,
+                isConnected: widget.isConnected,
+                showObjectSidebar: showObjectSidebar,
+                tabsOnRight: _sectionTabsOnRight,
+                textBottomToTop: _sectionTextBottomToTop,
+                onSectionChanged: (section) =>
+                    setState(() => _section = section),
+                onTabsSideChanged: (onRight) =>
+                    setState(() => _sectionTabsOnRight = onRight),
+                onTextDirectionChanged: (bottomToTop) =>
+                    setState(() => _sectionTextBottomToTop = bottomToTop),
+              ),
             Expanded(
               child: Column(
                 children: [
@@ -197,6 +200,26 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                     ),
                     child: Row(
                       children: [
+                        IconButton(
+                          tooltip: _showLeftMenu
+                              ? 'Свернуть главное меню'
+                              : 'Развернуть главное меню',
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
+                          ),
+                          padding: EdgeInsets.zero,
+                          onPressed: () => setState(
+                            () => _showLeftMenu = !_showLeftMenu,
+                          ),
+                          icon: Icon(
+                            _showLeftMenu
+                                ? Icons.menu_open
+                                : Icons.menu,
+                            size: 18,
+                          ),
+                        ),
                         Expanded(
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
