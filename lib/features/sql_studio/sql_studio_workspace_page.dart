@@ -852,7 +852,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     await _flushDocument(document.id);
     if (!mounted) return;
     setState(() {
-      final index = _documents.indexOf(document);
+      final index = _documents.indexWhere((item) => item.id == document.id);
       _documents.removeWhere((item) => item.id == document.id);
       _documentResultsPlacements.remove(document.id);
       final root = _removeDockPanel(_dockLayout.root, _editorPanelId(document.id));
@@ -1023,13 +1023,19 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
             }
           },
           onFloatPanel: _floatDockPanel,
-          onClosePanel: (panelId) {
-            final match = RegExp(r'^sqlEditor:([0-9]+)$').firstMatch(panelId);
-            final id = match == null ? null : int.tryParse(match.group(1)!);
-            if (id == null) return;
-            final matches = _documents.where((item) => item.id == id);
-            if (matches.isNotEmpty) unawaited(_closeDocument(matches.first));
-          },
+          onClosePanel: _documents.length > 1 && !_isBusy
+              ? (panelId) {
+                  final match =
+                      RegExp(r'^sqlEditor:([0-9]+)$').firstMatch(panelId);
+                  final id =
+                      match == null ? null : int.tryParse(match.group(1)!);
+                  if (id == null) return;
+                  final matches = _documents.where((item) => item.id == id);
+                  if (matches.isNotEmpty) {
+                    unawaited(_closeDocument(matches.first));
+                  }
+                }
+              : null,
           onNewSql: () => _addDocument(),
           onToggleProperties: () => _toggleDockPanel(
             'properties',
