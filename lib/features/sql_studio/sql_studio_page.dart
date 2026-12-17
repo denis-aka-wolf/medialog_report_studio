@@ -560,8 +560,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                   ? (details) {
                       if (constraints.maxWidth <= 0) return;
                       setState(() {
-                        _resultsPaneRatio = (_resultsPaneRatio -
-                                details.delta.dx / constraints.maxWidth)
+                        _resultsPaneRatio = (_resultsPaneRatio +
+                                (resultsFirst ? 1 : -1) *
+                                    details.delta.dx / constraints.maxWidth)
                             .clamp(.22, .65)
                             .toDouble();
                       });
@@ -572,8 +573,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                   : (details) {
                       if (constraints.maxHeight <= 0) return;
                       setState(() {
-                        _resultsPaneRatio = (_resultsPaneRatio -
-                                details.delta.dy / constraints.maxHeight)
+                        _resultsPaneRatio = (_resultsPaneRatio +
+                                (resultsFirst ? 1 : -1) *
+                                    details.delta.dy / constraints.maxHeight)
                             .clamp(.22, .65)
                             .toDouble();
                       });
