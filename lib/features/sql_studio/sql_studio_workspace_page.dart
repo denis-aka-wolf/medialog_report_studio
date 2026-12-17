@@ -110,6 +110,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   bool _isRestoring = true;
   String? _storageError;
   SqlResultsPlacement _resultsPlacement = SqlResultsPlacement.bottom;
+  final Map<int, SqlResultsPlacement> _documentResultsPlacements = {};
   DockLayout _dockLayout = DockLayout.defaults();
   final Map<String, DockLayout> _floatingPanelLayouts = {};
   int _nextRequestId = 1;
@@ -127,6 +128,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       jsonEncode([title, sqlText]);
 
   String _editorPanelId(int id) => 'sqlEditor:$id';
+
+  SqlResultsPlacement _resultsPlacementFor(int documentId) =>
+      _documentResultsPlacements[documentId] ?? _resultsPlacement;
   DockNode _replacePanelId(DockNode node, String oldId, String newId) {
     if (node is DockTabs) {
       if (!node.panels.contains(oldId)) return node;
@@ -407,6 +411,21 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
             (placement) => placement.name == preferences['resultsPlacement'],
             orElse: () => SqlResultsPlacement.bottom,
           );
+          final savedPlacements =
+              preferences['documentResultsPlacements'] as Map?;
+          if (savedPlacements != null) {
+            _documentResultsPlacements
+              ..clear()
+              ..addAll(savedPlacements.entries.map((entry) {
+                final id = int.tryParse(entry.key.toString());
+                final placementName = entry.value?.toString();
+                if (id == null) return null;
+                final placement = SqlResultsPlacement.values.where(
+                  (value) => value.name == placementName,
+                );
+                return placement.isEmpty ? null : MapEntry(id, placement.first);
+              }).whereType<MapEntry<int, SqlResultsPlacement>>());
+          }
           _showLeftMenu = preferences['showLeftMenu'] as bool? ?? true;
           _showProperties = preferences['showProperties'] as bool? ?? true;
           _sectionTabsOnRight =
@@ -535,6 +554,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     if (repository == null) return;
     final layout = <String, Object>{
       'resultsPlacement': _resultsPlacement.name,
+      'documentResultsPlacements': {
+        for (final entry in _documentResultsPlacements.entries)
+          entry.key.toString(): entry.value.name,
+      },
       'showLeftMenu': _showLeftMenu,
       'showProperties': _showProperties,
       'sectionTabsOnRight': _sectionTabsOnRight,
@@ -1004,9 +1027,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                     isFavorite: document.isFavorite,
                     onFavorite: () => _favoriteDocument(document.id),
                     onDatabaseChanged: widget.onDatabaseChanged,
-                    resultsPlacement: _resultsPlacement,
+                    resultsPlacement: _resultsPlacementFor(document.id),
                     onResultsPlacementChanged: (placement) {
-                      setState(() => _resultsPlacement = placement);
+                      setState(() {
+                        _documentResultsPlacements[document.id] = placement;
+                      });
                       _scheduleWorkspacePreferencesSave();
                     },
                     showResults: true,
