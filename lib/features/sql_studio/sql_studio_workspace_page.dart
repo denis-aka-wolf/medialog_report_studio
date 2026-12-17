@@ -1050,29 +1050,43 @@ class _StudioSectionPanel extends StatelessWidget {
       onTextDirectionChanged: onTextDirectionChanged,
     );
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (!tabsOnRight) navigation,
-        if (showObjectSidebar)
-          SizedBox(
-            width: objectSidebarWidth,
-            child: _StudioObjectSidebar(
-              key: ValueKey(section),
-              section: section,
-              isConnected: isConnected,
-              repository: repository,
-              activeDocument: activeDocument,
-              historyRevision: historyRevision,
-              onOpenDocument: onOpenDocument,
-              onRenameDocument: onRenameDocument,
-              onMoveDocument: onMoveDocument,
-              onOpenSql: onOpenSql,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const navigationWidth = 36.0;
+        const dividerWidth = 1.0;
+        final reservedWidth = dividerWidth +
+            (showObjectSidebar ? navigationWidth : 0);
+        final availableObjectWidth =
+            (constraints.maxWidth - reservedWidth).clamp(0.0, objectSidebarWidth);
+        return Row(
+          mainAxisSize: MainAxisSize.max,
+          children: [
+            if (!tabsOnRight) navigation,
+            if (showObjectSidebar)
+              SizedBox(
+                width: availableObjectWidth,
+                child: _StudioObjectSidebar(
+                  key: ValueKey(section),
+                  section: section,
+                  isConnected: isConnected,
+                  repository: repository,
+                  activeDocument: activeDocument,
+                  historyRevision: historyRevision,
+                  onOpenDocument: onOpenDocument,
+                  onRenameDocument: onRenameDocument,
+                  onMoveDocument: onMoveDocument,
+                  onOpenSql: onOpenSql,
+                ),
+              ),
+            if (tabsOnRight) navigation,
+            VerticalDivider(
+              width: dividerWidth,
+              thickness: 1,
+              color: scheme.outlineVariant,
             ),
-          ),
-        if (tabsOnRight) navigation,
-        VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -1871,9 +1885,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             )
           else
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 12),
-                children: [
+              child: Material(
+                color: Theme.of(context).colorScheme.surface,
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  children: [
                   if (isQueries) ...[
                     if (_queryView == 'all')
                       _allQueriesTree()
@@ -1897,7 +1913,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                   ] else ...[
                     _emptyState('Конвейеры пока не реализованы.'),
                   ],
-                ],
+                  ],
+                ),
               ),
             ),
         ],
