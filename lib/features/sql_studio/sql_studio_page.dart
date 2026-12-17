@@ -56,6 +56,7 @@ class SqlStudioPage extends StatefulWidget {
     required this.queryRequestId,
     required this.onDatabaseChanged,
     this.resultsPlacement = SqlResultsPlacement.bottom,
+    this.showResults = true,
     this.isActive = true,
     this.onBusyChanged,
     this.initialCursorOffset = 0,
@@ -76,6 +77,7 @@ class SqlStudioPage extends StatefulWidget {
   final int queryRequestId;
   final ValueChanged<String> onDatabaseChanged;
   final SqlResultsPlacement resultsPlacement;
+  final bool showResults;
   final bool isActive;
   final ValueChanged<bool>? onBusyChanged;
   final int initialCursorOffset;
@@ -495,7 +497,16 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             ),
             const SizedBox(height: 12),
             Expanded(
-              child: widget.resultsPlacement == SqlResultsPlacement.bottom
+              child: !widget.showResults
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: _buildSqlEditor(isDark)),
+                        const SizedBox(height: 8),
+                        _buildExecutionWarnings(scheme),
+                      ],
+                    )
+                  : widget.resultsPlacement == SqlResultsPlacement.bottom
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -931,6 +942,98 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class SqlResultsPanel extends StatefulWidget {
+  const SqlResultsPanel({
+    required this.outcome,
+    required this.isConnected,
+    required this.documentTitle,
+    super.key,
+  });
+
+  final SqlExecutionOutcome? outcome;
+  final bool isConnected;
+  final String documentTitle;
+
+  @override
+  State<SqlResultsPanel> createState() => _SqlResultsPanelState();
+}
+
+class _SqlResultsPanelState extends State<SqlResultsPanel> {
+  int? _selectedRowIndex;
+
+  @override
+  void didUpdateWidget(covariant SqlResultsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.outcome != widget.outcome) _selectedRowIndex = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final outcome = widget.outcome;
+    final result = outcome?.result;
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Результаты: ${widget.documentTitle}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (result != null)
+                Text(
+                  '${result.rows.length}${result.truncated ? '+' : ''} строк · '
+                  '${result.elapsed.inMilliseconds} мс',
+                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: !widget.isConnected
+                ? const _ResultMessage(
+                    icon: Icons.link_off,
+                    message: 'Сначала установите подключение к SQL Server.',
+                  )
+                : outcome == null
+                    ? const _ResultMessage(
+                        icon: Icons.table_chart_outlined,
+                        message: 'Выполните запрос, чтобы увидеть результат.',
+                      )
+                    : outcome.error != null
+                        ? SingleChildScrollView(
+                            child: CopyableErrorPanel(
+                              title: 'Ошибка выполнения SQL',
+                              message: outcome.error!,
+                            ),
+                          )
+                        : result == null || result.columns.isEmpty
+                            ? const _ResultMessage(
+                                icon: Icons.check_circle_outline,
+                                message: 'Запрос выполнен без строк результата.',
+                              )
+                            : _ResultGrid(
+                                result: result,
+                                selectedRowIndex: _selectedRowIndex,
+                                onRowSelected: (index) =>
+                                    setState(() => _selectedRowIndex = index),
+                              ),
+          ),
+        ],
+      ),
     );
   }
 }
