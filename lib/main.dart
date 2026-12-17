@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
@@ -12,6 +14,15 @@ const _appTitle = 'Medialog Report Studio';
 const _themePreferenceKey = 'appearance.theme_mode';
 
 Future<void> main() async {
+  if (kDebugMode) {
+    Logger.root.level = Level.ALL;
+    Logger.root.onRecord.listen((record) {
+      debugPrint('[${record.level.name}] ${record.loggerName}: ${record.message}');
+      if (record.error != null) debugPrint('${record.error}');
+      if (record.stackTrace != null) debugPrint('${record.stackTrace}');
+    });
+  }
+
   WidgetsFlutterBinding.ensureInitialized();
   await windowManager.ensureInitialized();
 
