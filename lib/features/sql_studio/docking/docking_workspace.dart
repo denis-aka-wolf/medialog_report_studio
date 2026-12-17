@@ -144,6 +144,36 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
 
     return Column(
       children: [
+        Container(
+          height: 30,
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            border: Border(
+              bottom: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
+          ),
+          child: PopupMenuButton<String>(
+            tooltip: 'Готовые раскладки',
+            icon: const Icon(Icons.dashboard_customize_outlined, size: 17),
+            onSelected: (value) {
+              final next = switch (value) {
+                'development' => DockLayout.development(),
+                'analytics' => DockLayout.analytics(),
+                _ => DockLayout.explorer(),
+              };
+              _commit(next);
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'development', child: Text('Разработка')),
+              PopupMenuItem(value: 'analytics', child: Text('Аналитика')),
+              PopupMenuItem(value: 'explorer', child: Text('Обозреватель')),
+            ],
+          ),
+        ),
         Expanded(child: _buildNode(_layout.root, const [], context)),
         if (hidden.isNotEmpty)
           Container(
@@ -288,6 +318,14 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                           ),
                         ),
                       ),
+                    _edgeDropZone(selected, DockSide.left, Alignment.centerLeft,
+                        const Size(26, double.infinity)),
+                    _edgeDropZone(selected, DockSide.right, Alignment.centerRight,
+                        const Size(26, double.infinity)),
+                    _edgeDropZone(selected, DockSide.top, Alignment.topCenter,
+                        const Size(double.infinity, 26)),
+                    _edgeDropZone(selected, DockSide.bottom, Alignment.bottomCenter,
+                        const Size(double.infinity, 26)),
                   ],
                 ),
               ),
@@ -295,6 +333,35 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
           ),
         );
       },
+    );
+  }
+
+  Widget _edgeDropZone(
+    String target,
+    DockSide side,
+    Alignment alignment,
+    Size size,
+  ) {
+    return Align(
+      alignment: alignment,
+      child: DragTarget<String>(
+        onWillAcceptWithDetails: (details) =>
+            details.data != target && widget.panels.containsKey(details.data),
+        onAcceptWithDetails: (details) => _move(details.data, target, side),
+        builder: (context, candidates, rejected) => AnimatedContainer(
+          duration: const Duration(milliseconds: 100),
+          width: size.width,
+          height: size.height,
+          decoration: BoxDecoration(
+            color: candidates.isEmpty
+                ? Colors.transparent
+                : Theme.of(context).colorScheme.primary.withValues(alpha: .22),
+            border: candidates.isEmpty
+                ? null
+                : Border.all(color: Theme.of(context).colorScheme.primary),
+          ),
+        ),
+      ),
     );
   }
 
