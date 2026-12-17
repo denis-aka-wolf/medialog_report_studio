@@ -102,6 +102,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   int _lastExplorerRequestId = 0;
   SqlStudioRepository? _repository;
   Timer? _saveDebounce;
+  Timer? _preferencesDebounce;
 
   final List<_StudioSqlDocument> _documents = [];
 
@@ -146,6 +147,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
               preferences['sectionTextBottomToTop'] as bool? ?? true;
           _sectionPanelWidth =
               (preferences['sectionPanelWidth'] as num?)?.toDouble() ?? 224;
+          final sectionName = preferences['section'] as String?;
+          _section = _StudioSidebarSection.values.firstWhere(
+            (section) => section.name == sectionName,
+            orElse: () => _StudioSidebarSection.database,
+          );
         } catch (_) {
           // Keep the safe defaults if a previous preference payload is invalid.
         }
@@ -216,6 +222,13 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     );
   }
 
+  void _scheduleWorkspacePreferencesSave() {
+    _preferencesDebounce?.cancel();
+    _preferencesDebounce = Timer(const Duration(milliseconds: 350), () {
+      unawaited(_persistWorkspacePreferences());
+    });
+  }
+
   Future<void> _persistWorkspacePreferences() async {
     final repository = _repository;
     if (repository == null) return;
@@ -226,6 +239,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       'sectionTabsOnRight': _sectionTabsOnRight,
       'sectionTextBottomToTop': _sectionTextBottomToTop,
       'sectionPanelWidth': _sectionPanelWidth,
+      'section': _section.name,
     };
     final encoded = jsonEncode(layout);
     await repository.saveSetting('workspace.preferences', encoded);
@@ -440,6 +454,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   void dispose() {
     widget.service.busyListenable.removeListener(_handleServiceBusyChanged);
     _saveDebounce?.cancel();
+    _preferencesDebounce?.cancel();
     unawaited(_flushPendingSaves());
     super.dispose();
   }
@@ -509,7 +524,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                             (_sectionPanelWidth + details.delta.dx)
                                 .clamp(160.0, 480.0);
                       });
-                      unawaited(_persistWorkspacePreferences());
+                      _scheduleWorkspacePreferencesSave();
                     },
                     child: Center(
                       child: Container(width: 1, color: scheme.outlineVariant),
