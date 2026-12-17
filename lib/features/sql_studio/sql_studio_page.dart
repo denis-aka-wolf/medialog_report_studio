@@ -44,6 +44,8 @@ class SqlExecutionOutcome {
 
 enum SqlResultsPlacement {
   bottom,
+  top,
+  left,
   right,
 }
 
@@ -56,6 +58,7 @@ class SqlStudioPage extends StatefulWidget {
     required this.queryRequestId,
     required this.onDatabaseChanged,
     this.resultsPlacement = SqlResultsPlacement.bottom,
+    this.onResultsPlacementChanged,
     this.showResults = true,
     this.isActive = true,
     this.onBusyChanged,
@@ -77,6 +80,7 @@ class SqlStudioPage extends StatefulWidget {
   final int queryRequestId;
   final ValueChanged<String> onDatabaseChanged;
   final SqlResultsPlacement resultsPlacement;
+  final ValueChanged<SqlResultsPlacement>? onResultsPlacementChanged;
   final bool showResults;
   final bool isActive;
   final ValueChanged<bool>? onBusyChanged;
@@ -506,87 +510,103 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                         _buildExecutionWarnings(scheme),
                       ],
                     )
-                  : widget.resultsPlacement == SqlResultsPlacement.bottom
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          flex: 5,
-                          child: _buildSqlEditor(isDark),
-                        ),
-                        const SizedBox(height: 8),
-                        _buildExecutionWarnings(scheme),
-                        const SizedBox(height: 16),
-                        _buildResultsHeader(context, scheme),
-                        const SizedBox(height: 10),
-                        Expanded(
-                          flex: 4,
-                          child: _buildResultArea(context),
-                        ),
-                      ],
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final ratio = _resultsPaneRatio.clamp(.22, .65);
-                        final dividerColor = scheme.outlineVariant;
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              flex: ((1 - ratio) * 1000).round(),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(child: _buildSqlEditor(isDark)),
-                                  const SizedBox(height: 8),
-                                  _buildExecutionWarnings(scheme),
-                                ],
-                              ),
-                            ),
-                            SizedBox(
-                              width: 10,
-                              child: MouseRegion(
-                                cursor: SystemMouseCursors.resizeColumn,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.translucent,
-                                  onHorizontalDragUpdate: (details) {
-                                    if (constraints.maxWidth <= 0) return;
-                                    setState(() {
-                                      _resultsPaneRatio = (_resultsPaneRatio -
-                                              details.delta.dx / constraints.maxWidth)
-                                          .clamp(.22, .65)
-                                          .toDouble();
-                                    });
-                                  },
-                                  child: Center(
-                                    child: Container(
-                                      width: 3,
-                                      height: double.infinity,
-                                      color: dividerColor.withValues(alpha: .7),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              flex: (ratio * 1000).round(),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _buildResultsHeader(context, scheme),
-                                  const SizedBox(height: 10),
-                                  Expanded(child: _buildResultArea(context)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
+                  : _buildResultsWorkspace(context, isDark, scheme),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildResultsWorkspace(
+    BuildContext context,
+    bool isDark,
+    ColorScheme scheme,
+  ) {
+    final horizontal = widget.resultsPlacement == SqlResultsPlacement.left ||
+        widget.resultsPlacement == SqlResultsPlacement.right;
+    final resultsFirst = widget.resultsPlacement == SqlResultsPlacement.left ||
+        widget.resultsPlacement == SqlResultsPlacement.top;
+    final editor = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: _buildSqlEditor(isDark)),
+        const SizedBox(height: 8),
+        _buildExecutionWarnings(scheme),
+      ],
+    );
+    final results = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildResultsHeader(context, scheme),
+        const SizedBox(height: 10),
+        Expanded(child: _buildResultArea(context)),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final ratio = _resultsPaneRatio.clamp(.22, .65);
+        final divider = SizedBox(
+          width: horizontal ? 10 : double.infinity,
+          height: horizontal ? double.infinity : 10,
+          child: MouseRegion(
+            cursor: horizontal
+                ? SystemMouseCursors.resizeColumn
+                : SystemMouseCursors.resizeRow,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragUpdate: horizontal
+                  ? (details) {
+                      if (constraints.maxWidth <= 0) return;
+                      setState(() {
+                        _resultsPaneRatio = (_resultsPaneRatio -
+                                details.delta.dx / constraints.maxWidth)
+                            .clamp(.22, .65)
+                            .toDouble();
+                      });
+                    }
+                  : null,
+              onVerticalDragUpdate: horizontal
+                  ? null
+                  : (details) {
+                      if (constraints.maxHeight <= 0) return;
+                      setState(() {
+                        _resultsPaneRatio = (_resultsPaneRatio -
+                                details.delta.dy / constraints.maxHeight)
+                            .clamp(.22, .65)
+                            .toDouble();
+                      });
+                    },
+              child: Center(
+                child: Container(
+                  width: horizontal ? 3 : double.infinity,
+                  height: horizontal ? double.infinity : 3,
+                  color: scheme.outlineVariant.withValues(alpha: .7),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final first = Expanded(
+          flex: (ratio * 1000).round(),
+          child: resultsFirst ? results : editor,
+        );
+        final second = Expanded(
+          flex: ((1 - ratio) * 1000).round(),
+          child: resultsFirst ? editor : results,
+        );
+        return horizontal
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [first, divider, second],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [first, divider, second],
+              );
+      },
     );
   }
 
@@ -701,6 +721,42 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
+        ),
+        const SizedBox(width: 8),
+        PopupMenuButton<SqlResultsPlacement>(
+          tooltip: 'Расположение результата',
+          icon: const Icon(Icons.view_quilt_outlined, size: 18),
+          onSelected: widget.onResultsPlacementChanged,
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: SqlResultsPlacement.bottom,
+              child: Text('Снизу', style: TextStyle(
+                fontWeight: widget.resultsPlacement == SqlResultsPlacement.bottom
+                    ? FontWeight.w700 : FontWeight.normal,
+              )),
+            ),
+            PopupMenuItem(
+              value: SqlResultsPlacement.top,
+              child: Text('Сверху', style: TextStyle(
+                fontWeight: widget.resultsPlacement == SqlResultsPlacement.top
+                    ? FontWeight.w700 : FontWeight.normal,
+              )),
+            ),
+            PopupMenuItem(
+              value: SqlResultsPlacement.left,
+              child: Text('Слева', style: TextStyle(
+                fontWeight: widget.resultsPlacement == SqlResultsPlacement.left
+                    ? FontWeight.w700 : FontWeight.normal,
+              )),
+            ),
+            PopupMenuItem(
+              value: SqlResultsPlacement.right,
+              child: Text('Справа', style: TextStyle(
+                fontWeight: widget.resultsPlacement == SqlResultsPlacement.right
+                    ? FontWeight.w700 : FontWeight.normal,
+              )),
+            ),
+          ],
         ),
         const Spacer(),
         if (_result != null && _result!.rows.isNotEmpty) ...[
