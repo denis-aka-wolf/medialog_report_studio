@@ -381,6 +381,19 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     await _persistSession();
   }
 
+  Future<void> _favoriteDocument(int id) async {
+    final repository = _repository;
+    final index = _documents.indexWhere((item) => item.id == id);
+    if (repository == null || index < 0) return;
+    final document = _documents[index];
+    await repository.addFavorite(
+      title: document.title,
+      sqlText: document.initialQuery ?? '',
+      folderId: document.folderId,
+    );
+    if (mounted) setState(() {});
+  }
+
   Future<void> _renameLibraryDocument(int id, String title) async {
     await _repository?.renameDocument(id, title);
     final index = _documents.indexWhere((item) => item.id == id);
@@ -674,10 +687,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                           },
                           itemBuilder: (context) => const [
                             PopupMenuItem(
-                              value: 'rename',
-                              child: Text('Переименовать вкладку'),
-                            ),
-                            PopupMenuItem(
                               value: 'duplicate',
                               child: Text('Дублировать документ'),
                             ),
@@ -745,6 +754,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                       _handleDocumentChanged(document.id, edit),
                                   onQueryExecuted: (outcome) =>
                                       _handleQueryExecuted(document.id, outcome),
+                                  onRenameDocument: () => _renameDocument(document),
+                                  onFavorite: () => _favoriteDocument(document.id),
                                   onDatabaseChanged: widget.onDatabaseChanged,
                                   resultsPlacement: _resultsPlacement,
                                   isActive: document.id == _activeDocumentId,
@@ -1382,7 +1393,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
               children: [
                 Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis)),
                 if (widget.section == _StudioSidebarSection.queries) ...[
-                  IconButton(tooltip: 'Добавить текущий запрос в избранное', visualDensity: VisualDensity.compact, onPressed: _favoriteDocument, icon: const Icon(Icons.star_outline, size: 18)),
                   PopupMenuButton<String>(
                     tooltip: 'Переместить текущий запрос в папку',
                     iconSize: 18,
