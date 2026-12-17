@@ -121,10 +121,87 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   Timer? _preferencesDebounce;
 
   final List<_StudioSqlDocument> _documents = [];
+  final Map<int, SqlExecutionOutcome> _documentOutcomes = {};
   final Set<String> _favoriteKeys = {};
 
   String _favoriteKey(String title, String sqlText) =>
       jsonEncode([title, sqlText]);
+
+  String _editorPanelId(int id) => 'sqlEditor:$id';
+  String _resultsPanelId(int id) => 'sqlResults:$id';
+
+  DockNode _replacePanelId(DockNode node, String oldId, String newId) {
+    if (node is DockTabs) {
+      if (!node.panels.contains(oldId)) return node;
+      return DockTabs(
+        panels: node.panels.map((id) => id == oldId ? newId : id).toList(),
+        activePanel: node.activePanel == oldId ? newId : node.activePanel,
+      );
+    }
+    final split = node as DockSplit;
+    return split.copyWith(
+      first: _replacePanelId(split.first, oldId, newId),
+      second: _replacePanelId(split.second, oldId, newId),
+    );
+  }
+
+  DockNode _activateDockPanel(DockNode node, String panelId) {
+    if (node is DockTabs) {
+      return node.panels.contains(panelId)
+          ? node.copyWith(activePanel: panelId)
+          : node;
+    }
+    final split = node as DockSplit;
+    final first = _activateDockPanel(split.first, panelId);
+    if (!identical(first, split.first)) return split.copyWith(first: first);
+    final second = _activateDockPanel(split.second, panelId);
+    if (!identical(second, split.second)) return split.copyWith(second: second);
+    return node;
+  }
+
+  void _registerDocumentPanels(_StudioSqlDocument document) {
+    final editorId = _editorPanelId(document.id);
+    final resultId = _resultsPanelId(document.id);
+    final targetId = _editorPanelId(_activeDocumentId);
+    var layout = _dockLayout;
+    if (!layout.panelIds.contains(editorId)) {
+      layout = layout.ensurePanel(
+        editorId,
+        layout.panelIds.contains(targetId) ? targetId : 'properties',
+        DockSide.center,
+      );
+    }
+    if (!layout.panelIds.contains(resultId)) {
+      layout = layout.ensurePanel(resultId, editorId, DockSide.center);
+    }
+    _dockLayout = DockLayout(
+      _activateDockPanel(layout.root, editorId),
+      autoHiddenPanels: layout.autoHiddenPanels,
+    );
+  }
+
+  void _migrateDocumentPanels() {
+    if (_documents.isEmpty) return;
+    final firstId = _editorPanelId(_documents.first.id);
+    var layout = DockLayout(
+      _replacePanelId(_dockLayout.root, 'sqlEditor', firstId),
+      autoHiddenPanels: _dockLayout.autoHiddenPanels,
+    );
+    for (final document in _documents) {
+      final editorId = _editorPanelId(document.id);
+      if (!layout.panelIds.contains(editorId)) {
+        layout = layout.ensurePanel(editorId, firstId, DockSide.center);
+      }
+      final resultId = _resultsPanelId(document.id);
+      if (!layout.panelIds.contains(resultId)) {
+        layout = layout.ensurePanel(resultId, editorId, DockSide.center);
+      }
+    }
+    _dockLayout = DockLayout(
+      _activateDockPanel(layout.root, firstId),
+      autoHiddenPanels: layout.autoHiddenPanels,
+    );
+  }
 
   @override
   void initState() {
@@ -401,6 +478,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           : _documents.any((doc) => doc.id == requestedActive)
               ? requestedActive!
               : _documents.first.id;
+      _migrateDocumentPanels();
       setState(() => _isRestoring = false);
       await _persistSession();
       await _persistWorkspacePreferences();
@@ -538,6 +616,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     int documentId,
     SqlExecutionOutcome outcome,
   ) async {
+    _documentOutcomes[documentId] = outcome;
+    if (mounted) setState(() {});
     final repository = _repository;
     if (repository == null) return;
     final matches = _documents.where((item) => item.id == documentId).toList();
@@ -578,8 +658,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     );
     if (!mounted) return;
     setState(() {
-      _documents.add(_fromStoredDocument(stored));
+      final document = _fromStoredDocument(stored);
+      _documents.add(document);
       _activeDocumentId = stored.id;
+      _registerDocumentPanels(document);
     });
     await _persistSession();
   }
@@ -643,8 +725,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       if (existing >= 0) {
         _activeDocumentId = stored.id;
       } else {
-        _documents.add(_fromStoredDocument(stored));
+        final document = _fromStoredDocument(stored);
+        _documents.add(document);
         _activeDocumentId = stored.id;
+        _registerDocumentPanels(document);
       }
     });
     await _persistSession();
@@ -656,8 +740,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     final duplicate = await _repository!.duplicateDocument(source.id);
     if (duplicate == null || !mounted) return;
     setState(() {
-      _documents.add(_fromStoredDocument(duplicate));
+      final document = _fromStoredDocument(duplicate);
+      _documents.add(document);
       _activeDocumentId = duplicate.id;
+      _registerDocumentPanels(document);
     });
     await _persistSession();
   }
@@ -707,6 +793,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     setState(() {
       final index = _documents.indexOf(document);
       _documents.removeWhere((item) => item.id == document.id);
+      _documentOutcomes.remove(document.id);
+      var root = _removeDockPanel(_dockLayout.root, _editorPanelId(document.id));
+      if (root != null) root = _removeDockPanel(root, _resultsPanelId(document.id));
+      if (root != null) _dockLayout = DockLayout(root, autoHiddenPanels: _dockLayout.autoHiddenPanels);
       if (_activeDocumentId == document.id) {
         final nextIndex = (index - 1).clamp(0, _documents.length - 1).toInt();
         _activeDocumentId = _documents[nextIndex].id;
@@ -783,223 +873,138 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         final activeIndex =
             _documents.indexWhere((doc) => doc.id == _activeDocumentId);
 
+        final titles = <String, String>{
+          'queryLibrary': 'Библиотека и разделы',
+          'properties': 'Свойства',
+          for (final document in _documents) _editorPanelId(document.id): document.title,
+          for (final document in _documents) _resultsPanelId(document.id): 'Результаты: ${document.title}',
+        };
+        final panels = <String, DockPanelBuilder>{
+          'queryLibrary': (context) => _StudioSectionPanel(
+            section: _section,
+            isConnected: widget.isConnected,
+            showObjectSidebar: showObjectSidebar,
+            tabsOnRight: _sectionTabsOnRight,
+            textBottomToTop: _sectionTextBottomToTop,
+            repository: _repository!,
+            activeDocument: _documents.firstWhere((d) => d.id == _activeDocumentId),
+            historyRevision: _historyRevision,
+            onOpenDocument: _openLibraryDocument,
+            onRenameDocument: _renameLibraryDocument,
+            onMoveDocument: _moveLibraryDocument,
+            onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
+            onSectionChanged: (section) {
+              setState(() => _section = section);
+              _refreshFloatingPanelSnapshot();
+              unawaited(_persistWorkspacePreferences());
+            },
+            onTabsSideChanged: (onRight) {
+              setState(() => _sectionTabsOnRight = onRight);
+              unawaited(_persistWorkspacePreferences());
+            },
+            onTextDirectionChanged: (bottomToTop) {
+              setState(() => _sectionTextBottomToTop = bottomToTop);
+              unawaited(_persistWorkspacePreferences());
+            },
+          ),
+          'properties': (context) => _StudioPropertiesPanel(
+            section: _section,
+            isConnected: widget.isConnected,
+          ),
+          for (final document in _documents)
+            _editorPanelId(document.id): (context) => Column(
+              children: [
+                SizedBox(
+                  height: 32,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        IconButton(
+                          tooltip: 'Новый SQL-запрос',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _isBusy ? null : () => _addDocument(),
+                          icon: const Icon(Icons.add, size: 18),
+                        ),
+                        IconButton(
+                          tooltip: 'Закрыть запрос',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _documents.length <= 1 || _isBusy
+                              ? null
+                              : () => _closeDocument(document),
+                          icon: const Icon(Icons.close, size: 18),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: SqlStudioPage(
+                    key: ValueKey(document.id),
+                    service: widget.service,
+                    isConnected: widget.isConnected,
+                    initialQuery: document.initialQuery,
+                    documentTitle: document.title,
+                    queryRequestId: document.queryRequestId,
+                    initialCursorOffset: document.cursorOffset,
+                    initialScrollOffset: document.scrollOffset,
+                    onDocumentChanged: (edit) => _handleDocumentChanged(document.id, edit),
+                    onQueryExecuted: (outcome) => _handleQueryExecuted(document.id, outcome),
+                    onRenameDocument: () => _renameDocument(document),
+                    onDuplicateDocument: () => _duplicateDocument(document),
+                    isFavorite: document.isFavorite,
+                    onFavorite: () => _favoriteDocument(document.id),
+                    onDatabaseChanged: widget.onDatabaseChanged,
+                    showResults: false,
+                    isActive: document.id == _activeDocumentId,
+                    onBusyChanged: (busy) => _handleBusyChanged(document.id, busy),
+                  ),
+                ),
+              ],
+            ),
+          for (final document in _documents)
+            _resultsPanelId(document.id): (context) => SqlResultsPanel(
+              outcome: _documentOutcomes[document.id],
+              isConnected: widget.isConnected,
+              documentTitle: document.title,
+            ),
+        };
+
         return DockingWorkspace(
           layout: _dockLayout,
-          titles: const {
-            'queryLibrary': 'Библиотека и разделы',
-            'sqlEditor': 'SQL Studio',
-            'properties': 'Свойства',
+          titles: titles,
+          onPanelSelected: (panelId) {
+            final match = RegExp(r'^(?:sqlEditor|sqlResults):(\\d+)$').firstMatch(panelId);
+            final id = match == null ? null : int.tryParse(match.group(1)!);
+            if (id == null || !_documents.any((item) => item.id == id)) return;
+            if (_activeDocumentId != id) {
+              setState(() => _activeDocumentId = id);
+              _refreshFloatingPanelSnapshot();
+              unawaited(_flushPendingSaves());
+              unawaited(_persistSession());
+            }
           },
-          onPanelSelected: (_) {},
           onFloatPanel: _floatDockPanel,
           onLayoutChanged: (layout) {
             var effectiveLayout = layout;
             for (final floatingId in _floatingPanelLayouts.keys) {
               if (effectiveLayout.panelIds.contains(floatingId)) {
-                final root = _removeDockPanel(
-                  effectiveLayout.root,
-                  floatingId,
-                );
+                final root = _removeDockPanel(effectiveLayout.root, floatingId);
                 if (root != null) {
-                  effectiveLayout = DockLayout(
-                    root,
-                    autoHiddenPanels: effectiveLayout.autoHiddenPanels,
-                  );
+                  effectiveLayout = DockLayout(root, autoHiddenPanels: effectiveLayout.autoHiddenPanels);
                 }
               }
             }
             setState(() {
               _dockLayout = effectiveLayout;
-              _showLeftMenu =
-                  effectiveLayout.panelIds.contains('queryLibrary');
-              _showProperties =
-                  effectiveLayout.panelIds.contains('properties');
+              _showLeftMenu = effectiveLayout.panelIds.contains('queryLibrary');
+              _showProperties = effectiveLayout.panelIds.contains('properties');
             });
             _scheduleWorkspacePreferencesSave();
           },
-          panels: {
-            'queryLibrary': (context) => _StudioSectionPanel(
-                    section: _section,
-                    isConnected: widget.isConnected,
-                    showObjectSidebar: showObjectSidebar,
-                    tabsOnRight: _sectionTabsOnRight,
-                    textBottomToTop: _sectionTextBottomToTop,
-                    repository: _repository!,
-                    activeDocument: _documents.firstWhere(
-                      (document) => document.id == _activeDocumentId,
-                    ),
-                    historyRevision: _historyRevision,
-                    onOpenDocument: _openLibraryDocument,
-                    onRenameDocument: _renameLibraryDocument,
-                    onMoveDocument: _moveLibraryDocument,
-                    onOpenSql: (sql, title) =>
-                        _addDocument(sql: sql, title: title),
-                    onSectionChanged: (section) {
-                      setState(() => _section = section);
-                      _refreshFloatingPanelSnapshot();
-                      unawaited(_persistWorkspacePreferences());
-                    },
-                    onTabsSideChanged: (onRight) {
-                      setState(() => _sectionTabsOnRight = onRight);
-                      unawaited(_persistWorkspacePreferences());
-                    },
-                    onTextDirectionChanged: (bottomToTop) {
-                      setState(() => _sectionTextBottomToTop = bottomToTop);
-                      unawaited(_persistWorkspacePreferences());
-                    },
-                  ),
-            'sqlEditor': (context) => Column(
-                children: [
-                  Container(
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: scheme.surface,
-                      border: Border(
-                        bottom: BorderSide(color: scheme.outlineVariant),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: showLeftPanel
-                              ? 'Скрыть панель разделов'
-                              : 'Показать панель разделов',
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 36,
-                            height: 36,
-                          ),
-                          padding: EdgeInsets.zero,
-                          onPressed: () {
-                            _toggleDockPanel(
-                              'queryLibrary',
-                              !showLeftPanel,
-                              DockSide.left,
-                            );
-                          },
-                          icon: Icon(
-                            showLeftPanel ? Icons.menu_open : Icons.menu,
-                            size: 18,
-                          ),
-                        ),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                for (final document in _documents)
-                                  _DocumentTab(
-                                    title: document.title,
-                                    selected: document.id == _activeDocumentId,
-                                    canClose: _documents.length > 1,
-                                    enabled: !_isBusy,
-                                    isDirty: document.isDirty,
-                                    isExecuting: document.isExecuting,
-                                    onSelected: () {
-                                      setState(() =>
-                                          _activeDocumentId = document.id);
-                                      _refreshFloatingPanelSnapshot();
-                                      unawaited(_flushPendingSaves());
-                                      unawaited(_persistSession());
-                                    },
-                                    onRename: () => _renameDocument(document),
-                                    onDuplicate: () =>
-                                        _duplicateDocument(document),
-                                    onClose: () => _closeDocument(document),
-                                  ),
-                                _NewDocumentTab(
-                                  enabled: !_isBusy,
-                                  onPressed: _addDocument,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        PopupMenuButton<SqlResultsPlacement>(
-                          tooltip: 'Расположение результатов',
-                          initialValue: _resultsPlacement,
-                          onSelected: (placement) {
-                            setState(() => _resultsPlacement = placement);
-                            unawaited(_persistWorkspacePreferences());
-                          },
-                          icon: const Icon(Icons.dock),
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: SqlResultsPlacement.bottom,
-                              child: Text('Результаты снизу'),
-                            ),
-                            PopupMenuItem(
-                              value: SqlResultsPlacement.right,
-                              child: Text('Результаты справа'),
-                            ),
-                          ],
-                        ),
-                        IconButton(
-                          tooltip: showProperties
-                              ? 'Скрыть свойства'
-                              : 'Показать свойства',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () {
-                            _toggleDockPanel(
-                              'properties',
-                              !showProperties,
-                              DockSide.right,
-                            );
-                          },
-                          icon: Icon(
-                            showProperties
-                                ? Icons.view_sidebar
-                                : Icons.view_sidebar_outlined,
-                            size: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: IndexedStack(
-                      index: activeIndex < 0 ? 0 : activeIndex,
-                      children: [
-                        for (final document in _documents)
-                          SqlStudioPage(
-                            key: ValueKey(document.id),
-                            service: widget.service,
-                            isConnected: widget.isConnected,
-                            initialQuery: document.initialQuery,
-                            documentTitle: document.title,
-                            queryRequestId: document.queryRequestId,
-                            initialCursorOffset: document.cursorOffset,
-                            initialScrollOffset: document.scrollOffset,
-                            onDocumentChanged: (edit) =>
-                                _handleDocumentChanged(document.id, edit),
-                            onQueryExecuted: (outcome) =>
-                                _handleQueryExecuted(document.id, outcome),
-                            onRenameDocument: () =>
-                                _renameDocument(document),
-                            onDuplicateDocument: () =>
-                                _duplicateDocument(document),
-                            isFavorite: document.isFavorite,
-                            onFavorite: () =>
-                                _favoriteDocument(document.id),
-                            onDatabaseChanged: widget.onDatabaseChanged,
-                            resultsPlacement: _resultsPlacement,
-                            isActive: document.id == _activeDocumentId,
-                            onBusyChanged: (busy) =>
-                                _handleBusyChanged(document.id, busy),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            'properties': (context) => _StudioPropertiesPanel(
-                  section: _section,
-                  isConnected: widget.isConnected,
-                ),
-          },
-        );
-      },
+          panels: panels,
+        );      },
     );
   }
 }
