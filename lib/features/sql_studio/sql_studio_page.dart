@@ -29,10 +29,11 @@ class SqlStudioPage extends StatefulWidget {
 
 class _SqlStudioPageState extends State<SqlStudioPage> {
   final _sqlController = TextEditingController(
-    text: 'SELECT\n'
-        '    @@SERVERNAME AS ServerName,\n'
-        '    DB_NAME() AS DatabaseName,\n'
-        '    SUSER_SNAME() AS LoginName;',
+    text: widget.initialQuery ??
+        'SELECT\n'
+            '    @@SERVERNAME AS ServerName,\n'
+            '    DB_NAME() AS DatabaseName,\n'
+            '    SUSER_SNAME() AS LoginName;',
   );
 
   bool _isExecuting = false;
