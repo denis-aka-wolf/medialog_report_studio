@@ -161,8 +161,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     });
 
     try {
-      await widget.service.switchDatabase(database);
-      final currentDatabase = await widget.service.getCurrentDatabase();
+      final currentDatabase = await widget.service.switchDatabase(database);
       if (!mounted) return;
       setState(() => _currentDatabase = currentDatabase);
       widget.onDatabaseChanged(currentDatabase);
