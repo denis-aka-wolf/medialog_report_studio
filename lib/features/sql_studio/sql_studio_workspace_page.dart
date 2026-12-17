@@ -1243,7 +1243,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   Widget _documentTile(SqlStudioDocument document, {int depth = 0}) {
     return Padding(
       padding: EdgeInsets.only(left: 14.0 + depth * 18.0),
-      child: LongPressDraggable<int>(
+      child: Draggable<int>(
         data: document.id,
         feedback: Material(
           elevation: 5,
@@ -1420,7 +1420,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     }
     return DragTarget<int>(
       onAcceptWithDetails: (details) {
-        final document = _documents.where((item) => item.id == details.data).firstOrNull;
+        final document = _findDocument(details.data);
         if (document != null) _moveDocument(document, null);
       },
       builder: (context, candidates, rejected) => Container(
