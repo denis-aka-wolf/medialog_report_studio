@@ -1131,9 +1131,10 @@ class _StudioSectionNavigation extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final sections = _StudioSidebarSection.values;
-                final tabLength = (constraints.maxHeight / sections.length)
-                    .clamp(22.0, 148.0)
-                    .toDouble();
+                final tabLength =
+                    (constraints.maxHeight / sections.length - 2)
+                        .clamp(16.0, 148.0)
+                        .toDouble();
                 final iconsOnly = tabLength < 48;
                 final compactLabels = tabLength < 76;
                 return Column(
