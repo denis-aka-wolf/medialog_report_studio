@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,11 +12,12 @@ import 'data/services/sql_server_connection_service.dart';
 import 'features/connections/sql_server_connection_page.dart';
 import 'features/database_explorer/database_explorer_page.dart';
 import 'features/sql_studio/sql_studio_workspace_page.dart';
+import 'features/sql_studio/docking/floating_panel_window.dart';
 
 const _appTitle = 'Medialog Report Studio';
 const _themePreferenceKey = 'appearance.theme_mode';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   if (kDebugMode) {
     Logger.root.level = Level.ALL;
     Logger.root.onRecord.listen((record) {
@@ -27,6 +31,26 @@ Future<void> main() async {
 
   WidgetsFlutterBinding.ensureInitialized();
   await windowManager.ensureInitialized();
+  final currentWindow = await WindowController.fromCurrentEngine();
+  final floatingArguments =
+      FloatingPanelWindowService.decodeArguments(currentWindow.arguments);
+  if (floatingArguments != null) {
+    final width = (floatingArguments['width'] as num?)?.toDouble() ?? 520;
+    final height = (floatingArguments['height'] as num?)?.toDouble() ?? 620;
+    windowManager.waitUntilReadyToShow(
+      WindowOptions(
+        size: Size(width, height),
+        minimumSize: const Size(360, 280),
+        center: true,
+      ),
+      () async {
+        await windowManager.show();
+        await windowManager.focus();
+      },
+    );
+    runApp(FloatingPanelWindowApp(arguments: floatingArguments));
+    return;
+  }
 
   const windowOptions = WindowOptions(
     size: Size(1440, 900),
