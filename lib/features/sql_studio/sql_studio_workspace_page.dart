@@ -59,6 +59,7 @@ class SqlStudioWorkspacePage extends StatefulWidget {
 class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   _StudioSidebarSection _section = _StudioSidebarSection.database;
   bool _showProperties = true;
+  bool _isBusy = false;
   SqlResultsPlacement _resultsPlacement = SqlResultsPlacement.bottom;
   int _nextDocumentId = 2;
   int _nextRequestId = 1;
@@ -102,7 +103,12 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     }
   }
 
+  void _handleBusyChanged(bool busy) {
+    if (mounted) setState(() => _isBusy = busy);
+  }
+
   void _addDocument({String? sql, String? title}) {
+    if (_isBusy) return;
     final id = _nextDocumentId++;
     setState(() {
       _documents.add(
@@ -118,7 +124,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   }
 
   Future<void> _closeDocument(_StudioSqlDocument document) async {
-    if (_documents.length == 1) return;
+    if (_isBusy || _documents.length == 1) return;
 
     final shouldClose = await showDialog<bool>(
       context: context,
@@ -229,6 +235,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                     selected:
                                         document.id == _activeDocumentId,
                                     canClose: _documents.length > 1,
+                                    enabled: !_isBusy,
                                     onSelected: () => setState(
                                       () => _activeDocumentId = document.id,
                                     ),
@@ -241,7 +248,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                         IconButton(
                           tooltip: 'Новый SQL-запрос',
                           visualDensity: VisualDensity.compact,
-                          onPressed: _addDocument,
+                          onPressed: _isBusy ? null : _addDocument,
                           icon: const Icon(Icons.add, size: 19),
                         ),
                         PopupMenuButton<SqlResultsPlacement>(
@@ -301,6 +308,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                       widget.onDatabaseChanged,
                                   resultsPlacement: _resultsPlacement,
                                   isActive: document.id == _activeDocumentId,
+                                  onBusyChanged: _handleBusyChanged,
                                 ),
                             ],
                           ),
@@ -337,6 +345,7 @@ class _DocumentTab extends StatelessWidget {
     required this.title,
     required this.selected,
     required this.canClose,
+    required this.enabled,
     required this.onSelected,
     required this.onClose,
   });
@@ -344,6 +353,7 @@ class _DocumentTab extends StatelessWidget {
   final String title;
   final bool selected;
   final bool canClose;
+  final bool enabled;
   final VoidCallback onSelected;
   final VoidCallback onClose;
 
@@ -352,7 +362,7 @@ class _DocumentTab extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     return InkWell(
-      onTap: onSelected,
+      onTap: enabled ? onSelected : null,
       child: Container(
         height: 42,
         padding: const EdgeInsets.only(left: 14, right: 6),
@@ -393,7 +403,7 @@ class _DocumentTab extends StatelessWidget {
                   height: 24,
                 ),
                 padding: EdgeInsets.zero,
-                onPressed: onClose,
+                onPressed: enabled ? onClose : null,
                 icon: const Icon(Icons.close, size: 14),
               ),
             ],
