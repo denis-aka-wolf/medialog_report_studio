@@ -971,6 +971,33 @@ class _SqlResultsPanelState extends State<SqlResultsPanel> {
     if (oldWidget.outcome != widget.outcome) _selectedRowIndex = null;
   }
 
+  Future<void> _copyRows({required bool includeHeaders}) async {
+    final result = widget.outcome?.result;
+    if (result == null || result.rows.isEmpty) return;
+    String cell(dynamic value) {
+      final text = value == null
+          ? 'NULL'
+          : value is List<int>
+              ? '<binary: ${value.length} bytes>'
+              : value.toString();
+      return text
+          .replaceAll('\\r\\n', ' ')
+          .replaceAll('\\n', ' ')
+          .replaceAll('\\r', ' ')
+          .replaceAll('\\t', ' ');
+    }
+    final lines = <String>[];
+    if (includeHeaders) lines.add(result.columns.map(cell).join('\\t'));
+    for (final row in result.rows) {
+      lines.add(result.columns.map((column) => cell(row[column])).join('\\t'));
+    }
+    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Скопировано строк: ${result.rows.length}.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -993,6 +1020,17 @@ class _SqlResultsPanelState extends State<SqlResultsPanel> {
                   ),
                 ),
               ),
+              if (result != null && result.rows.isNotEmpty)
+                PopupMenuButton<bool>(
+                  tooltip: 'Копировать результат',
+                  icon: const Icon(Icons.copy, size: 18),
+                  onSelected: (includeHeaders) =>
+                      _copyRows(includeHeaders: includeHeaders),
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: false, child: Text('Копировать всё')),
+                    PopupMenuItem(value: true, child: Text('Копировать с заголовками')),
+                  ],
+                ),
               if (result != null)
                 Text(
                   '${result.rows.length}${result.truncated ? '+' : ''} строк · '
