@@ -585,7 +585,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                     isExecuting: document.isExecuting,
                                     onSelected: () {
                                       setState(() =>
-                                          _activeDocumentId = document.id);
+                                          _activeDocumentId = document.id, );
                                       unawaited(_flushPendingSaves());
                                       unawaited(_persistSession());
                                     },
@@ -650,7 +650,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                           onPressed: constraints.maxWidth >= 1280
                               ? () {
                                   setState(() =>
-                                      _showProperties = !_showProperties);
+                                      _showProperties = !_showProperties,);
                                   unawaited(_persistWorkspacePreferences());
                                 }
                               : null,
