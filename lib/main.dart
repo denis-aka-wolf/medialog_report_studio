@@ -46,8 +46,12 @@ Future<Offset> _resolveFloatingWindowPosition({
     final maxLeft = origin.dx + (size.width - width).clamp(0, size.width);
     final maxTop = origin.dy + (size.height - height).clamp(0, size.height);
     return Offset(
-      (origin.dx + (size.width - width) / 2).clamp(origin.dx, maxLeft),
-      (origin.dy + (size.height - height) / 2).clamp(origin.dy, maxTop),
+      (origin.dx + (size.width - width) / 2)
+          .clamp(origin.dx, maxLeft)
+          .toDouble(),
+      (origin.dy + (size.height - height) / 2)
+          .clamp(origin.dy, maxTop)
+          .toDouble(),
     );
   } catch (_) {
     return const Offset(80, 80);
