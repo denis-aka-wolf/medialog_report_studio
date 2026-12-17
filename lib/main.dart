@@ -165,6 +165,10 @@ class _ReportStudioAppState extends State<ReportStudioApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      builder: (context, child) {
+        // ignore: deprecated_member_use
+        return MaterialUiCompatibilityBridge(child: child!);
+      },
       title: _appTitle,
       debugShowCheckedModeBanner: false,
       theme: _buildTheme(Brightness.light),
