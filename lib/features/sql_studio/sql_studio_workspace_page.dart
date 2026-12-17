@@ -236,15 +236,13 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                     ),
                                     onClose: () => _closeDocument(document),
                                   ),
+                                _NewDocumentTab(
+                                  enabled: !_isBusy,
+                                  onPressed: _addDocument,
+                                ),
                               ],
                             ),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: 'Новый SQL-запрос',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _isBusy ? null : _addDocument,
-                          icon: const Icon(Icons.add, size: 19),
                         ),
                         PopupMenuButton<SqlResultsPlacement>(
                           tooltip: 'Расположение результатов',
@@ -402,6 +400,62 @@ class _DocumentTab extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NewDocumentTab extends StatelessWidget {
+  const _NewDocumentTab({
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: enabled ? onPressed : null,
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer.withValues(alpha: 0.32),
+              border: Border.all(
+                color: scheme.primary.withValues(alpha: 0.45),
+              ),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.add,
+                  size: 16,
+                  color: enabled ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Новый запрос',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: enabled ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
