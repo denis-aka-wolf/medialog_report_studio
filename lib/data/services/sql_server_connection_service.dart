@@ -199,11 +199,19 @@ class SqlServerConnectionService {
     final whereClause =
         filters.isEmpty ? '' : 'WHERE ${filters.join(' AND ')} ';
 
+    // Read user tables and views directly from the SQL Server catalog.
+    // INFORMATION_SCHEMA can hide objects depending on metadata visibility.
     return execute(
-      'SELECT TABLE_CATALOG, TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE '
-      'FROM INFORMATION_SCHEMA.TABLES '
+      'SELECT '
+      'DB_NAME() AS TABLE_CATALOG, '
+      's.name AS TABLE_SCHEMA, '
+      'o.name AS TABLE_NAME, '
+      "CASE WHEN o.type = 'V' THEN 'VIEW' ELSE 'BASE TABLE' END AS TABLE_TYPE "
+      'FROM sys.objects AS o '
+      'INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id '
+      "WHERE o.type IN ('U', 'V') "
       '$whereClause'
-      'ORDER BY TABLE_SCHEMA, TABLE_NAME',
+      'ORDER BY s.name, o.name',
       parameters: params.isEmpty ? null : params,
     );
   }
