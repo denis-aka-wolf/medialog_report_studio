@@ -820,7 +820,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                     showObjectSidebar: showObjectSidebar,
                     tabsOnRight: _sectionTabsOnRight,
                     textBottomToTop: _sectionTextBottomToTop,
-                    objectSidebarWidth: _sectionPanelWidth,
                     repository: _repository!,
                     activeDocument: _documents.firstWhere(
                       (document) => document.id == _activeDocumentId,
@@ -1008,7 +1007,6 @@ class _StudioSectionPanel extends StatelessWidget {
     required this.showObjectSidebar,
     required this.tabsOnRight,
     required this.textBottomToTop,
-    required this.objectSidebarWidth,
     required this.repository,
     required this.activeDocument,
     required this.historyRevision,
@@ -1026,7 +1024,6 @@ class _StudioSectionPanel extends StatelessWidget {
   final bool showObjectSidebar;
   final bool tabsOnRight;
   final bool textBottomToTop;
-  final double objectSidebarWidth;
   final SqlStudioRepository repository;
   final _StudioSqlDocument activeDocument;
   final int historyRevision;
@@ -1050,44 +1047,32 @@ class _StudioSectionPanel extends StatelessWidget {
       onTextDirectionChanged: onTextDirectionChanged,
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const navigationWidth = 36.0;
-        const dividerWidth = 1.0;
-        final reservedWidth = dividerWidth +
-            (showObjectSidebar ? navigationWidth : 0);
-        final availableObjectWidth =
-            (constraints.maxWidth - reservedWidth)
-                .clamp(0.0, objectSidebarWidth)
-                .toDouble();
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!tabsOnRight) navigation,
-            if (showObjectSidebar)
-              Expanded(
-                child: _StudioObjectSidebar(
-                  key: ValueKey(section),
-                  section: section,
-                  isConnected: isConnected,
-                  repository: repository,
-                  activeDocument: activeDocument,
-                  historyRevision: historyRevision,
-                  onOpenDocument: onOpenDocument,
-                  onRenameDocument: onRenameDocument,
-                  onMoveDocument: onMoveDocument,
-                  onOpenSql: onOpenSql,
-                ),
-              ),
-            if (tabsOnRight) navigation,
-            VerticalDivider(
-              width: dividerWidth,
-              thickness: 1,
-              color: scheme.outlineVariant,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!tabsOnRight) navigation,
+        if (showObjectSidebar)
+          Expanded(
+            child: _StudioObjectSidebar(
+              key: ValueKey(section),
+              section: section,
+              isConnected: isConnected,
+              repository: repository,
+              activeDocument: activeDocument,
+              historyRevision: historyRevision,
+              onOpenDocument: onOpenDocument,
+              onRenameDocument: onRenameDocument,
+              onMoveDocument: onMoveDocument,
+              onOpenSql: onOpenSql,
             ),
-          ],
-        );
-      },
+          ),
+        if (tabsOnRight) navigation,
+        VerticalDivider(
+          width: 1,
+          thickness: 1,
+          color: scheme.outlineVariant,
+        ),
+      ],
     );
   }
 }
