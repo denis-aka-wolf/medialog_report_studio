@@ -51,7 +51,13 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showObjectSidebar = constraints.maxWidth >= 920;
+        final showProperties =
+            _showProperties && constraints.maxWidth >= 1280;
+
+        return Row(
       children: [
         NavigationRail(
           selectedIndex: _StudioSidebarSection.values.indexOf(_section),
@@ -70,15 +76,18 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
               ),
           ],
         ),
-        VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant),
-        SizedBox(
-          width: 224,
-          child: _StudioObjectSidebar(
-            section: _section,
-            isConnected: widget.isConnected,
+        if (showObjectSidebar) ...[
+          VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant),
+          SizedBox(
+            width: 224,
+            child: _StudioObjectSidebar(
+              section: _section,
+              isConnected: widget.isConnected,
+            ),
           ),
-        ),
-        VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant),
+        ],
+        if (showObjectSidebar)
+          VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant),
         Expanded(
           child: Column(
             children: [
@@ -129,8 +138,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                           ? 'Скрыть свойства'
                           : 'Показать свойства',
                       visualDensity: VisualDensity.compact,
-                      onPressed: () =>
-                          setState(() => _showProperties = !_showProperties),
+                      onPressed: constraints.maxWidth >= 1280
+                          ? () => setState(
+                                () => _showProperties = !_showProperties,
+                              )
+                          : null,
                       icon: Icon(
                         _showProperties
                             ? Icons.view_sidebar
@@ -154,7 +166,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                         onDatabaseChanged: widget.onDatabaseChanged,
                       ),
                     ),
-                    if (_showProperties) ...[
+                    if (showProperties) ...[
                       VerticalDivider(
                         width: 1,
                         thickness: 1,
@@ -175,6 +187,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           ),
         ),
       ],
+    );
+      },
     );
   }
 }
@@ -241,15 +255,12 @@ class _StudioObjectSidebar extends StatelessWidget {
                         ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Обновить',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: isConnected &&
-                          section == _StudioSidebarSection.database
-                      ? () {}
-                      : null,
-                  icon: const Icon(Icons.refresh, size: 17),
-                ),
+                if (section == _StudioSidebarSection.database && !isConnected)
+                  Icon(
+                    Icons.link_off,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
               ],
             ),
           ),
@@ -279,12 +290,7 @@ class _StudioObjectSidebar extends StatelessWidget {
                         entry.$1,
                         style: const TextStyle(fontSize: 12),
                       ),
-                      trailing: Icon(
-                        Icons.chevron_right,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      onTap: () {},
+                      enabled: false,
                     ),
                 ],
               ),
