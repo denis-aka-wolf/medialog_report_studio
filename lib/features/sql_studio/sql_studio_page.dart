@@ -397,15 +397,15 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     final rows = result.rows.take(count ?? result.rows.length).toList();
     final lines = <String>[];
     if (includeHeaders) {
-      lines.add(result.columns.map(_copyCell).join('\\t'));
+      lines.add(result.columns.map(_copyCell).join('\t'));
     }
     for (final row in rows) {
       lines.add(
-        result.columns.map((column) => _copyCell(row[column])).join('\\t'),
+        result.columns.map((column) => _copyCell(row[column])).join('\t'),
       );
     }
 
-    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Скопировано строк: ${rows.length}.')),
@@ -424,13 +424,13 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
     final lines = <String>[];
     if (includeHeaders) {
-      lines.add(result.columns.map(_copyCell).join('\\t'));
+      lines.add(result.columns.map(_copyCell).join('\t'));
     }
     final row = result.rows[index];
     lines.add(
-      result.columns.map((column) => _copyCell(row[column])).join('\\t'),
+      result.columns.map((column) => _copyCell(row[column])).join('\t'),
     );
-    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Строка скопирована.')),
@@ -501,10 +501,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             ? '<binary: ${value.length} bytes>'
             : value.toString();
     return text
-        .replaceAll('\\r\\n', ' ')
-        .replaceAll('\\n', ' ')
-        .replaceAll('\\r', ' ')
-        .replaceAll('\\t', ' ');
+        .replaceAll('\r\n', ' ')
+        .replaceAll('\n', ' ')
+        .replaceAll('\r', ' ')
+        .replaceAll('\t', ' ');
   }
 
   Widget _buildResultArea(BuildContext context) {
@@ -597,8 +597,8 @@ class _ResultGrid extends StatelessWidget {
               dataRowMinHeight: 36,
               dataRowMaxHeight: 56,
               columnSpacing: 24,
-              showCheckboxColumn: false,
-            columns: [
+                showCheckboxColumn: false,
+              columns: [
                 for (final column in result.columns)
                   DataColumn(
                     label: Text(
