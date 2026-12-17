@@ -356,34 +356,29 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         label: const Text('Копировать'),
       ),
       menuChildren: [
-        SubmenuButton(
-          menuChildren: [
-            MenuItemButton(
-              onPressed: () => _copyRows(includeHeaders: false),
-              child: const Text('Копировать всё'),
-            ),
-            MenuItemButton(
-              onPressed: () => _copyRows(includeHeaders: true),
-              child: const Text('Копировать всё с заголовками'),
-            ),
-            MenuItemButton(
-              onPressed: _copySelectedRow,
-              child: const Text('Копировать одну строку'),
-            ),
-            MenuItemButton(
-              onPressed: () => _copySelectedRow(includeHeaders: true),
-              child: const Text('Копировать одну строку с заголовками'),
-            ),
-            MenuItemButton(
-              onPressed: () => _askAndCopyRows(includeHeaders: false),
-              child: const Text('Копировать первые ...'),
-            ),
-            MenuItemButton(
-              onPressed: () => _askAndCopyRows(includeHeaders: true),
-              child: const Text('Копировать первые ... с заголовками'),
-            ),
-          ],
-          child: const Text('Копировать'),
+        MenuItemButton(
+          onPressed: () => _copyRows(includeHeaders: false),
+          child: const Text('Копировать всё'),
+        ),
+        MenuItemButton(
+          onPressed: () => _copyRows(includeHeaders: true),
+          child: const Text('Копировать всё с заголовками'),
+        ),
+        MenuItemButton(
+          onPressed: _copySelectedRow,
+          child: const Text('Копировать одну строку'),
+        ),
+        MenuItemButton(
+          onPressed: () => _copySelectedRow(includeHeaders: true),
+          child: const Text('Копировать одну строку с заголовками'),
+        ),
+        MenuItemButton(
+          onPressed: () => _askAndCopyRows(includeHeaders: false),
+          child: const Text('Копировать первые ...'),
+        ),
+        MenuItemButton(
+          onPressed: () => _askAndCopyRows(includeHeaders: true),
+          child: const Text('Копировать первые ... с заголовками'),
         ),
       ],
     );
