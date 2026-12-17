@@ -887,10 +887,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final showObjectSidebar = constraints.maxWidth >= 920;
-        final showLeftPanel = _dockLayout.panelIds.contains('queryLibrary');
-        final showProperties = _dockLayout.panelIds.contains('properties');
-        final activeIndex =
-            _documents.indexWhere((doc) => doc.id == _activeDocumentId);
 
         final titles = <String, String>{
           'queryLibrary': 'Библиотека и разделы',
@@ -994,7 +990,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           layout: _dockLayout,
           titles: titles,
           onPanelSelected: (panelId) {
-            final match = RegExp(r'^(?:sqlEditor|sqlResults):(\d+)
+            final match =
+                RegExp(r'^(?:sqlEditor|sqlResults):(\d+)$').firstMatch(panelId);
             final id = match == null ? null : int.tryParse(match.group(1)!);
             if (id == null || !_documents.any((item) => item.id == id)) return;
             if (_activeDocumentId != id) {
