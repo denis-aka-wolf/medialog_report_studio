@@ -91,7 +91,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             '    SUSER_SNAME() AS LoginName;';
     _sqlController = CodeController(text: initialText, language: sql);
     _sqlController.selection = TextSelection.collapsed(
-      offset: widget.initialCursorOffset.clamp(0, initialText.length),
+      offset: widget.initialCursorOffset.clamp(0, initialText.length).toInt(),
     );
     _sqlController.addListener(_notifyDocumentChanged);
     if (widget.isConnected && widget.isActive) _loadDatabases();
@@ -101,7 +101,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     widget.onDocumentChanged?.call(
       SqlDocumentEdit(
         sqlText: _sqlController.text,
-        cursorOffset: _sqlController.selection.baseOffset.clamp(0, _sqlController.text.length),
+        cursorOffset: _sqlController.selection.baseOffset
+            .clamp(0, _sqlController.text.length)
+            .toInt(),
       ),
     );
   }
