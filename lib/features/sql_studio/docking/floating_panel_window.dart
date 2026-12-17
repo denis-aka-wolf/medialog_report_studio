@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:screen_retriever/legacy.dart';
 import 'package:window_manager/window_manager.dart';
 
 class FloatingPanelWindowService {
@@ -62,7 +63,7 @@ class FloatingPanelWindowApp extends StatefulWidget {
 }
 
 class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
-    with WindowListener {
+    with WindowListener, ScreenListener {
   bool _returning = false;
 
   String get _panelId => widget.arguments['panelId'] as String? ?? '';
@@ -72,12 +73,14 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
   void initState() {
     super.initState();
     windowManager.addListener(this);
+    screenRetriever.addListener(this);
     unawaited(windowManager.setPreventClose(true));
   }
 
   @override
   void dispose() {
     windowManager.removeListener(this);
+    screenRetriever.removeListener(this);
     super.dispose();
   }
 
@@ -102,6 +105,49 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
     } finally {
       await windowManager.setPreventClose(false);
       await windowManager.close();
+    }
+  }
+
+  @override
+  void onScreenEvent(String eventName) {
+    unawaited(_recoverWindowIfDisplayChanged());
+  }
+
+  Future<void> _recoverWindowIfDisplayChanged() async {
+    try {
+      final position = await windowManager.getPosition();
+      final size = await windowManager.getSize();
+      final bounds = Rect.fromLTWH(
+        position.dx,
+        position.dy,
+        size.width,
+        size.height,
+      );
+      final displays = await screenRetriever.getAllDisplays();
+      for (final display in displays) {
+        final origin = display.visiblePosition ?? Offset.zero;
+        final displaySize = display.visibleSize ?? display.size;
+        final workArea = Rect.fromLTWH(
+          origin.dx,
+          origin.dy,
+          displaySize.width,
+          displaySize.height,
+        );
+        final visible = bounds.intersect(workArea);
+        if (visible.width >= 160 && visible.height >= 80) return;
+      }
+      final primary = await screenRetriever.getPrimaryDisplay();
+      final origin = primary.visiblePosition ?? Offset.zero;
+      final displaySize = primary.visibleSize ?? primary.size;
+      final left = (origin.dx + (displaySize.width - size.width) / 2)
+          .clamp(origin.dx, origin.dx + (displaySize.width - size.width).clamp(0, displaySize.width))
+          .toDouble();
+      final top = (origin.dy + (displaySize.height - size.height) / 2)
+          .clamp(origin.dy, origin.dy + (displaySize.height - size.height).clamp(0, displaySize.height))
+          .toDouble();
+      await windowManager.setPosition(Offset(left, top));
+    } catch (_) {
+      // Keep the current position if display enumeration is unavailable.
     }
   }
 
