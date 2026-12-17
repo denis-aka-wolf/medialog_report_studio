@@ -34,6 +34,7 @@ Future<void> main(List<String> args) async {
       FloatingPanelWindowService.decodeArguments(currentWindow.arguments);
   if (floatingArguments != null) {
     final width = (floatingArguments['width'] as num?)?.toDouble() ?? 520;
+    final floatingTitle = floatingArguments['title'] as String? ?? 'Панель SQL Studio';
     final height = (floatingArguments['height'] as num?)?.toDouble() ?? 620;
     windowManager.waitUntilReadyToShow(
       WindowOptions(
@@ -48,6 +49,7 @@ Future<void> main(List<String> args) async {
         if (left is num && top is num) {
           await windowManager.setPosition(Offset(left.toDouble(), top.toDouble()));
         }
+        await windowManager.setTitle(floatingTitle);
         await windowManager.show();
         await windowManager.focus();
       },
