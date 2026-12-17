@@ -711,7 +711,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final showObjectSidebar = constraints.maxWidth >= 920;
-        final showProperties = _showProperties && constraints.maxWidth >= 1280;
+        final showProperties = _showProperties;
         final activeIndex =
             _documents.indexWhere((doc) => doc.id == _activeDocumentId);
 
