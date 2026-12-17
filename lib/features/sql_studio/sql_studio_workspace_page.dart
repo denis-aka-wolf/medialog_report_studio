@@ -632,8 +632,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     int documentId,
     SqlExecutionOutcome outcome,
   ) async {
-    _documentOutcomes[documentId] = outcome;
-    if (mounted) setState(() {});
     final repository = _repository;
     if (repository == null) return;
     final matches = _documents.where((item) => item.id == documentId).toList();
