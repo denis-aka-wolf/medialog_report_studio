@@ -32,6 +32,7 @@ class CopyableErrorPanel extends StatelessWidget {
       scheme.error.withValues(alpha: 0.28),
       scheme.surfaceContainerLow,
     );
+    const errorAccent = Color(0xFFFF3B30);
     final errorForeground = scheme.onSurface;
     return Container(
       width: double.infinity,
@@ -39,7 +40,7 @@ class CopyableErrorPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: errorBackground,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.error),
+        border: Border.all(color: errorAccent, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -49,8 +50,8 @@ class CopyableErrorPanel extends StatelessWidget {
               children: [
                 Icon(
                   Icons.error_outline,
-                  color: scheme.error,
-                  size: 20,
+                  color: errorAccent,
+                  size: 22,
                 ),
                 const SizedBox(width: 8),
                 if (title != null)
