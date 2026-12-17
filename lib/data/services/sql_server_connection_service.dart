@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:dart_odbc/dart_odbc.dart';
 
 import '../models/sql_server_connection_profile.dart';
@@ -82,27 +83,55 @@ class SqlServerConnectionService {
     }
 
     final stopwatch = Stopwatch()..start();
-    final cursor = await _requireClient().executeCursor(
-      sql,
-      params: parameters,
-    );
     final rows = <Map<String, dynamic>>[];
+    OdbcCursor? cursor;
     var truncated = false;
+    var stage = 'executeCursor';
 
     try {
+      _traceOdbc('$stage: start');
+      cursor = await _requireClient().executeCursor(
+        sql,
+        params: parameters,
+      );
+      _traceOdbc('$stage: completed');
+
       while (rows.length < maxRows) {
+        stage = 'cursor.next row=${rows.length + 1}';
+        _traceOdbc('$stage: start');
         final result = await cursor.next();
+        _traceOdbc('$stage: returned ${result.runtimeType}');
+
         if (result is CursorDone) break;
         if (result is CursorItem) rows.add(result.value);
       }
 
       if (rows.length == maxRows) {
+        stage = 'cursor.next truncation-check';
+        _traceOdbc('$stage: start');
         final next = await cursor.next();
+        _traceOdbc('$stage: returned ${next.runtimeType}');
         truncated = next is CursorItem;
       }
+    } catch (error, stackTrace) {
+      _traceOdbc('FAILED at $stage: $error');
+      if (kDebugMode) {
+        debugPrintStack(stackTrace: stackTrace);
+      }
+      rethrow;
     } finally {
       try {
-        await cursor.close();
+        if (cursor != null) {
+          _traceOdbc('cursor.close: start');
+          await cursor.close();
+          _traceOdbc('cursor.close: completed');
+        }
+      } catch (error, stackTrace) {
+        _traceOdbc('cursor.close: FAILED: $error');
+        if (kDebugMode) {
+          debugPrintStack(stackTrace: stackTrace);
+        }
+        rethrow;
       } finally {
         stopwatch.stop();
       }
@@ -113,6 +142,12 @@ class SqlServerConnectionService {
       elapsed: stopwatch.elapsed,
       truncated: truncated,
     );
+  }
+
+  void _traceOdbc(String message) {
+    if (kDebugMode) {
+      debugPrint('[ODBC TRACE] $message');
+    }
   }
 
   Future<String> getCurrentDatabase() async {
