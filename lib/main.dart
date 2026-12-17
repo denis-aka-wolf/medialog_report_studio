@@ -8,7 +8,7 @@ import 'data/models/sql_server_connection_profile.dart';
 import 'data/services/sql_server_connection_service.dart';
 import 'features/connections/sql_server_connection_page.dart';
 import 'features/database_explorer/database_explorer_page.dart';
-import 'features/sql_studio/sql_studio_page.dart';
+import 'features/sql_studio/sql_studio_workspace_page.dart';
 
 const _appTitle = 'Medialog Report Studio';
 const _themePreferenceKey = 'appearance.theme_mode';
@@ -323,7 +323,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         },
                         databaseChangeRequestId: _databaseChangeRequestId,
                       ),
-                      SqlStudioPage(
+                      SqlStudioWorkspacePage(
                         service: _connectionService,
                         isConnected: _isConnected,
                         initialQuery: _sqlStudioInitialQuery,
