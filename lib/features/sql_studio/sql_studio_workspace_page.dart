@@ -391,7 +391,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       sqlText: document.initialQuery ?? '',
       folderId: document.folderId,
     );
-    if (mounted) setState(() {});
+    // The object sidebar owns its own state, so explicitly invalidate its
+    // data after inserting a favorite to refresh the visible favorites list.
+    if (mounted) {
+      setState(() => _historyRevision++);
+    }
   }
 
   Future<void> _renameLibraryDocument(int id, String title) async {
