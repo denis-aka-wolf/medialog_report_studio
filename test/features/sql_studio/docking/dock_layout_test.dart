@@ -49,12 +49,19 @@ void main() {
 
     test('a detached panel can be restored into a saved layout', () {
       final withoutProperties = DockLayout(
-        DockLayout.defaults().movePanel(
-          'properties',
-          'sqlEditor',
-          DockSide.center,
-        ).root,
-      ).movePanel('properties', 'sqlEditor', DockSide.right);
+        const DockSplit(
+          axis: DockAxis.horizontal,
+          ratio: .5,
+          first: DockTabs(
+            panels: ['queryLibrary'],
+            activePanel: 'queryLibrary',
+          ),
+          second: DockTabs(
+            panels: ['sqlEditor'],
+            activePanel: 'sqlEditor',
+          ),
+        ),
+      );
 
       final restored = withoutProperties.ensurePanel(
         'properties',
