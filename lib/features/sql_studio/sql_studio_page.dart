@@ -65,6 +65,7 @@ class SqlStudioPage extends StatefulWidget {
     this.onRenameDocument,
     this.onDuplicateDocument,
     this.onFavorite,
+    this.isFavorite = false,
     super.key,
   });
 
@@ -84,6 +85,7 @@ class SqlStudioPage extends StatefulWidget {
   final VoidCallback? onRenameDocument;
   final VoidCallback? onDuplicateDocument;
   final Future<void> Function()? onFavorite;
+  final bool isFavorite;
 
   @override
   State<SqlStudioPage> createState() => _SqlStudioPageState();
@@ -350,10 +352,15 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       ),
                     if (widget.onFavorite != null)
                       IconButton(
-                        tooltip: 'Добавить в избранное',
+                        tooltip: widget.isFavorite
+                            ? 'Убрать из избранного'
+                            : 'Добавить в избранное',
                         visualDensity: VisualDensity.compact,
                         onPressed: widget.onFavorite,
-                        icon: const Icon(Icons.star_outline, size: 19),
+                        icon: Icon(
+                          widget.isFavorite ? Icons.star : Icons.star_outline,
+                          size: 19,
+                        ),
                       ),
                     const Spacer(),
                     SizedBox(
