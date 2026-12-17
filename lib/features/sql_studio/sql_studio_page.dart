@@ -274,7 +274,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       );
       if (mounted) {
         setState(() => _isExecuting = false);
-        widget.onBusyChanged?.call(false);
+        widget.onBusyChanged?.call(widget.service.isBusy);
       }
     }
   }
