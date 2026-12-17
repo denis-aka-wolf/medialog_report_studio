@@ -406,17 +406,20 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
         onWillAcceptWithDetails: (details) =>
             details.data != target && widget.panels.containsKey(details.data),
         onAcceptWithDetails: (details) => _move(details.data, target, side),
-        builder: (context, candidates, rejected) => AnimatedContainer(
-          duration: const Duration(milliseconds: 100),
-          width: size.width,
-          height: size.height,
-          decoration: BoxDecoration(
-            color: candidates.isEmpty
-                ? Colors.transparent
-                : Theme.of(context).colorScheme.primary.withValues(alpha: .22),
-            border: candidates.isEmpty
-                ? null
-                : Border.all(color: Theme.of(context).colorScheme.primary),
+        builder: (context, candidates, rejected) => IgnorePointer(
+          ignoring: candidates.isEmpty,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 100),
+            width: size.width,
+            height: size.height,
+            decoration: BoxDecoration(
+              color: candidates.isEmpty
+                  ? Colors.transparent
+                  : Theme.of(context).colorScheme.primary.withValues(alpha: .22),
+              border: candidates.isEmpty
+                  ? null
+                  : Border.all(color: Theme.of(context).colorScheme.primary),
+            ),
           ),
         ),
       ),
@@ -444,35 +447,41 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
 
   Widget _tabLabel(String id, bool selected, BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 190),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
+      child: Material(
         color: selected ? theme.colorScheme.surface : Colors.transparent,
-        border: Border(
-          bottom: BorderSide(
-            color: selected ? theme.colorScheme.primary : Colors.transparent,
-            width: 2,
-          ),
-          right: BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
-      ),
-      child: InkWell(
-        onTap: () {
-          _activatePanel(id);
-          widget.onPanelSelected?.call(id);
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Text(
-        widget.titles[id] ?? id,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: selected ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        ),
+        child: InkWell(
+          onTap: () {
+            _activatePanel(id);
+            widget.onPanelSelected?.call(id);
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: selected
+                      ? theme.colorScheme.primary
+                      : Colors.transparent,
+                  width: 2,
+                ),
+                right: BorderSide(color: theme.colorScheme.outlineVariant),
+              ),
+            ),
+            child: Text(
+              widget.titles[id] ?? id,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: selected
+                    ? theme.colorScheme.onSurface
+                    : theme.colorScheme.onSurfaceVariant,
+                fontWeight:
+                    selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
           ),
         ),
       ),
