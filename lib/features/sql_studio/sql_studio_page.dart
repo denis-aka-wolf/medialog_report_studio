@@ -592,11 +592,11 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         );
 
         final first = Expanded(
-          flex: (ratio * 1000).round(),
+          flex: ((resultsFirst ? ratio : 1 - ratio) * 1000).round(),
           child: resultsFirst ? results : editor,
         );
         final second = Expanded(
-          flex: ((1 - ratio) * 1000).round(),
+          flex: ((resultsFirst ? 1 - ratio : ratio) * 1000).round(),
           child: resultsFirst ? editor : results,
         );
         return horizontal
