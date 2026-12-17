@@ -93,6 +93,11 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
           if (mounted) setState(() => _snapshot = next);
           return true;
         }
+        if (call.method == 'closeFloatingPanel') {
+          await windowManager.setPreventClose(false);
+          await windowManager.close();
+          return true;
+        }
         return null;
       });
     } catch (_) {
