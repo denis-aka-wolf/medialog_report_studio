@@ -744,10 +744,27 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           onPanelSelected: (_) {},
           onFloatPanel: _floatDockPanel,
           onLayoutChanged: (layout) {
+            var effectiveLayout = layout;
+            for (final floatingId in _floatingPanelLayouts.keys) {
+              if (effectiveLayout.panelIds.contains(floatingId)) {
+                final root = _removeDockPanel(
+                  effectiveLayout.root,
+                  floatingId,
+                );
+                if (root != null) {
+                  effectiveLayout = DockLayout(
+                    root,
+                    autoHiddenPanels: effectiveLayout.autoHiddenPanels,
+                  );
+                }
+              }
+            }
             setState(() {
-              _dockLayout = layout;
-              _showLeftMenu = layout.panelIds.contains('queryLibrary');
-              _showProperties = layout.panelIds.contains('properties');
+              _dockLayout = effectiveLayout;
+              _showLeftMenu =
+                  effectiveLayout.panelIds.contains('queryLibrary');
+              _showProperties =
+                  effectiveLayout.panelIds.contains('properties');
             });
             _scheduleWorkspacePreferencesSave();
           },
