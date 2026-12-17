@@ -19,6 +19,9 @@ dependencies:
   flutter_secure_storage: ^10.3.4
   shared_preferences: ^2.5.3
   window_manager: ^0.5.1
+  drift: ^2.28.1
+  sqlite3_flutter_libs: ^0.5.39
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:
