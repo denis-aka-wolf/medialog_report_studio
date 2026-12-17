@@ -52,6 +52,24 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     widget.onLayoutChanged(value);
   }
 
+  DockNode _activate(DockNode node, String panelId) {
+    if (node is DockTabs) {
+      return node.panels.contains(panelId)
+          ? node.copyWith(activePanel: panelId)
+          : node;
+    }
+    final split = node as DockSplit;
+    final first = _activate(split.first, panelId);
+    if (!identical(first, split.first)) return split.copyWith(first: first);
+    final second = _activate(split.second, panelId);
+    if (!identical(second, split.second)) return split.copyWith(second: second);
+    return node;
+  }
+
+  void _activatePanel(String panelId) {
+    _commit(DockLayout(_activate(_layout.root, panelId)));
+  }
+
   void _move(String source, String target, DockSide side) {
     if (source == target) return;
     _autoHidden.remove(source);
@@ -281,7 +299,6 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
   }
 
   Widget _panelTab(String id, bool selected, BuildContext context) {
-    final theme = Theme.of(context);
     return Draggable<String>(
       data: id,
       feedback: Material(
@@ -317,7 +334,10 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
         ),
       ),
       child: InkWell(
-        onTap: () => widget.onPanelSelected?.call(id),
+        onTap: () {
+          _activatePanel(id);
+          widget.onPanelSelected?.call(id);
+        },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 7),
           child: Text(
