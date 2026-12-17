@@ -20,6 +20,7 @@ class SqlStudioPage extends StatefulWidget {
     required this.queryRequestId,
     required this.onDatabaseChanged,
     this.resultsPlacement = SqlResultsPlacement.bottom,
+    this.isActive = true,
     super.key,
   });
 
@@ -29,6 +30,7 @@ class SqlStudioPage extends StatefulWidget {
   final int queryRequestId;
   final ValueChanged<String> onDatabaseChanged;
   final SqlResultsPlacement resultsPlacement;
+  final bool isActive;
 
   @override
   State<SqlStudioPage> createState() => _SqlStudioPageState();
@@ -55,7 +57,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               '    DB_NAME() AS DatabaseName,\n'
               '    SUSER_SNAME() AS LoginName;',
     );
-    if (widget.isConnected) _loadDatabases();
+    if (widget.isConnected && widget.isActive) _loadDatabases();
   }
 
   String _databaseName(Map<String, dynamic> row) {
@@ -112,7 +114,11 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   @override
   void didUpdateWidget(covariant SqlStudioPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isConnected && !oldWidget.isConnected) _loadDatabases();
+    if (widget.isConnected &&
+        widget.isActive &&
+        (!oldWidget.isConnected || !oldWidget.isActive)) {
+      _loadDatabases();
+    }
     if (!widget.isConnected && oldWidget.isConnected) {
       _databases = const [];
       _currentDatabase = '';
@@ -122,7 +128,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       // The database explorer and SQL Studio share one SQL session. When a
       // query is opened from the explorer, refresh the selector so it reflects
       // the database already active in that session.
-      _loadDatabases();
+      if (widget.isActive) _loadDatabases();
 
       if (widget.initialQuery != null) {
         _sqlController.value = TextEditingValue(
