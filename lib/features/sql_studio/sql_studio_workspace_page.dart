@@ -1112,6 +1112,13 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     return _documents.where((document) => document.folderId == folderId).toList();
   }
 
+  SqlStudioDocument? _findDocument(int id) {
+    for (final document in _documents) {
+      if (document.id == id) return document;
+    }
+    return null;
+  }
+
   Future<String?> _askText(String title, String label, {String initial = ''}) async {
     final controller = TextEditingController(text: initial);
     final value = await showDialog<String>(
@@ -1234,7 +1241,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   }
 
   Widget _documentTile(SqlStudioDocument document, {int depth = 0}) {
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.only(left: 14.0 + depth * 18.0),
       child: LongPressDraggable<int>(
@@ -1318,7 +1324,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
       children: [
         DragTarget<int>(
           onAcceptWithDetails: (details) {
-            final document = _documents.where((item) => item.id == details.data).firstOrNull;
+            final document = _findDocument(details.data);
             if (document != null) _moveDocument(document, id);
           },
           builder: (context, candidates, rejected) => Container(
