@@ -23,8 +23,11 @@ class SqlServerConnectionInfo {
 class SqlServerConnectionService {
   DartOdbc? _client;
   Future<void> _operationTail = Future<void>.value();
+  int _pendingOperations = 0;
+  final ValueNotifier<bool> busyListenable = ValueNotifier(false);
 
   bool get isConnected => _client != null;
+  bool get isBusy => _pendingOperations > 0;
 
   /// Serializes every operation that touches the shared ODBC connection.
   /// A timeout returned to the caller does not release the queue while the
@@ -33,6 +36,8 @@ class SqlServerConnectionService {
     final previous = _operationTail;
     final release = Completer<void>();
     _operationTail = release.future;
+    _pendingOperations++;
+    _updateBusyState();
 
     return () async {
       await previous;
@@ -40,8 +45,15 @@ class SqlServerConnectionService {
         return await operation();
       } finally {
         release.complete();
+        _pendingOperations--;
+        _updateBusyState();
       }
     }();
+  }
+
+  void _updateBusyState() {
+    final busy = _pendingOperations > 0;
+    if (busyListenable.value != busy) busyListenable.value = busy;
   }
 
   Future<SqlServerConnectionInfo> connect(
