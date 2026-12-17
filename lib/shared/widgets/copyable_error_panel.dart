@@ -39,7 +39,7 @@ class CopyableErrorPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: errorBackground,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.error.withValues(alpha: 0.55)),
+        border: Border.all(color: scheme.error),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -50,7 +50,7 @@ class CopyableErrorPanel extends StatelessWidget {
                 Icon(
                   Icons.error_outline,
                   color: scheme.error,
-                  size: 18,
+                  size: 20,
                 ),
                 const SizedBox(width: 8),
                 if (title != null)
