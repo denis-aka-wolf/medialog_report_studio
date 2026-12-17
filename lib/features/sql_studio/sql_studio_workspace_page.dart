@@ -61,6 +61,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   bool _showLeftMenu = true;
   bool _sectionTabsOnRight = false;
   bool _sectionTextBottomToTop = true;
+  double _sectionPanelWidth = 224;
   bool _isBusy = false;
   SqlResultsPlacement _resultsPlacement = SqlResultsPlacement.bottom;
   int _nextDocumentId = 2;
@@ -180,12 +181,36 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 showObjectSidebar: showObjectSidebar,
                 tabsOnRight: _sectionTabsOnRight,
                 textBottomToTop: _sectionTextBottomToTop,
+                objectSidebarWidth: _sectionPanelWidth,
                 onSectionChanged: (section) =>
                     setState(() => _section = section),
                 onTabsSideChanged: (onRight) =>
                     setState(() => _sectionTabsOnRight = onRight),
                 onTextDirectionChanged: (bottomToTop) =>
                     setState(() => _sectionTextBottomToTop = bottomToTop),
+              ),
+            if (_showLeftMenu && showObjectSidebar)
+              SizedBox(
+                width: 7,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeColumn,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragUpdate: (details) {
+                      setState(() {
+                        _sectionPanelWidth =
+                            (_sectionPanelWidth + details.delta.dx)
+                                .clamp(160.0, 480.0);
+                      });
+                    },
+                    child: Center(
+                      child: Container(
+                        width: 1,
+                        color: scheme.outlineVariant,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             Expanded(
               child: Column(
@@ -339,6 +364,7 @@ class _StudioSectionPanel extends StatelessWidget {
     required this.showObjectSidebar,
     required this.tabsOnRight,
     required this.textBottomToTop,
+    required this.objectSidebarWidth,
     required this.onSectionChanged,
     required this.onTabsSideChanged,
     required this.onTextDirectionChanged,
@@ -349,6 +375,7 @@ class _StudioSectionPanel extends StatelessWidget {
   final bool showObjectSidebar;
   final bool tabsOnRight;
   final bool textBottomToTop;
+  final double objectSidebarWidth;
   final ValueChanged<_StudioSidebarSection> onSectionChanged;
   final ValueChanged<bool> onTabsSideChanged;
   final ValueChanged<bool> onTextDirectionChanged;
@@ -371,7 +398,7 @@ class _StudioSectionPanel extends StatelessWidget {
         if (!tabsOnRight) navigation,
         if (showObjectSidebar)
           SizedBox(
-            width: 224,
+            width: objectSidebarWidth,
             child: _StudioObjectSidebar(
               section: section,
               isConnected: isConnected,
@@ -420,7 +447,7 @@ class _StudioSectionNavigation extends StatelessWidget {
                 : 'Переместить вкладки вправо',
             child: IconButton(
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 32, height: 30),
+              constraints: const BoxConstraints.tightFor(width: 32, height: 74),
               padding: EdgeInsets.zero,
               onPressed: () => onTabsSideChanged(!tabsOnRight),
               icon: Icon(
