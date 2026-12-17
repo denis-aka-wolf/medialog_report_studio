@@ -247,15 +247,20 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     if (controller == null) return;
     final matches = _documents.where((item) => item.id == _activeDocumentId);
     final document = matches.isEmpty ? null : matches.first;
-    unawaited(
-      controller.invokeMethod('updateSnapshot', {
-        'panelTitle': 'Свойства',
-        'documentTitle': document?.title ?? 'Не выбран',
-        'isConnected': widget.isConnected,
-        'section': _section.title,
-        'sqlLength': document?.initialQuery?.length ?? 0,
-      }),
-    );
+    unawaited(_sendFloatingPanelSnapshot(controller, {
+      'panelTitle': 'Свойства',
+      'documentTitle': document?.title ?? 'Не выбран',
+      'isConnected': widget.isConnected,
+      'section': _section.title,
+      'sqlLength': document?.initialQuery?.length ?? 0,
+    }));
+  }
+
+  Future<void> _sendFloatingPanelSnapshot(
+    WindowController controller,
+    Map<String, Object?> snapshot,
+  ) async {
+    await controller.invokeMethod('updateSnapshot', snapshot);
   }
 
   void _restoreFloatingPanel(String panelId) {
