@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
@@ -71,7 +72,7 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
   void initState() {
     super.initState();
     windowManager.addListener(this);
-    windowManager.setPreventClose(true);
+    unawaited(windowManager.setPreventClose(true));
   }
 
   @override
@@ -84,14 +85,18 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
     if (_returning) return;
     _returning = true;
     try {
-      final position = await windowManager.getPosition();
-      final size = await windowManager.getSize();
-      final preferences = await SharedPreferences.getInstance();
-      final key = 'sql_studio.floating.$_panelId';
-      await preferences.setDouble('${key}.left', position.dx);
-      await preferences.setDouble('${key}.top', position.dy);
-      await preferences.setDouble('${key}.width', size.width);
-      await preferences.setDouble('${key}.height', size.height);
+      try {
+        final position = await windowManager.getPosition();
+        final size = await windowManager.getSize();
+        final preferences = await SharedPreferences.getInstance();
+        final key = 'sql_studio.floating.$_panelId';
+        await preferences.setDouble('${key}.left', position.dx);
+        await preferences.setDouble('${key}.top', position.dy);
+        await preferences.setDouble('${key}.width', size.width);
+        await preferences.setDouble('${key}.height', size.height);
+      } catch (_) {
+        // The panel can still be returned if bounds persistence fails.
+      }
       final mainWindow = WindowController.fromWindowId(_mainWindowId);
       await mainWindow.invokeMethod('returnDockPanel', {'panelId': _panelId});
     } finally {
@@ -102,7 +107,7 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
 
   @override
   void onWindowClose() {
-    _returnToWorkspace();
+    unawaited(_returnToWorkspace());
   }
 
   @override
