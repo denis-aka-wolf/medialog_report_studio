@@ -215,21 +215,23 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                   icon: const Icon(Icons.add, size: 18),
                 ),
               PopupMenuButton<String>(
-            tooltip: 'Готовые раскладки',
-            icon: const Icon(Icons.dashboard_customize_outlined, size: 17),
-            onSelected: (value) {
-              final next = switch (value) {
-                'development' => DockLayout.development(),
-                'analytics' => DockLayout.analytics(),
-                _ => DockLayout.explorer(),
-              };
-              _autoHidden.clear();
-              _commit(next);
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'development', child: Text('Разработка')),
-              PopupMenuItem(value: 'analytics', child: Text('Аналитика')),
-              PopupMenuItem(value: 'explorer', child: Text('Обозреватель')),
+                tooltip: 'Готовые раскладки',
+                icon: const Icon(Icons.dashboard_customize_outlined, size: 17),
+                onSelected: (value) {
+                  final next = switch (value) {
+                    'development' => DockLayout.development(),
+                    'analytics' => DockLayout.analytics(),
+                    _ => DockLayout.explorer(),
+                  };
+                  _autoHidden.clear();
+                  _commit(next);
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'development', child: Text('Разработка')),
+                  PopupMenuItem(value: 'analytics', child: Text('Аналитика')),
+                  PopupMenuItem(value: 'explorer', child: Text('Обозреватель')),
+                ],
+              ),
             ],
           ),
         ),
