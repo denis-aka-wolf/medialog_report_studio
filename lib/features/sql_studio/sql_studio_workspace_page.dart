@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/sql_studio_database.dart';
@@ -10,6 +11,7 @@ import '../../data/services/sql_server_connection_service.dart';
 import 'sql_studio_page.dart';
 import 'docking/dock_layout.dart';
 import 'docking/docking_workspace.dart';
+import 'docking/floating_panel_window.dart';
 
 enum _StudioSidebarSection {
   queries('Библиотека запросов', Icons.code),
@@ -109,6 +111,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   String? _storageError;
   SqlResultsPlacement _resultsPlacement = SqlResultsPlacement.bottom;
   DockLayout _dockLayout = DockLayout.defaults();
+  final Map<String, DockLayout> _floatingPanelLayouts = {};
   int _nextRequestId = 1;
   int _activeDocumentId = 0;
   int _lastExplorerRequestId = 0;
@@ -130,6 +133,101 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     _isBusy = widget.service.isBusy;
     _restoreWorkspace();
+    unawaited(_registerFloatingWindowHandler());
+  }
+
+  Future<void> _registerFloatingWindowHandler() async {
+    try {
+      final controller = await WindowController.fromCurrentEngine();
+      await controller.setWindowMethodHandler((call) async {
+        if (call.method == 'returnDockPanel') {
+          final arguments = Map<String, dynamic>.from(
+            call.arguments as Map? ?? const {},
+          );
+          final panelId = arguments['panelId'] as String?;
+          if (panelId != null) _restoreFloatingPanel(panelId);
+          return true;
+        }
+        return null;
+      });
+    } catch (_) {
+      // Multi-window support may be unavailable in widget tests.
+    }
+  }
+
+  DockNode? _removeDockPanel(DockNode node, String panelId) {
+    if (node is DockTabs) {
+      final panels = node.panels.where((id) => id != panelId).toList();
+      if (panels.isEmpty) return null;
+      return DockTabs(
+        panels: panels,
+        activePanel:
+            node.activePanel == panelId ? panels.first : node.activePanel,
+      );
+    }
+    final split = node as DockSplit;
+    final first = _removeDockPanel(split.first, panelId);
+    final second = _removeDockPanel(split.second, panelId);
+    if (first == null) return second;
+    if (second == null) return first;
+    return split.copyWith(first: first, second: second);
+  }
+
+  Future<void> _floatDockPanel(String panelId) async {
+    if (panelId != 'properties') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Открепление этой панели будет добавлено отдельно.'),
+        ),
+      );
+      return;
+    }
+    try {
+      final currentWindow = await WindowController.fromCurrentEngine();
+      final document = _documents.firstWhere(
+        (item) => item.id == _activeDocumentId,
+      );
+      final controller = await FloatingPanelWindowService.open(
+        panelId: panelId,
+        title: 'Свойства',
+        mainWindowId: currentWindow.windowId,
+        snapshot: {
+          'panelTitle': 'Свойства',
+          'documentTitle': document.title,
+          'isConnected': widget.isConnected,
+          'section': _section.title,
+          'sqlLength': document.initialQuery?.length ?? 0,
+        },
+      );
+      if (!mounted) return;
+      final nextRoot = _removeDockPanel(_dockLayout.root, panelId);
+      if (nextRoot == null) return;
+      setState(() {
+        _floatingPanelLayouts[panelId] = _dockLayout;
+        _dockLayout = DockLayout(nextRoot);
+      });
+      _scheduleWorkspacePreferencesSave();
+      // Keep a strong reference to the native window for its lifetime.
+      _floatingWindowControllers[panelId] = controller;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось открепить панель: $error')),
+        );
+      }
+    }
+  }
+
+  final Map<String, WindowController> _floatingWindowControllers = {};
+
+  void _restoreFloatingPanel(String panelId) {
+    final previous = _floatingPanelLayouts.remove(panelId);
+    if (!mounted || previous == null) return;
+    setState(() {
+      _dockLayout = previous;
+      _floatingWindowControllers.remove(panelId);
+    });
+    _scheduleWorkspacePreferencesSave();
   }
 
   void _handleServiceBusyChanged() {
@@ -611,6 +709,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
             'properties': 'Свойства',
           },
           onPanelSelected: (_) {},
+          onFloatPanel: _floatDockPanel,
           onLayoutChanged: (layout) {
             setState(() => _dockLayout = layout);
             _scheduleWorkspacePreferencesSave();
