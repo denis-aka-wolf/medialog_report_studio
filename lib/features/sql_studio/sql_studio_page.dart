@@ -106,16 +106,22 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       _currentDatabase = '';
       _isChangingDatabase = false;
     }
-    if (widget.queryRequestId != oldWidget.queryRequestId &&
-        widget.initialQuery != null) {
-      _sqlController.value = TextEditingValue(
-        text: widget.initialQuery!,
-        selection: TextSelection.collapsed(
-          offset: widget.initialQuery!.length,
-        ),
-      );
-      _error = null;
-      _result = null;
+    if (widget.queryRequestId != oldWidget.queryRequestId) {
+      // The database explorer and SQL Studio share one SQL session. When a
+      // query is opened from the explorer, refresh the selector so it reflects
+      // the database already active in that session.
+      _loadDatabases();
+
+      if (widget.initialQuery != null) {
+        _sqlController.value = TextEditingValue(
+          text: widget.initialQuery!,
+          selection: TextSelection.collapsed(
+            offset: widget.initialQuery!.length,
+          ),
+        );
+        _error = null;
+        _result = null;
+      }
     }
   }
 
