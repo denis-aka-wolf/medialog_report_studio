@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -129,6 +130,26 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     try {
       final database = await SqlStudioDatabase.instance;
       final repository = SqlStudioRepository(database);
+      final preferencesJson =
+          await repository.loadSetting('workspace.preferences');
+      if (preferencesJson != null) {
+        try {
+          final preferences = jsonDecode(preferencesJson) as Map<String, dynamic>;
+          _resultsPlacement = preferences['resultsPlacement'] == 'right'
+              ? SqlResultsPlacement.right
+              : SqlResultsPlacement.bottom;
+          _showLeftMenu = preferences['showLeftMenu'] as bool? ?? true;
+          _showProperties = preferences['showProperties'] as bool? ?? true;
+          _sectionTabsOnRight =
+              preferences['sectionTabsOnRight'] as bool? ?? false;
+          _sectionTextBottomToTop =
+              preferences['sectionTextBottomToTop'] as bool? ?? true;
+          _sectionPanelWidth =
+              (preferences['sectionPanelWidth'] as num?)?.toDouble() ?? 224;
+        } catch (_) {
+          // Keep the safe defaults if a previous preference payload is invalid.
+        }
+      }
       final storedDocuments = await repository.loadDocuments();
       final session = await repository.loadSession();
       final byId = {for (final document in storedDocuments) document.id: document};
@@ -192,6 +213,22 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       cursorOffset: document.cursorOffset,
       scrollOffset: document.scrollOffset,
     );
+  }
+
+  Future<void> _persistWorkspacePreferences() async {
+    final repository = _repository;
+    if (repository == null) return;
+    final layout = <String, Object>{
+      'resultsPlacement': _resultsPlacement.name,
+      'showLeftMenu': _showLeftMenu,
+      'showProperties': _showProperties,
+      'sectionTabsOnRight': _sectionTabsOnRight,
+      'sectionTextBottomToTop': _sectionTextBottomToTop,
+      'sectionPanelWidth': _sectionPanelWidth,
+    };
+    final encoded = jsonEncode(layout);
+    await repository.saveSetting('workspace.preferences', encoded);
+    await repository.saveLayout('Основная', encoded, isDefault: true);
   }
 
   Future<void> _persistSession() async {
@@ -466,6 +503,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                             (_sectionPanelWidth + details.delta.dx)
                                 .clamp(160.0, 480.0);
                       });
+                      unawaited(_persistWorkspacePreferences());
                     },
                     child: Center(
                       child: Container(width: 1, color: scheme.outlineVariant),
@@ -496,8 +534,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                             height: 36,
                           ),
                           padding: EdgeInsets.zero,
-                          onPressed: () =>
-                              setState(() => _showLeftMenu = !_showLeftMenu),
+                          onPressed: () {
+                            setState(() => _showLeftMenu = !_showLeftMenu);
+                            unawaited(_persistWorkspacePreferences());
+                          },
                           icon: Icon(
                             _showLeftMenu ? Icons.menu_open : Icons.menu,
                             size: 18,
@@ -558,9 +598,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                         PopupMenuButton<SqlResultsPlacement>(
                           tooltip: 'Расположение результатов',
                           initialValue: _resultsPlacement,
-                          onSelected: (placement) => setState(
-                            () => _resultsPlacement = placement,
-                          ),
+                          onSelected: (placement) {
+                            setState(() => _resultsPlacement = placement);
+                            unawaited(_persistWorkspacePreferences());
+                          },
                           icon: const Icon(Icons.dock),
                           itemBuilder: (context) => const [
                             PopupMenuItem(
@@ -579,9 +620,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                               : 'Показать свойства',
                           visualDensity: VisualDensity.compact,
                           onPressed: constraints.maxWidth >= 1280
-                              ? () => setState(
-                                    () => _showProperties = !_showProperties,
-                                  )
+                              ? () {
+                                  setState(() =>
+                                      _showProperties = !_showProperties);
+                                  unawaited(_persistWorkspacePreferences());
+                                }
                               : null,
                           icon: Icon(
                             _showProperties
