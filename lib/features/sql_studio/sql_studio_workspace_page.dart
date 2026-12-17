@@ -730,6 +730,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                   service: widget.service,
                                   isConnected: widget.isConnected,
                                   initialQuery: document.initialQuery,
+                                  documentTitle: document.title,
                                   queryRequestId: document.queryRequestId,
                                   initialCursorOffset: document.cursorOffset,
                                   initialScrollOffset: document.scrollOffset,
