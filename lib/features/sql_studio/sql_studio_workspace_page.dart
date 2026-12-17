@@ -204,7 +204,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       if (nextRoot == null) return;
       setState(() {
         _floatingPanelLayouts[panelId] = _dockLayout;
-        _dockLayout = DockLayout(nextRoot);
+        _dockLayout = DockLayout(
+          nextRoot,
+          autoHiddenPanels: _dockLayout.autoHiddenPanels,
+        );
       });
       _scheduleWorkspacePreferencesSave();
       // Keep a strong reference to the native window for its lifetime.
