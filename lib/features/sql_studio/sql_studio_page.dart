@@ -452,7 +452,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Сколько первых строк скопировать? Доступно: ${result.rows.length}.'),
+            Text(
+                'Сколько первых строк скопировать? Доступно: ${result.rows.length}.'),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
@@ -465,7 +466,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               ),
               onSubmitted: (value) {
                 final parsed = int.tryParse(value);
-                if (parsed != null && parsed > 0 && parsed <= result.rows.length) {
+                if (parsed != null &&
+                    parsed > 0 &&
+                    parsed <= result.rows.length) {
                   Navigator.of(dialogContext).pop(parsed);
                 }
               },
@@ -480,7 +483,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           FilledButton(
             onPressed: () {
               final parsed = int.tryParse(controller.text);
-              if (parsed != null && parsed > 0 && parsed <= result.rows.length) {
+              if (parsed != null &&
+                  parsed > 0 &&
+                  parsed <= result.rows.length) {
                 Navigator.of(dialogContext).pop(parsed);
               }
             },
@@ -599,7 +604,7 @@ class _ResultGrid extends StatelessWidget {
               dataRowMinHeight: 36,
               dataRowMaxHeight: 56,
               columnSpacing: 24,
-                showCheckboxColumn: false,
+              showCheckboxColumn: false,
               columns: [
                 for (final column in result.columns)
                   DataColumn(
