@@ -4811,7 +4811,7 @@ enum SQLINTERVAL {
       };
 }
 
-typedef SQLLEN = ffi.Long;
+typedef SQLLEN = ffi.IntPtr;
 typedef DartSQLLEN = int;
 typedef SQLNUMERIC = ffi.UnsignedChar;
 typedef DartSQLNUMERIC = int;
@@ -4820,7 +4820,7 @@ typedef SQLREAL = ffi.Float;
 typedef DartSQLREAL = double;
 typedef SQLRETURN = SQLSMALLINT;
 typedef SQLSCHAR = SCHAR;
-typedef SQLSETPOSIROW = ffi.UnsignedLong;
+typedef SQLSETPOSIROW = ffi.UintPtr;
 typedef DartSQLSETPOSIROW = int;
 typedef SQLSMALLINT = ffi.Short;
 typedef DartSQLSMALLINT = int;
@@ -4844,7 +4844,7 @@ typedef SQLUBIGINT = ffi.UnsignedLong;
 typedef DartSQLUBIGINT = int;
 typedef SQLUINTEGER = ffi.UnsignedInt;
 typedef DartSQLUINTEGER = int;
-typedef SQLULEN = ffi.UnsignedLong;
+typedef SQLULEN = ffi.UintPtr;
 typedef DartSQLULEN = int;
 typedef SQLUSMALLINT = ffi.UnsignedShort;
 typedef DartSQLUSMALLINT = int;
