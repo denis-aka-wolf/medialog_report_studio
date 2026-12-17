@@ -130,6 +130,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   String _editorPanelId(int id) => 'sqlEditor:$id';
   String _resultsPanelId(int id) => 'sqlResults:$id';
 
+  DockSide get _resultsDockSide =>
+      _resultsPlacement == SqlResultsPlacement.bottom
+          ? DockSide.bottom
+          : DockSide.right;
+
   DockNode _replacePanelId(DockNode node, String oldId, String newId) {
     if (node is DockTabs) {
       if (!node.panels.contains(oldId)) return node;
@@ -175,7 +180,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       );
     }
     if (!layout.panelIds.contains(resultId)) {
-      layout = layout.ensurePanel(resultId, editorId, DockSide.center);
+      layout = layout.ensurePanel(resultId, editorId, _resultsDockSide);
     }
     _dockLayout = DockLayout(
       _activateDockPanel(layout.root, editorId),
@@ -206,7 +211,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       final resultId = _resultsPanelId(document.id);
       if (!layout.panelIds.contains(resultId) &&
           !layout.autoHiddenPanels.contains(resultId)) {
-        layout = layout.ensurePanel(resultId, editorId, DockSide.center);
+        layout = layout.ensurePanel(resultId, editorId, _resultsDockSide);
       }
     }
     return layout;
