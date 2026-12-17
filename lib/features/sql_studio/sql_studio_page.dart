@@ -265,11 +265,11 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       try {
         await widget.onQueryExecuted?.call(
           SqlExecutionOutcome(
-          sqlText: sql,
-          startedAt: startedAt,
-          durationMs: stopwatch.elapsedMilliseconds,
-          result: executionResult,
-          error: executionError,
+            sqlText: sql,
+            startedAt: startedAt,
+            durationMs: stopwatch.elapsedMilliseconds,
+            result: executionResult,
+            error: executionError,
             databaseName: _currentDatabase,
           ),
         );
