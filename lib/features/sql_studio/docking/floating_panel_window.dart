@@ -1,0 +1,187 @@
+import 'dart:convert';
+
+import 'package:desktop_multi_window/desktop_multi_window.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
+
+class FloatingPanelWindowService {
+  static Future<WindowController> open({
+    required String panelId,
+    required String title,
+    required String mainWindowId,
+    required Map<String, Object?> snapshot,
+  }) async {
+    final controller = await WindowController.create(
+      WindowConfiguration(
+        hiddenAtLaunch: true,
+        arguments: jsonEncode({
+          'windowType': 'sqlStudioFloatingPanel',
+          'panelId': panelId,
+          'title': title,
+          'mainWindowId': mainWindowId,
+          'snapshot': snapshot,
+        }),
+      ),
+    );
+    await controller.show();
+    return controller;
+  }
+
+  static Map<String, dynamic>? decodeArguments(String source) {
+    try {
+      final value = jsonDecode(source);
+      if (value is Map<String, dynamic> &&
+          value['windowType'] == 'sqlStudioFloatingPanel') {
+        return value;
+      }
+    } catch (_) {
+      // The primary application window has no floating-panel arguments.
+    }
+    return null;
+  }
+}
+
+class FloatingPanelWindowApp extends StatefulWidget {
+  const FloatingPanelWindowApp({
+    required this.arguments,
+    super.key,
+  });
+
+  final Map<String, dynamic> arguments;
+
+  @override
+  State<FloatingPanelWindowApp> createState() => _FloatingPanelWindowAppState();
+}
+
+class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
+    with WindowListener {
+  bool _returning = false;
+
+  String get _panelId => widget.arguments['panelId'] as String? ?? '';
+  String get _mainWindowId => widget.arguments['mainWindowId'] as String? ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+    windowManager.setPreventClose(true);
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  Future<void> _returnToWorkspace() async {
+    if (_returning) return;
+    _returning = true;
+    try {
+      final mainWindow = WindowController.fromWindowId(_mainWindowId);
+      await mainWindow.invokeMethod('returnDockPanel', {'panelId': _panelId});
+    } finally {
+      await windowManager.setPreventClose(false);
+      await windowManager.close();
+    }
+  }
+
+  @override
+  void onWindowClose() {
+    _returnToWorkspace();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.arguments['title'] as String? ?? 'Панель SQL Studio';
+    final snapshot = Map<String, dynamic>.from(
+      widget.arguments['snapshot'] as Map? ?? const {},
+    );
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        appBar: AppBar(
+          title: Text(title),
+          actions: [
+            IconButton(
+              tooltip: 'Вернуть в основное окно',
+              onPressed: _returnToWorkspace,
+              icon: const Icon(Icons.dock),
+            ),
+          ],
+        ),
+        body: _FloatingPanelSnapshot(
+          panelId: _panelId,
+          snapshot: snapshot,
+        ),
+      ),
+    );
+  }
+}
+
+class _FloatingPanelSnapshot extends StatelessWidget {
+  const _FloatingPanelSnapshot({
+    required this.panelId,
+    required this.snapshot,
+  });
+
+  final String panelId;
+  final Map<String, dynamic> snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final rows = <MapEntry<String, String>>[
+      MapEntry('Панель', snapshot['panelTitle']?.toString() ?? panelId),
+      MapEntry('Документ', snapshot['documentTitle']?.toString() ?? 'Не выбран'),
+      MapEntry(
+        'Подключение',
+        snapshot['isConnected'] == true ? 'Активно' : 'Не установлено',
+      ),
+      MapEntry('Раздел', snapshot['section']?.toString() ?? 'SQL Studio'),
+      MapEntry('Размер SQL', '${snapshot['sqlLength'] ?? 0} символов'),
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Состояние панели',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 14),
+                for (final row in rows) ...[
+                  Text(
+                    row.key,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    row.value,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ],
+            ),
+          ),
+        ),
+        Text(
+          'Это отдельное окно панели. Возврат выполняется кнопкой в заголовке '
+          'или закрытием окна.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+        ),
+      ],
+    );
+  }
+}
