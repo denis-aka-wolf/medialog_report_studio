@@ -8,6 +8,8 @@ import '../../data/models/sql_studio_document.dart';
 import '../../data/repositories/sql_studio_repository.dart';
 import '../../data/services/sql_server_connection_service.dart';
 import 'sql_studio_page.dart';
+import 'docking/dock_layout.dart';
+import 'docking/docking_workspace.dart';
 
 enum _StudioSidebarSection {
   queries('Библиотека запросов', Icons.code),
@@ -106,6 +108,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   bool _isRestoring = true;
   String? _storageError;
   SqlResultsPlacement _resultsPlacement = SqlResultsPlacement.bottom;
+  DockLayout _dockLayout = DockLayout.defaults();
   int _nextRequestId = 1;
   int _activeDocumentId = 0;
   int _lastExplorerRequestId = 0;
@@ -162,6 +165,14 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
               preferences['sectionTextBottomToTop'] as bool? ?? true;
           _sectionPanelWidth =
               (preferences['sectionPanelWidth'] as num?)?.toDouble() ?? 224;
+          final savedDockLayout = preferences['dockLayout'] as String?;
+          if (savedDockLayout != null) {
+            try {
+              _dockLayout = DockLayout.decode(savedDockLayout);
+            } catch (_) {
+              _dockLayout = DockLayout.defaults();
+            }
+          }
           final sectionName = preferences['section'] as String?;
           _section = _StudioSidebarSection.values.firstWhere(
             (section) => section.name == sectionName,
@@ -269,6 +280,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       'sectionTextBottomToTop': _sectionTextBottomToTop,
       'sectionPanelWidth': _sectionPanelWidth,
       'section': _section.name,
+      'dockLayout': _dockLayout.encode(),
     };
     final encoded = jsonEncode(layout);
     await repository.saveSetting('workspace.preferences', encoded);
@@ -591,61 +603,52 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         final activeIndex =
             _documents.indexWhere((doc) => doc.id == _activeDocumentId);
 
-        return Row(
-          children: [
-            if (_showLeftMenu)
-              _StudioSectionPanel(
-                section: _section,
-                isConnected: widget.isConnected,
-                showObjectSidebar: showObjectSidebar,
-                tabsOnRight: _sectionTabsOnRight,
-                textBottomToTop: _sectionTextBottomToTop,
-                objectSidebarWidth: _sectionPanelWidth,
-                repository: _repository!,
-                activeDocument: _documents.firstWhere(
-                  (document) => document.id == _activeDocumentId,
-                ),
-                historyRevision: _historyRevision,
-                onOpenDocument: _openLibraryDocument,
-                onRenameDocument: _renameLibraryDocument,
-                onMoveDocument: _moveLibraryDocument,
-                onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
-                onSectionChanged: (section) {
-                  setState(() => _section = section);
-                  unawaited(_persistWorkspacePreferences());
-                },
-                onTabsSideChanged: (onRight) {
-                  setState(() => _sectionTabsOnRight = onRight);
-                  unawaited(_persistWorkspacePreferences());
-                },
-                onTextDirectionChanged: (bottomToTop) {
-                  setState(() => _sectionTextBottomToTop = bottomToTop);
-                  unawaited(_persistWorkspacePreferences());
-                },
-              ),
-            if (_showLeftMenu && showObjectSidebar)
-              SizedBox(
-                width: 7,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.resizeColumn,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onHorizontalDragUpdate: (details) {
-                      setState(() {
-                        _sectionPanelWidth =
-                            (_sectionPanelWidth + details.delta.dx)
-                                .clamp(160.0, 480.0);
-                      });
-                      _scheduleWorkspacePreferencesSave();
-                    },
-                    child: Center(
-                      child: Container(width: 1, color: scheme.outlineVariant),
+        return DockingWorkspace(
+          layout: _dockLayout,
+          titles: const {
+            'queryLibrary': 'Библиотека и разделы',
+            'sqlEditor': 'SQL Studio',
+            'properties': 'Свойства',
+          },
+          onPanelSelected: (_) {},
+          onLayoutChanged: (layout) {
+            setState(() => _dockLayout = layout);
+            _scheduleWorkspacePreferencesSave();
+          },
+          panels: {
+            'queryLibrary': (context) => _showLeftMenu
+                ? _StudioSectionPanel(
+                    section: _section,
+                    isConnected: widget.isConnected,
+                    showObjectSidebar: showObjectSidebar,
+                    tabsOnRight: _sectionTabsOnRight,
+                    textBottomToTop: _sectionTextBottomToTop,
+                    objectSidebarWidth: _sectionPanelWidth,
+                    repository: _repository!,
+                    activeDocument: _documents.firstWhere(
+                      (document) => document.id == _activeDocumentId,
                     ),
-                  ),
-                ),
-              ),
-            Expanded(
-              child: Column(
+                    historyRevision: _historyRevision,
+                    onOpenDocument: _openLibraryDocument,
+                    onRenameDocument: _renameLibraryDocument,
+                    onMoveDocument: _moveLibraryDocument,
+                    onOpenSql: (sql, title) =>
+                        _addDocument(sql: sql, title: title),
+                    onSectionChanged: (section) {
+                      setState(() => _section = section);
+                      unawaited(_persistWorkspacePreferences());
+                    },
+                    onTabsSideChanged: (onRight) {
+                      setState(() => _sectionTabsOnRight = onRight);
+                      unawaited(_persistWorkspacePreferences());
+                    },
+                    onTextDirectionChanged: (bottomToTop) {
+                      setState(() => _sectionTextBottomToTop = bottomToTop);
+                      unawaited(_persistWorkspacePreferences());
+                    },
+                  )
+                : const SizedBox.shrink(),
+            'sqlEditor': (context) => Column(
                 children: [
                   Container(
                     height: 42,
@@ -691,7 +694,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                     isExecuting: document.isExecuting,
                                     onSelected: () {
                                       setState(() =>
-                                          _activeDocumentId = document.id, );
+                                          _activeDocumentId = document.id);
                                       unawaited(_flushPendingSaves());
                                       unawaited(_persistSession());
                                     },
@@ -732,13 +735,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                               ? 'Скрыть свойства'
                               : 'Показать свойства',
                           visualDensity: VisualDensity.compact,
-                          onPressed: constraints.maxWidth >= 1280
-                              ? () {
-                                  setState(() =>
-                                      _showProperties = !_showProperties,);
-                                  unawaited(_persistWorkspacePreferences());
-                                }
-                              : null,
+                          onPressed: () {
+                            setState(() => _showProperties = !_showProperties);
+                            unawaited(_persistWorkspacePreferences());
+                          },
                           icon: Icon(
                             _showProperties
                                 ? Icons.view_sidebar
@@ -751,60 +751,48 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                     ),
                   ),
                   Expanded(
-                    child: Row(
+                    child: IndexedStack(
+                      index: activeIndex < 0 ? 0 : activeIndex,
                       children: [
-                        Expanded(
-                          child: IndexedStack(
-                            index: activeIndex < 0 ? 0 : activeIndex,
-                            children: [
-                              for (final document in _documents)
-                                SqlStudioPage(
-                                  key: ValueKey(document.id),
-                                  service: widget.service,
-                                  isConnected: widget.isConnected,
-                                  initialQuery: document.initialQuery,
-                                  documentTitle: document.title,
-                                  queryRequestId: document.queryRequestId,
-                                  initialCursorOffset: document.cursorOffset,
-                                  initialScrollOffset: document.scrollOffset,
-                                  onDocumentChanged: (edit) =>
-                                      _handleDocumentChanged(document.id, edit),
-                                  onQueryExecuted: (outcome) =>
-                                      _handleQueryExecuted(document.id, outcome),
-                                  onRenameDocument: () => _renameDocument(document),
-                                  onDuplicateDocument: () => _duplicateDocument(document),
-                                  isFavorite: document.isFavorite,
-                                  onFavorite: () => _favoriteDocument(document.id),
-                                  onDatabaseChanged: widget.onDatabaseChanged,
-                                  resultsPlacement: _resultsPlacement,
-                                  isActive: document.id == _activeDocumentId,
-                                  onBusyChanged: (busy) =>
-                                      _handleBusyChanged(document.id, busy),
-                                ),
-                            ],
+                        for (final document in _documents)
+                          SqlStudioPage(
+                            key: ValueKey(document.id),
+                            service: widget.service,
+                            isConnected: widget.isConnected,
+                            initialQuery: document.initialQuery,
+                            documentTitle: document.title,
+                            queryRequestId: document.queryRequestId,
+                            initialCursorOffset: document.cursorOffset,
+                            initialScrollOffset: document.scrollOffset,
+                            onDocumentChanged: (edit) =>
+                                _handleDocumentChanged(document.id, edit),
+                            onQueryExecuted: (outcome) =>
+                                _handleQueryExecuted(document.id, outcome),
+                            onRenameDocument: () =>
+                                _renameDocument(document),
+                            onDuplicateDocument: () =>
+                                _duplicateDocument(document),
+                            isFavorite: document.isFavorite,
+                            onFavorite: () =>
+                                _favoriteDocument(document.id),
+                            onDatabaseChanged: widget.onDatabaseChanged,
+                            resultsPlacement: _resultsPlacement,
+                            isActive: document.id == _activeDocumentId,
+                            onBusyChanged: (busy) =>
+                                _handleBusyChanged(document.id, busy),
                           ),
-                        ),
-                        if (showProperties) ...[
-                          VerticalDivider(
-                            width: 1,
-                            thickness: 1,
-                            color: scheme.outlineVariant,
-                          ),
-                          SizedBox(
-                            width: 220,
-                            child: _StudioPropertiesPanel(
-                              section: _section,
-                              isConnected: widget.isConnected,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+            'properties': (context) => _showProperties
+                ? _StudioPropertiesPanel(
+                    section: _section,
+                    isConnected: widget.isConnected,
+                  )
+                : const SizedBox.shrink(),
+          },
         );
       },
     );
