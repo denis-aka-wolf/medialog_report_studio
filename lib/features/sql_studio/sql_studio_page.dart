@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -154,7 +155,11 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       final result = await widget.service.executePreview(sql);
       if (!mounted) return;
       setState(() => _result = result);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('[SQL Studio] Query execution failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
       if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
