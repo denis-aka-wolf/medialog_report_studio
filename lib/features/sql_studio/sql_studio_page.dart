@@ -323,7 +323,11 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                 final databaseWidth =
                     (constraints.maxWidth * 0.30).clamp(140.0, 250.0).toDouble();
 
-                return Row(
+                return Wrap(
+                  spacing: 4,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: titleWidth),
@@ -362,7 +366,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                           size: 19,
                         ),
                       ),
-                    const Spacer(),
                     SizedBox(
                       width: databaseWidth,
                       height: 38,
