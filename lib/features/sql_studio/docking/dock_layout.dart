@@ -205,7 +205,7 @@ class DockLayout {
     if (panelIds.contains(panelId)) return this;
     return DockLayout(
       _insertPanel(root, panelId, targetPanelId, side),
-      autoHiddenPanels: autoHiddenPanels,
+      autoHiddenPanels: autoHiddenPanels.where((id) => id != panelId).toList(),
     );
   }
 
