@@ -934,7 +934,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       );
     }
 
-    final scheme = Theme.of(context).colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) {
         final showObjectSidebar = constraints.maxWidth >= 920;
@@ -1197,7 +1196,7 @@ class _StudioSectionNavigation extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final sections = _StudioSidebarSection.values;
+                const sections = _StudioSidebarSection.values;
                 final tabLength =
                     (constraints.maxHeight / sections.length - 2)
                         .clamp(16.0, 148.0)
@@ -2018,181 +2017,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _DocumentTab extends StatelessWidget {
-  const _DocumentTab({
-    required this.title,
-    required this.selected,
-    required this.canClose,
-    required this.enabled,
-    required this.isDirty,
-    required this.isExecuting,
-    required this.onSelected,
-    required this.onRename,
-    required this.onDuplicate,
-    required this.onClose,
-  });
-
-  final String title;
-  final bool selected;
-  final bool canClose;
-  final bool enabled;
-  final bool isDirty;
-  final bool isExecuting;
-  final VoidCallback onSelected;
-  final VoidCallback onRename;
-  final VoidCallback onDuplicate;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: enabled ? onSelected : null,
-      onDoubleTap: enabled ? onRename : null,
-      child: Container(
-        height: 42,
-        padding: const EdgeInsets.only(left: 14, right: 4),
-        decoration: BoxDecoration(
-          color: selected ? scheme.surfaceContainerLow : scheme.surface,
-          border: Border(
-            bottom: BorderSide(
-              color: selected ? scheme.primary : Colors.transparent,
-              width: 2,
-            ),
-            right: BorderSide(color: scheme.outlineVariant),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.code,
-              size: 16,
-              color: selected ? scheme.primary : scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 180),
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            if (isExecuting)
-              const SizedBox(
-                width: 12,
-                height: 12,
-                child: CircularProgressIndicator(strokeWidth: 1.6),
-              )
-            else if (isDirty)
-              Tooltip(
-                message: 'Есть несохранённые изменения',
-                child: Icon(Icons.circle, size: 7, color: scheme.tertiary),
-              ),
-            PopupMenuButton<String>(
-              tooltip: 'Действия с документом',
-              enabled: enabled,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              iconSize: 16,
-              onSelected: (action) {
-                if (action == 'rename') onRename();
-                if (action == 'duplicate') onDuplicate();
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(
-                  value: 'rename',
-                  child: Text('Переименовать'),
-                ),
-                PopupMenuItem(
-                  value: 'duplicate',
-                  child: Text('Дублировать'),
-                ),
-              ],
-              child: const Icon(Icons.more_vert, size: 15),
-            ),
-            if (canClose)
-              IconButton(
-                tooltip: 'Закрыть документ',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 22,
-                  height: 22,
-                ),
-                padding: EdgeInsets.zero,
-                onPressed: enabled ? onClose : null,
-                icon: const Icon(Icons.close, size: 13),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NewDocumentTab extends StatelessWidget {
-  const _NewDocumentTab({
-    required this.enabled,
-    required this.onPressed,
-  });
-
-  final bool enabled;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: enabled ? onPressed : null,
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 11),
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer.withValues(alpha: 0.32),
-              border: Border.all(
-                color: scheme.primary.withValues(alpha: 0.45),
-              ),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.add,
-                  size: 16,
-                  color: enabled ? scheme.primary : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'Новый запрос',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: enabled ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
