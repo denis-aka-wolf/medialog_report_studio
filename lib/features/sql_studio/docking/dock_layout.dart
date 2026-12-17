@@ -160,13 +160,34 @@ class DockLayout {
         ),
       );
 
-  factory DockLayout.fromJson(Map<String, dynamic> json) =>
-      DockLayout(DockNode.fromJson(json));
+  const DockLayout(
+    this.root, {
+    this.autoHiddenPanels = const [],
+  });
+
+  final DockNode root;
+  final List<String> autoHiddenPanels;
+
+  factory DockLayout.fromJson(Map<String, dynamic> json) {
+    final rootJson = json['root'] is Map
+        ? Map<String, dynamic>.from(json['root'] as Map)
+        : json;
+    final hidden = (json['autoHiddenPanels'] as List? ?? const [])
+        .whereType<String>()
+        .toList();
+    return DockLayout(
+      DockNode.fromJson(rootJson),
+      autoHiddenPanels: hidden,
+    );
+  }
 
   factory DockLayout.decode(String source) =>
       DockLayout.fromJson(jsonDecode(source) as Map<String, dynamic>);
 
-  Map<String, Object?> toJson() => root.toJson();
+  Map<String, Object?> toJson() => {
+        'root': root.toJson(),
+        'autoHiddenPanels': autoHiddenPanels,
+      };
   String encode() => jsonEncode(toJson());
 
   Set<String> get panelIds {
@@ -186,7 +207,10 @@ class DockLayout {
 
   DockLayout ensurePanel(String panelId, String targetPanelId, DockSide side) {
     if (panelIds.contains(panelId)) return this;
-    return DockLayout(_insertPanel(root, panelId, targetPanelId, side));
+    return DockLayout(
+      _insertPanel(root, panelId, targetPanelId, side),
+      autoHiddenPanels: autoHiddenPanels,
+    );
   }
 
   DockLayout movePanel(String panelId, String targetPanelId, DockSide side) {
@@ -194,7 +218,10 @@ class DockLayout {
     final withoutSource = _removePanel(root, panelId);
     final targetRoot = withoutSource ?? DockTabs(panels: [panelId]);
     final next = _insertPanel(targetRoot, panelId, targetPanelId, side);
-    return DockLayout(next);
+    return DockLayout(
+      next,
+      autoHiddenPanels: autoHiddenPanels.where((id) => id != panelId).toList(),
+    );
   }
 
   static DockNode? _removePanel(DockNode node, String panelId) {
