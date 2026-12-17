@@ -295,7 +295,10 @@ class SqlServerConnectionService {
     return client;
   }
 
-  String _sqlStringLiteral(String value) => "N'${value.replaceAll("'", "''")}'";
+  String _sqlStringLiteral(String value) {
+    final escaped = value.replaceAll("'", "''");
+    return "N'$escaped'";
+  }
 
   String _stringValue(dynamic value) => value?.toString() ?? '';
 }
