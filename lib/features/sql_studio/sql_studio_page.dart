@@ -73,7 +73,7 @@ class SqlStudioPage extends StatefulWidget {
   final int initialCursorOffset;
   final double initialScrollOffset;
   final ValueChanged<SqlDocumentEdit>? onDocumentChanged;
-  final ValueChanged<SqlExecutionOutcome>? onQueryExecuted;
+  final Future<void> Function(SqlExecutionOutcome outcome)? onQueryExecuted;
 
   @override
   State<SqlStudioPage> createState() => _SqlStudioPageState();
@@ -262,16 +262,22 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       setState(() => _error = error.toString());
     } finally {
       stopwatch.stop();
-      widget.onQueryExecuted?.call(
-        SqlExecutionOutcome(
+      try {
+        await widget.onQueryExecuted?.call(
+          SqlExecutionOutcome(
           sqlText: sql,
           startedAt: startedAt,
           durationMs: stopwatch.elapsedMilliseconds,
           result: executionResult,
           error: executionError,
-          databaseName: _currentDatabase,
-        ),
-      );
+            databaseName: _currentDatabase,
+          ),
+        );
+      } catch (historyError) {
+        if (kDebugMode) {
+          debugPrint('[SQL Studio] Could not persist query history: $historyError');
+        }
+      }
       if (mounted) {
         setState(() => _isExecuting = false);
         widget.onBusyChanged?.call(widget.service.isBusy);
