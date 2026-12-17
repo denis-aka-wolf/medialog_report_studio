@@ -403,9 +403,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       if (preferencesJson != null) {
         try {
           final preferences = jsonDecode(preferencesJson) as Map<String, dynamic>;
-          _resultsPlacement = preferences['resultsPlacement'] == 'right'
-              ? SqlResultsPlacement.right
-              : SqlResultsPlacement.bottom;
+          _resultsPlacement = SqlResultsPlacement.values.firstWhere(
+            (placement) => placement.name == preferences['resultsPlacement'],
+            orElse: () => SqlResultsPlacement.bottom,
+          );
           _showLeftMenu = preferences['showLeftMenu'] as bool? ?? true;
           _showProperties = preferences['showProperties'] as bool? ?? true;
           _sectionTabsOnRight =
