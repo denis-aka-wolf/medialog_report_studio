@@ -207,7 +207,7 @@ class SqlServerConnectionService {
       's.name AS TABLE_SCHEMA, '
       'o.name AS TABLE_NAME, '
       "CASE WHEN o.type = 'V' THEN 'VIEW' ELSE 'BASE TABLE' END AS TABLE_TYPE "
-      'FROM sys.objects AS o '
+      'FROM sys.all_objects AS o '
       'INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id '
       "WHERE o.type IN ('U', 'V') "
       '$whereClause'
