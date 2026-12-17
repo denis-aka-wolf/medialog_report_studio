@@ -7,6 +7,11 @@ import '../../shared/widgets/copyable_error_panel.dart';
 import '../../data/models/sql_query_result.dart';
 import '../../data/services/sql_server_connection_service.dart';
 
+enum SqlResultsPlacement {
+  bottom,
+  right,
+}
+
 class SqlStudioPage extends StatefulWidget {
   const SqlStudioPage({
     required this.service,
@@ -14,6 +19,7 @@ class SqlStudioPage extends StatefulWidget {
     required this.initialQuery,
     required this.queryRequestId,
     required this.onDatabaseChanged,
+    this.resultsPlacement = SqlResultsPlacement.bottom,
     super.key,
   });
 
@@ -22,6 +28,7 @@ class SqlStudioPage extends StatefulWidget {
   final String? initialQuery;
   final int queryRequestId;
   final ValueChanged<String> onDatabaseChanged;
+  final SqlResultsPlacement resultsPlacement;
 
   @override
   State<SqlStudioPage> createState() => _SqlStudioPageState();
@@ -257,97 +264,150 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             ),
             const SizedBox(height: 12),
             Expanded(
-              flex: 5,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF0D1522)
-                      : const Color(0xFF172235),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF34445A)
-                        : const Color(0xFF293548),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: TextField(
-                  controller: _sqlController,
-                  enabled: widget.isConnected && !_isExecuting,
-                  expands: true,
-                  minLines: null,
-                  maxLines: null,
-                  keyboardType: TextInputType.multiline,
-                  textAlignVertical: TextAlignVertical.top,
-                  style: const TextStyle(
-                    color: Color(0xFFE8EEF7),
-                    fontFamily: 'Consolas',
-                    fontSize: 14,
-                    height: 1.5,
-                  ),
-                  cursorColor: const Color(0xFF60A5FA),
-                  decoration: const InputDecoration(
-                    contentPadding: EdgeInsets.all(18),
-                    border: InputBorder.none,
-                    hintText: 'Введите T-SQL...',
-                    hintStyle: TextStyle(color: Color(0xFF9AAAC0)),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Запрос выполняется с правами текущей учётной записи SQL Server. '
-              'Для безопасного просмотра данных подключайтесь под отдельной учётной записью '
-              'с правами только на чтение. Приложение пока не ограничивает изменяющие команды.',
-              style: TextStyle(
-                color: Color(0xFFE7B45A),
-                fontSize: 11,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'В текущем ODBC-адаптере отображается один результирующий набор. '
-              'Разделитель GO пока не обрабатывается. Не запускайте пакет с несколькими '
-              'результатами, пока не добавлена поддержка SQLMoreResults.',
-              style: TextStyle(
-                color: scheme.onSurfaceVariant,
-                fontSize: 11,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text(
-                  'Результат',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const Spacer(),
-                if (_result != null && _result!.rows.isNotEmpty) ...[
-                  _buildCopyMenu(context),
-                  const SizedBox(width: 8),
-                ],
-                if (_result != null)
-                  Text(
-                    '${_result!.rows.length}${_result!.truncated ? '+' : ''} строк · '
-                    '${_result!.elapsed.inMilliseconds} мс',
-                    style: TextStyle(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 12,
+              child: widget.resultsPlacement == SqlResultsPlacement.bottom
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: _buildSqlEditor(isDark),
+                        ),
+                        const SizedBox(height: 8),
+                        _buildExecutionWarnings(scheme),
+                        const SizedBox(height: 16),
+                        _buildResultsHeader(context, scheme),
+                        const SizedBox(height: 10),
+                        Expanded(
+                          flex: 4,
+                          child: _buildResultArea(context),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: _buildSqlEditor(isDark)),
+                              const SizedBox(height: 8),
+                              _buildExecutionWarnings(scheme),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        SizedBox(
+                          width: 340,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildResultsHeader(context, scheme),
+                              const SizedBox(height: 10),
+                              Expanded(child: _buildResultArea(context)),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              flex: 4,
-              child: _buildResultArea(context),
             ),
           ],
         ),
       ),
+    );
+  }
+
+
+  Widget _buildSqlEditor(bool isDark) {
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark
+            ? const Color(0xFF0D1522)
+            : const Color(0xFF172235),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFF34445A)
+              : const Color(0xFF293548),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: TextField(
+        controller: _sqlController,
+        enabled: widget.isConnected && !_isExecuting,
+        expands: true,
+        minLines: null,
+        maxLines: null,
+        keyboardType: TextInputType.multiline,
+        textAlignVertical: TextAlignVertical.top,
+        style: const TextStyle(
+          color: Color(0xFFE8EEF7),
+          fontFamily: 'Consolas',
+          fontSize: 14,
+          height: 1.5,
+        ),
+        cursorColor: const Color(0xFF60A5FA),
+        decoration: const InputDecoration(
+          contentPadding: EdgeInsets.all(18),
+          border: InputBorder.none,
+          hintText: 'Введите T-SQL...',
+          hintStyle: TextStyle(color: Color(0xFF9AAAC0)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExecutionWarnings(ColorScheme scheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Запрос выполняется с правами текущей учётной записи SQL Server. '
+          'Для безопасного просмотра данных подключайтесь под отдельной учётной записью '
+          'с правами только на чтение. Приложение пока не ограничивает изменяющие команды.',
+          style: TextStyle(
+            color: Color(0xFFE7B45A),
+            fontSize: 11,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'В текущем ODBC-адаптере отображается один результирующий набор. '
+          'Разделитель GO пока не обрабатывается. Не запускайте пакет с несколькими '
+          'результатами, пока не добавлена поддержка SQLMoreResults.',
+          style: TextStyle(
+            color: scheme.onSurfaceVariant,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResultsHeader(BuildContext context, ColorScheme scheme) {
+    return Row(
+      children: [
+        Text(
+          'Результат',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+        const Spacer(),
+        if (_result != null && _result!.rows.isNotEmpty) ...[
+          _buildCopyMenu(context),
+          const SizedBox(width: 8),
+        ],
+        if (_result != null)
+          Text(
+            '${_result!.rows.length}${_result!.truncated ? '+' : ''} строк · '
+            '${_result!.elapsed.inMilliseconds} мс',
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontSize: 12,
+            ),
+          ),
+      ],
     );
   }
 
