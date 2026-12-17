@@ -101,6 +101,38 @@ class SqlStudioRepository {
     );
   }
 
+  Future<int> createFolder(String name, {int? parentId}) async {
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    return database.customInsert(
+      'INSERT INTO sql_folders(name, parent_id, created_at, updated_at) '
+      'VALUES (?, ?, ?, ?)',
+      variables: [
+        Variable.withString(name),
+        Variable<int>(parentId),
+        Variable.withInt(timestamp),
+        Variable.withInt(timestamp),
+      ],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> loadFolders() async {
+    final rows = await database.customSelect(
+      'SELECT * FROM sql_folders ORDER BY name COLLATE NOCASE',
+    ).get();
+    return rows.map((row) => row.data).toList();
+  }
+
+  Future<void> renameFolder(int id, String name) {
+    return database.customStatement(
+      'UPDATE sql_folders SET name = ?, updated_at = ? WHERE id = ?',
+      [name, DateTime.now().millisecondsSinceEpoch, id],
+    );
+  }
+
+  Future<void> deleteFolder(int id) {
+    return database.customStatement('DELETE FROM sql_folders WHERE id = ?', [id]);
+  }
+
   Future<void> deleteDocument(int id) async {
     await database.customStatement('DELETE FROM sql_documents WHERE id = ?', [id]);
   }
@@ -183,6 +215,79 @@ class SqlStudioRepository {
     final rows = await database.customSelect(
       'SELECT * FROM sql_query_history ORDER BY started_at DESC LIMIT ?',
       variables: [Variable.withInt(limit)],
+    ).get();
+    return rows.map((row) => row.data).toList();
+  }
+
+  Future<int> addFavorite({
+    required String title,
+    required String sqlText,
+    int? folderId,
+  }) {
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    return database.customInsert(
+      'INSERT INTO sql_favorites(title, sql_text, folder_id, created_at, updated_at) '
+      'VALUES (?, ?, ?, ?, ?)',
+      variables: [
+        Variable.withString(title),
+        Variable.withString(sqlText),
+        Variable<int>(folderId),
+        Variable.withInt(timestamp),
+        Variable.withInt(timestamp),
+      ],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> loadFavorites({
+    int? folderId,
+    String? search,
+  }) async {
+    final conditions = <String>[];
+    final variables = <Variable<Object>>[];
+    if (folderId != null) {
+      conditions.add('folder_id = ?');
+      variables.add(Variable.withInt(folderId));
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      conditions.add('(title LIKE ? OR sql_text LIKE ?)');
+      final pattern = '%${search.trim()}%';
+      variables
+        ..add(Variable.withString(pattern))
+        ..add(Variable.withString(pattern));
+    }
+    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
+    final rows = await database.customSelect(
+      'SELECT * FROM sql_favorites $where ORDER BY updated_at DESC',
+      variables: variables,
+    ).get();
+    return rows.map((row) => row.data).toList();
+  }
+
+  Future<void> removeFavorite(int id) {
+    return database.customStatement(
+      'DELETE FROM sql_favorites WHERE id = ?',
+      [id],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> loadDocumentVersions(
+    int documentId, {
+    int limit = 50,
+  }) async {
+    final rows = await database.customSelect(
+      'SELECT * FROM sql_document_versions '
+      'WHERE document_id = ? ORDER BY created_at DESC LIMIT ?',
+      variables: [
+        Variable.withInt(documentId),
+        Variable.withInt(limit),
+      ],
+    ).get();
+    return rows.map((row) => row.data).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> loadLayouts() async {
+    final rows = await database.customSelect(
+      'SELECT * FROM sql_workspace_layouts ORDER BY is_default DESC, name',
     ).get();
     return rows.map((row) => row.data).toList();
   }
