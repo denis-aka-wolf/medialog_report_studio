@@ -184,6 +184,11 @@ class DockLayout {
     return result;
   }
 
+  DockLayout ensurePanel(String panelId, String targetPanelId, DockSide side) {
+    if (panelIds.contains(panelId)) return this;
+    return DockLayout(_insertPanel(root, panelId, targetPanelId, side));
+  }
+
   DockLayout movePanel(String panelId, String targetPanelId, DockSide side) {
     if (panelId == targetPanelId || !panelIds.contains(panelId)) return this;
     final withoutSource = _removePanel(root, panelId);
