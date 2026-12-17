@@ -305,7 +305,6 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
           _move(details.data, tabs.selectedPanel, DockSide.center),
       builder: (context, candidates, rejected) {
         final selected = tabs.selectedPanel;
-        final panelBuilder = widget.panels[selected];
         return DecoratedBox(
           decoration: BoxDecoration(
             border: Border.all(
