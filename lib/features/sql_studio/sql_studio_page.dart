@@ -538,7 +538,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-                'Сколько первых строк скопировать? Доступно: ${result.rows.length}.'),
+              'Сколько первых строк скопировать? Доступно: ${result.rows.length}.',
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: controller,

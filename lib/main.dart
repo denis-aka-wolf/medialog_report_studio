@@ -18,7 +18,8 @@ Future<void> main() async {
     Logger.root.level = Level.ALL;
     Logger.root.onRecord.listen((record) {
       debugPrint(
-          '[${record.level.name}] ${record.loggerName}: ${record.message}');
+        '[${record.level.name}] ${record.loggerName}: ${record.message}',
+      );
       if (record.error != null) debugPrint('${record.error}');
       if (record.stackTrace != null) debugPrint('${record.stackTrace}');
     });
