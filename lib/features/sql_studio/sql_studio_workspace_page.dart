@@ -485,10 +485,14 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 objectSidebarWidth: _sectionPanelWidth,
                 onSectionChanged: (section) =>
                     setState(() => _section = section),
-                onTabsSideChanged: (onRight) =>
-                    setState(() => _sectionTabsOnRight = onRight),
-                onTextDirectionChanged: (bottomToTop) =>
-                    setState(() => _sectionTextBottomToTop = bottomToTop),
+                onTabsSideChanged: (onRight) {
+                  setState(() => _sectionTabsOnRight = onRight);
+                  unawaited(_persistWorkspacePreferences());
+                },
+                onTextDirectionChanged: (bottomToTop) {
+                  setState(() => _sectionTextBottomToTop = bottomToTop);
+                  unawaited(_persistWorkspacePreferences());
+                },
               ),
             if (_showLeftMenu && showObjectSidebar)
               SizedBox(
