@@ -62,6 +62,7 @@ class SqlStudioPage extends StatefulWidget {
     this.onDocumentChanged,
     this.onQueryExecuted,
     this.onRenameDocument,
+    this.onDuplicateDocument,
     this.onFavorite,
     super.key,
   });
@@ -79,6 +80,7 @@ class SqlStudioPage extends StatefulWidget {
   final ValueChanged<SqlDocumentEdit>? onDocumentChanged;
   final Future<void> Function(SqlExecutionOutcome outcome)? onQueryExecuted;
   final VoidCallback? onRenameDocument;
+  final VoidCallback? onDuplicateDocument;
   final Future<void> Function()? onFavorite;
 
   @override
@@ -325,19 +327,28 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                               fontWeight: FontWeight.w700,
                             ),
                       ),
-                    if (!compact && widget.onRenameDocument != null)
-                      TextButton(
+                    if (widget.onRenameDocument != null)
+                      IconButton(
+                        tooltip: 'Переименовать',
+                        visualDensity: VisualDensity.compact,
                         onPressed: widget.onRenameDocument,
-                        child: const Text('Переименовать'),
+                        icon: const Icon(Icons.edit_outlined, size: 19),
                       ),
-                    if (!compact && widget.onFavorite != null)
+                    if (widget.onDuplicateDocument != null)
+                      IconButton(
+                        tooltip: 'Дублировать',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: widget.onDuplicateDocument,
+                        icon: const Icon(Icons.content_copy_outlined, size: 18),
+                      ),
+                    if (widget.onFavorite != null)
                       IconButton(
                         tooltip: 'Добавить в избранное',
                         visualDensity: VisualDensity.compact,
                         onPressed: widget.onFavorite,
                         icon: const Icon(Icons.star_outline, size: 19),
                       ),
-                    if (!compact) const Spacer(),
+                    const Spacer(),
                     SizedBox(
                       width: databaseWidth,
                       height: 38,
