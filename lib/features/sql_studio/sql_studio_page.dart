@@ -216,73 +216,108 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Text(
-                  'SQL-запрос',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 560;
+                final narrow = constraints.maxWidth < 390;
+                final databaseWidth =
+                    (constraints.maxWidth * 0.42).clamp(140.0, 250.0);
+
+                return Row(
+                  children: [
+                    if (!compact)
+                      Text(
+                        'SQL-запрос',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                       ),
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: 250,
-                  height: 38,
-                  child: DropdownButtonFormField<String>(
-                    key: ValueKey(_currentDatabase),
-                    initialValue:
-                        _currentDatabase.isEmpty ? null : _currentDatabase,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
+                    if (!compact) const Spacer(),
+                    SizedBox(
+                      width: databaseWidth,
+                      height: 38,
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey(_currentDatabase),
+                        initialValue:
+                            _currentDatabase.isEmpty ? null : _currentDatabase,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          hintText: 'Выбрать базу данных',
+                          suffixIcon: _isChangingDatabase
+                              ? const Padding(
+                                  padding: EdgeInsets.all(10),
+                                  child: SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : null,
+                        ),
+                        items: [
+                          for (final database in _databases)
+                            DropdownMenuItem<String>(
+                              value: _databaseName(database),
+                              child: Text(
+                                _databaseName(database),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: widget.isConnected && !_isChangingDatabase
+                            ? _selectDatabase
+                            : null,
                       ),
-                      hintText: 'Выбрать базу данных',
-                      suffixIcon: _isChangingDatabase
-                          ? const Padding(
-                              padding: EdgeInsets.all(10),
-                              child: SizedBox(
-                                width: 14,
-                                height: 14,
+                    ),
+                    const SizedBox(width: 8),
+                    if (narrow)
+                      IconButton.filled(
+                        tooltip: _isExecuting ? 'Выполнение...' : 'Выполнить (F5)',
+                        onPressed: !widget.isConnected || _isExecuting
+                            ? null
+                            : _execute,
+                        icon: _isExecuting
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                 ),
-                              ),
-                            )
-                          : null,
-                    ),
-                    items: [
-                      for (final database in _databases)
-                        DropdownMenuItem<String>(
-                          value: _databaseName(database),
-                          child: Text(
-                            _databaseName(database),
+                              )
+                            : const Icon(Icons.play_arrow),
+                      )
+                    else
+                      Flexible(
+                        child: FilledButton.icon(
+                          onPressed: !widget.isConnected || _isExecuting
+                              ? null
+                              : _execute,
+                          icon: _isExecuting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.play_arrow),
+                          label: Text(
+                            _isExecuting ? 'Выполнение...' : 'Выполнить (F5)',
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                    ],
-                    onChanged: widget.isConnected && !_isChangingDatabase
-                        ? _selectDatabase
-                        : null,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed:
-                      !widget.isConnected || _isExecuting ? null : _execute,
-                  icon: _isExecuting
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.play_arrow),
-                  label:
-                      Text(_isExecuting ? 'Выполнение...' : 'Выполнить (F5)'),
-                ),
-              ],
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 12),
             Expanded(
