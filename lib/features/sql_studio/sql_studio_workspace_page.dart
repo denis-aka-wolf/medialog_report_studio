@@ -554,7 +554,7 @@ class _StudioPropertiesPanel extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(14),
               children: [
-                _PropertyLine(
+                const _PropertyLine(
                   label: 'Тип документа',
                   value: 'SQL-запрос',
                 ),
