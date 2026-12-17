@@ -1465,20 +1465,23 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
 
   Widget _filterTile(String title, IconData icon, bool selected, VoidCallback onTap) {
     final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      dense: true,
-      visualDensity: const VisualDensity(vertical: -2),
-      selected: selected,
-      selectedTileColor: scheme.secondaryContainer.withValues(alpha: 0.45),
-      leading: Icon(icon, size: 17),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+    return Material(
+      color: scheme.surface,
+      child: ListTile(
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -2),
+        selected: selected,
+        selectedTileColor: scheme.secondaryContainer.withValues(alpha: 0.45),
+        leading: Icon(icon, size: 17),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+          ),
         ),
+        onTap: onTap,
       ),
-      onTap: onTap,
     );
   }
 
