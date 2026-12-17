@@ -16,11 +16,25 @@ enum _StudioSidebarSection {
   final IconData icon;
 }
 
+class _StudioSqlDocument {
+  const _StudioSqlDocument({
+    required this.id,
+    required this.title,
+    required this.initialQuery,
+    required this.queryRequestId,
+  });
+
+  final int id;
+  final String title;
+  final String? initialQuery;
+  final int queryRequestId;
+}
+
 /// Workspace shell for SQL Studio.
 ///
-/// The existing SQL editor and execution flow remain hosted by SqlStudioPage
-/// until the editor, results and document state are extracted into independent
-/// workspace components.
+/// Each SQL document owns an independent SqlStudioPage state, including its
+/// editor text and most recent result. All documents still share the same
+/// application-level SQL Server connection service.
 class SqlStudioWorkspacePage extends StatefulWidget {
   const SqlStudioWorkspacePage({
     required this.service,
@@ -45,6 +59,83 @@ class SqlStudioWorkspacePage extends StatefulWidget {
 class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   _StudioSidebarSection _section = _StudioSidebarSection.database;
   bool _showProperties = true;
+  int _nextDocumentId = 2;
+  int _nextRequestId = 1;
+  int _activeDocumentId = 1;
+  int _lastExplorerRequestId = 0;
+
+  final List<_StudioSqlDocument> _documents = [
+    const _StudioSqlDocument(
+      id: 1,
+      title: 'Запрос 1',
+      initialQuery: null,
+      queryRequestId: 0,
+    ),
+  ];
+
+  @override
+  void didUpdateWidget(covariant SqlStudioWorkspacePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.queryRequestId != oldWidget.queryRequestId &&
+        widget.queryRequestId != _lastExplorerRequestId &&
+        widget.initialQuery != null) {
+      _lastExplorerRequestId = widget.queryRequestId;
+      _addDocument(
+        sql: widget.initialQuery,
+        title: 'Запрос из обозревателя',
+      );
+    }
+  }
+
+  void _addDocument({String? sql, String? title}) {
+    final id = _nextDocumentId++;
+    setState(() {
+      _documents.add(
+        _StudioSqlDocument(
+          id: id,
+          title: title ?? 'Запрос $id',
+          initialQuery: sql ?? '',
+          queryRequestId: _nextRequestId++,
+        ),
+      );
+      _activeDocumentId = id;
+    });
+  }
+
+  Future<void> _closeDocument(_StudioSqlDocument document) async {
+    if (_documents.length == 1) return;
+
+    final shouldClose = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Закрыть документ?'),
+        content: Text(
+          'Текст документа «${document.title}» и его текущий результат '
+          'будут потеряны.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Закрыть'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldClose != true || !mounted) return;
+    setState(() {
+      final index = _documents.indexOf(document);
+      _documents.remove(document);
+      if (_activeDocumentId == document.id) {
+        final nextIndex = (index - 1).clamp(0, _documents.length - 1);
+        _activeDocumentId = _documents[nextIndex].id;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,139 +146,223 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         final showObjectSidebar = constraints.maxWidth >= 920;
         final showProperties =
             _showProperties && constraints.maxWidth >= 1280;
+        final activeIndex =
+            _documents.indexWhere((doc) => doc.id == _activeDocumentId);
 
         return Row(
-      children: [
-        NavigationRail(
-          selectedIndex: _StudioSidebarSection.values.indexOf(_section),
-          onDestinationSelected: (index) {
-            setState(() => _section = _StudioSidebarSection.values[index]);
-          },
-          labelType: NavigationRailLabelType.all,
-          backgroundColor: scheme.surface,
-          minWidth: 76,
-          destinations: [
-            for (final section in _StudioSidebarSection.values)
-              NavigationRailDestination(
-                icon: Icon(section.icon),
-                selectedIcon: Icon(section.icon),
-                label: Text(section.title),
-              ),
-          ],
-        ),
-        if (showObjectSidebar) ...[
-          VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant),
-          SizedBox(
-            width: 224,
-            child: _StudioObjectSidebar(
-              section: _section,
-              isConnected: widget.isConnected,
-            ),
-          ),
-        ],
-        if (showObjectSidebar)
-          VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant),
-        Expanded(
-          child: Column(
-            children: [
-              Container(
-                height: 42,
-                decoration: BoxDecoration(
-                  color: scheme.surface,
-                  border: Border(
-                    bottom: BorderSide(color: scheme.outlineVariant),
+          children: [
+            NavigationRail(
+              selectedIndex: _StudioSidebarSection.values.indexOf(_section),
+              onDestinationSelected: (index) {
+                setState(() => _section = _StudioSidebarSection.values[index]);
+              },
+              labelType: NavigationRailLabelType.all,
+              backgroundColor: scheme.surface,
+              minWidth: 76,
+              destinations: [
+                for (final section in _StudioSidebarSection.values)
+                  NavigationRailDestination(
+                    icon: Icon(section.icon),
+                    selectedIcon: Icon(section.icon),
+                    label: Text(section.title),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLow,
-                        border: Border(
-                          bottom: BorderSide(color: scheme.primary, width: 2),
-                          right: BorderSide(color: scheme.outlineVariant),
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.code, size: 16, color: scheme.primary),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Запрос 1',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Icon(
-                            Icons.circle,
-                            size: 7,
-                            color: scheme.outline,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: _showProperties
-                          ? 'Скрыть свойства'
-                          : 'Показать свойства',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: constraints.maxWidth >= 1280
-                          ? () => setState(
-                                () => _showProperties = !_showProperties,
-                              )
-                          : null,
-                      icon: Icon(
-                        _showProperties
-                            ? Icons.view_sidebar
-                            : Icons.view_sidebar_outlined,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                ),
+              ],
+            ),
+            if (showObjectSidebar) ...[
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: scheme.outlineVariant,
               ),
-              Expanded(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SqlStudioPage(
-                        service: widget.service,
-                        isConnected: widget.isConnected,
-                        initialQuery: widget.initialQuery,
-                        queryRequestId: widget.queryRequestId,
-                        onDatabaseChanged: widget.onDatabaseChanged,
-                      ),
-                    ),
-                    if (showProperties) ...[
-                      VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: scheme.outlineVariant,
-                      ),
-                      SizedBox(
-                        width: 220,
-                        child: _StudioPropertiesPanel(
-                          section: _section,
-                          isConnected: widget.isConnected,
-                        ),
-                      ),
-                    ],
-                  ],
+              SizedBox(
+                width: 224,
+                child: _StudioObjectSidebar(
+                  section: _section,
+                  isConnected: widget.isConnected,
                 ),
               ),
             ],
+            if (showObjectSidebar)
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: scheme.outlineVariant,
+              ),
+            Expanded(
+              child: Column(
+                children: [
+                  Container(
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                      border: Border(
+                        bottom: BorderSide(color: scheme.outlineVariant),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final document in _documents)
+                                  _DocumentTab(
+                                    title: document.title,
+                                    selected:
+                                        document.id == _activeDocumentId,
+                                    canClose: _documents.length > 1,
+                                    onSelected: () => setState(
+                                      () => _activeDocumentId = document.id,
+                                    ),
+                                    onClose: () => _closeDocument(document),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Новый SQL-запрос',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _addDocument,
+                          icon: const Icon(Icons.add, size: 19),
+                        ),
+                        IconButton(
+                          tooltip: _showProperties
+                              ? 'Скрыть свойства'
+                              : 'Показать свойства',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: constraints.maxWidth >= 1280
+                              ? () => setState(
+                                    () => _showProperties = !_showProperties,
+                                  )
+                              : null,
+                          icon: Icon(
+                            _showProperties
+                                ? Icons.view_sidebar
+                                : Icons.view_sidebar_outlined,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: IndexedStack(
+                            index: activeIndex < 0 ? 0 : activeIndex,
+                            children: [
+                              for (final document in _documents)
+                                SqlStudioPage(
+                                  key: ValueKey(document.id),
+                                  service: widget.service,
+                                  isConnected: widget.isConnected,
+                                  initialQuery: document.initialQuery,
+                                  queryRequestId: document.queryRequestId,
+                                  onDatabaseChanged:
+                                      widget.onDatabaseChanged,
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (showProperties) ...[
+                          VerticalDivider(
+                            width: 1,
+                            thickness: 1,
+                            color: scheme.outlineVariant,
+                          ),
+                          SizedBox(
+                            width: 220,
+                            child: _StudioPropertiesPanel(
+                              section: _section,
+                              isConnected: widget.isConnected,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _DocumentTab extends StatelessWidget {
+  const _DocumentTab({
+    required this.title,
+    required this.selected,
+    required this.canClose,
+    required this.onSelected,
+    required this.onClose,
+  });
+
+  final String title;
+  final bool selected;
+  final bool canClose;
+  final VoidCallback onSelected;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return InkWell(
+      onTap: onSelected,
+      child: Container(
+        height: 42,
+        padding: const EdgeInsets.only(left: 14, right: 6),
+        decoration: BoxDecoration(
+          color: selected ? scheme.surfaceContainerLow : scheme.surface,
+          border: Border(
+            bottom: BorderSide(
+              color: selected ? scheme.primary : Colors.transparent,
+              width: 2,
+            ),
+            right: BorderSide(color: scheme.outlineVariant),
           ),
         ),
-      ],
-    );
-      },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.code,
+              size: 16,
+              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                color: scheme.onSurface,
+              ),
+            ),
+            if (canClose) ...[
+              const SizedBox(width: 6),
+              IconButton(
+                tooltip: 'Закрыть документ',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 24,
+                  height: 24,
+                ),
+                padding: EdgeInsets.zero,
+                onPressed: onClose,
+                icon: const Icon(Icons.close, size: 14),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
