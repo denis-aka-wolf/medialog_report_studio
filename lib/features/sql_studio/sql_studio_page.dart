@@ -25,12 +25,14 @@ class SqlExecutionOutcome {
     required this.durationMs,
     this.result,
     this.error,
+    this.databaseName = '',
   });
   final String sqlText;
   final DateTime startedAt;
   final int durationMs;
   final SqlQueryResult? result;
   final String? error;
+  final String databaseName;
 }
 
 enum SqlResultsPlacement {
@@ -247,6 +249,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           durationMs: stopwatch.elapsedMilliseconds,
           result: executionResult,
           error: executionError,
+          databaseName: _currentDatabase,
         ),
       );
       if (mounted) {
