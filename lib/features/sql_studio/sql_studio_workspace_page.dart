@@ -943,6 +943,40 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         IconButton(
+                          tooltip: _dockLayout.panelIds.contains('queryLibrary')
+                              ? 'Скрыть панель разделов'
+                              : 'Показать панель разделов',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _toggleDockPanel(
+                            'queryLibrary',
+                            !_dockLayout.panelIds.contains('queryLibrary'),
+                            DockSide.left,
+                          ),
+                          icon: Icon(
+                            _dockLayout.panelIds.contains('queryLibrary')
+                                ? Icons.menu_open
+                                : Icons.menu,
+                            size: 18,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: _dockLayout.panelIds.contains('properties')
+                              ? 'Скрыть свойства'
+                              : 'Показать свойства',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _toggleDockPanel(
+                            'properties',
+                            !_dockLayout.panelIds.contains('properties'),
+                            DockSide.right,
+                          ),
+                          icon: Icon(
+                            _dockLayout.panelIds.contains('properties')
+                                ? Icons.view_sidebar
+                                : Icons.view_sidebar_outlined,
+                            size: 18,
+                          ),
+                        ),
+                        IconButton(
                           tooltip: 'Новый SQL-запрос',
                           visualDensity: VisualDensity.compact,
                           onPressed: _isBusy ? null : () => _addDocument(),
