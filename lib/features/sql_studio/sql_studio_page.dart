@@ -338,18 +338,13 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     );
   }
 
-
   Widget _buildSqlEditor(bool isDark) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF0D1522)
-            : const Color(0xFF172235),
+        color: isDark ? const Color(0xFF0D1522) : const Color(0xFF172235),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark
-              ? const Color(0xFF34445A)
-              : const Color(0xFF293548),
+          color: isDark ? const Color(0xFF34445A) : const Color(0xFF293548),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -364,9 +359,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           minLines: null,
           maxLines: null,
           wrap: false,
-          background: isDark
-              ? const Color(0xFF0D1522)
-              : const Color(0xFF172235),
+          background:
+              isDark ? const Color(0xFF0D1522) : const Color(0xFF172235),
           padding: const EdgeInsets.all(18),
           textStyle: const TextStyle(
             fontFamily: 'Consolas',
@@ -859,8 +853,8 @@ class _ResultGridState extends State<_ResultGrid> {
                     height: 20,
                     decoration: BoxDecoration(
                       color: Theme.of(context).brightness == Brightness.dark
-                        ? scheme.onSurface.withValues(alpha: 0.65)
-                        : scheme.onSurface.withValues(alpha: 0.35),
+                          ? scheme.onSurface.withValues(alpha: 0.65)
+                          : scheme.onSurface.withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -874,8 +868,7 @@ class _ResultGridState extends State<_ResultGrid> {
 
     return DragTarget<int>(
       onWillAcceptWithDetails: (details) => details.data != columnIndex,
-      onAcceptWithDetails: (details) =>
-          _moveColumn(details.data, columnIndex),
+      onAcceptWithDetails: (details) => _moveColumn(details.data, columnIndex),
       builder: (context, candidates, rejected) => AnimatedContainer(
         duration: const Duration(milliseconds: 100),
         decoration: BoxDecoration(

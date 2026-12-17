@@ -17,7 +17,8 @@ Future<void> main() async {
   if (kDebugMode) {
     Logger.root.level = Level.ALL;
     Logger.root.onRecord.listen((record) {
-      debugPrint('[${record.level.name}] ${record.loggerName}: ${record.message}');
+      debugPrint(
+          '[${record.level.name}] ${record.loggerName}: ${record.message}');
       if (record.error != null) debugPrint('${record.error}');
       if (record.stackTrace != null) debugPrint('${record.stackTrace}');
     });

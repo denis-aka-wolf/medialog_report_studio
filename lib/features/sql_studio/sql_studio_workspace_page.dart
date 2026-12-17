@@ -52,8 +52,7 @@ class SqlStudioWorkspacePage extends StatefulWidget {
   final ValueChanged<String> onDatabaseChanged;
 
   @override
-  State<SqlStudioWorkspacePage> createState() =>
-      _SqlStudioWorkspacePageState();
+  State<SqlStudioWorkspacePage> createState() => _SqlStudioWorkspacePageState();
 }
 
 class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
@@ -152,9 +151,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       final index = _documents.indexOf(document);
       _documents.remove(document);
       if (_activeDocumentId == document.id) {
-        final nextIndex = (index - 1)
-            .clamp(0, _documents.length - 1)
-            .toInt();
+        final nextIndex = (index - 1).clamp(0, _documents.length - 1).toInt();
         _activeDocumentId = _documents[nextIndex].id;
       }
     });
@@ -167,8 +164,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final showObjectSidebar = constraints.maxWidth >= 920;
-        final showProperties =
-            _showProperties && constraints.maxWidth >= 1280;
+        final showProperties = _showProperties && constraints.maxWidth >= 1280;
         final activeIndex =
             _documents.indexWhere((doc) => doc.id == _activeDocumentId);
 
@@ -232,8 +228,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                 for (final document in _documents)
                                   _DocumentTab(
                                     title: document.title,
-                                    selected:
-                                        document.id == _activeDocumentId,
+                                    selected: document.id == _activeDocumentId,
                                     canClose: _documents.length > 1,
                                     enabled: !_isBusy,
                                     onSelected: () => setState(
@@ -304,8 +299,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                   isConnected: widget.isConnected,
                                   initialQuery: document.initialQuery,
                                   queryRequestId: document.queryRequestId,
-                                  onDatabaseChanged:
-                                      widget.onDatabaseChanged,
+                                  onDatabaseChanged: widget.onDatabaseChanged,
                                   resultsPlacement: _resultsPlacement,
                                   isActive: document.id == _activeDocumentId,
                                   onBusyChanged: _handleBusyChanged,
