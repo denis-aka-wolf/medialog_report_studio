@@ -10,9 +10,34 @@ class SqlStudioRepository {
 
   final SqlStudioDatabase database;
 
-  Future<List<SqlStudioDocument>> loadDocuments() async {
+  Future<List<SqlStudioDocument>> loadDocuments({
+    int? folderId,
+    bool onlyUnfiled = false,
+    String? search,
+    bool recentlyUpdated = false,
+  }) async {
+    final conditions = <String>[];
+    final variables = <Variable<Object>>[];
+    if (folderId != null) {
+      conditions.add('folder_id = ?');
+      variables.add(Variable.withInt(folderId));
+    } else if (onlyUnfiled) {
+      conditions.add('folder_id IS NULL');
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      conditions.add('(title LIKE ? OR sql_text LIKE ?)');
+      final pattern = '%${search.trim()}%';
+      variables
+        ..add(Variable.withString(pattern))
+        ..add(Variable.withString(pattern));
+    }
+    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
+    final order = recentlyUpdated
+        ? 'updated_at DESC, id DESC'
+        : 'title COLLATE NOCASE ASC, updated_at DESC';
     final rows = await database.customSelect(
-      'SELECT * FROM sql_documents ORDER BY updated_at DESC, id DESC',
+      'SELECT * FROM sql_documents $where ORDER BY $order',
+      variables: variables,
     ).get();
     return rows.map(_documentFromRow).toList();
   }
@@ -84,6 +109,13 @@ class SqlStudioRepository {
     await database.customStatement(
       'UPDATE sql_documents SET title = ?, updated_at = ? WHERE id = ?',
       [title, DateTime.now().millisecondsSinceEpoch, id],
+    );
+  }
+
+  Future<void> moveDocument(int id, int? folderId) async {
+    await database.customStatement(
+      'UPDATE sql_documents SET folder_id = ?, updated_at = ? WHERE id = ?',
+      [folderId, DateTime.now().millisecondsSinceEpoch, id],
     );
   }
 
@@ -211,10 +243,26 @@ class SqlStudioRepository {
     );
   }
 
-  Future<List<Map<String, dynamic>>> loadQueryHistory({int limit = 200}) async {
+  Future<List<Map<String, dynamic>>> loadQueryHistory({
+    int limit = 500,
+    bool? success,
+    int? since,
+  }) async {
+    final conditions = <String>[];
+    final variables = <Variable<Object>>[];
+    if (success != null) {
+      conditions.add('success = ?');
+      variables.add(Variable.withInt(success ? 1 : 0));
+    }
+    if (since != null) {
+      conditions.add('started_at >= ?');
+      variables.add(Variable.withInt(since));
+    }
+    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
+    variables.add(Variable.withInt(limit));
     final rows = await database.customSelect(
-      'SELECT * FROM sql_query_history ORDER BY started_at DESC LIMIT ?',
-      variables: [Variable.withInt(limit)],
+      'SELECT * FROM sql_query_history $where ORDER BY started_at DESC LIMIT ?',
+      variables: variables,
     ).get();
     return rows.map((row) => row.data).toList();
   }
