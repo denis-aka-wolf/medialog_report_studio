@@ -1,6 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_code_editor/flutter_code_editor.dart';
+import 'package:flutter_highlight/themes/github.dart';
+import 'package:flutter_highlight/themes/monokai-sublime.dart';
+import 'package:highlight/languages/sql.dart';
 
 import '../../shared/widgets/copyable_error_panel.dart';
 
@@ -39,7 +43,7 @@ class SqlStudioPage extends StatefulWidget {
 }
 
 class _SqlStudioPageState extends State<SqlStudioPage> {
-  late final TextEditingController _sqlController;
+  late final CodeController _sqlController;
 
   bool _isExecuting = false;
   String? _error;
@@ -52,12 +56,13 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   @override
   void initState() {
     super.initState();
-    _sqlController = TextEditingController(
+    _sqlController = CodeController(
       text: widget.initialQuery ??
           'SELECT\n'
               '    @@SERVERNAME AS ServerName,\n'
               '    DB_NAME() AS DatabaseName,\n'
               '    SUSER_SNAME() AS LoginName;',
+      language: sql,
     );
     if (widget.isConnected && widget.isActive) _loadDatabases();
   }
@@ -348,26 +353,32 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: TextField(
-        controller: _sqlController,
-        enabled: widget.isConnected && !_isExecuting,
-        expands: true,
-        minLines: null,
-        maxLines: null,
-        keyboardType: TextInputType.multiline,
-        textAlignVertical: TextAlignVertical.top,
-        style: const TextStyle(
-          color: Color(0xFFE8EEF7),
-          fontFamily: 'Consolas',
-          fontSize: 14,
-          height: 1.5,
+      child: CodeTheme(
+        data: CodeThemeData(
+          styles: isDark ? monokaiSublimeTheme : githubTheme,
         ),
-        cursorColor: const Color(0xFF60A5FA),
-        decoration: const InputDecoration(
-          contentPadding: EdgeInsets.all(18),
-          border: InputBorder.none,
-          hintText: 'Введите T-SQL...',
-          hintStyle: TextStyle(color: Color(0xFF9AAAC0)),
+        child: CodeField(
+          controller: _sqlController,
+          enabled: widget.isConnected && !_isExecuting,
+          expands: true,
+          minLines: null,
+          maxLines: null,
+          wrap: false,
+          background: isDark
+              ? const Color(0xFF0D1522)
+              : const Color(0xFF172235),
+          padding: const EdgeInsets.all(18),
+          textStyle: const TextStyle(
+            fontFamily: 'Consolas',
+            fontSize: 14,
+            height: 1.5,
+          ),
+          cursorColor: const Color(0xFF60A5FA),
+          gutterStyle: const GutterStyle(
+            showLineNumbers: true,
+            showErrors: true,
+            showFoldingHandles: false,
+          ),
         ),
       ),
     );
