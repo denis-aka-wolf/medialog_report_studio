@@ -885,7 +885,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                   ),
                 ],
               ),
-            'properties': (context) => _showProperties
+            'properties': (context) => showProperties
                 ? _StudioPropertiesPanel(
                     section: _section,
                     isConnected: widget.isConnected,
