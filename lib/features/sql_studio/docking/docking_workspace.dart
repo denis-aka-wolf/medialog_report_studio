@@ -1,0 +1,328 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'dock_layout.dart';
+
+typedef DockPanelBuilder = Widget Function(BuildContext context);
+typedef DockLayoutChanged = ValueChanged<DockLayout>;
+
+class DockingWorkspace extends StatefulWidget {
+  const DockingWorkspace({
+    required this.layout,
+    required this.panels,
+    required this.titles,
+    required this.onLayoutChanged,
+    this.onFloatPanel,
+    this.minimumPanelSize = 140,
+    super.key,
+  });
+
+  final DockLayout layout;
+  final Map<String, DockPanelBuilder> panels;
+  final Map<String, String> titles;
+  final DockLayoutChanged onLayoutChanged;
+  final ValueChanged<String>? onFloatPanel;
+  final double minimumPanelSize;
+
+  @override
+  State<DockingWorkspace> createState() => _DockingWorkspaceState();
+}
+
+class _DockingWorkspaceState extends State<DockingWorkspace> {
+  late DockLayout _layout;
+  final Set<String> _autoHidden = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _layout = widget.layout;
+  }
+
+  @override
+  void didUpdateWidget(covariant DockingWorkspace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.layout.encode() != widget.layout.encode()) {
+      _layout = widget.layout;
+    }
+  }
+
+  void _commit(DockLayout value) {
+    setState(() => _layout = value);
+    widget.onLayoutChanged(value);
+  }
+
+  void _move(String source, String target, DockSide side) {
+    if (source == target) return;
+    _autoHidden.remove(source);
+    _commit(_layout.movePanel(source, target, side));
+  }
+
+  void _hide(String panelId) {
+    final remaining = _remove(_layout.root, panelId);
+    if (remaining == null) return;
+    setState(() => _autoHidden.add(panelId));
+    _commit(DockLayout(remaining));
+  }
+
+  DockNode? _remove(DockNode node, String panelId) {
+    if (node is DockTabs) {
+      final panels = node.panels.where((id) => id != panelId).toList();
+      if (panels.isEmpty) return null;
+      return DockTabs(
+        panels: panels,
+        activePanel: node.activePanel == panelId ? panels.first : node.activePanel,
+      );
+    }
+    final split = node as DockSplit;
+    final first = _remove(split.first, panelId);
+    final second = _remove(split.second, panelId);
+    if (first == null) return second;
+    if (second == null) return first;
+    return split.copyWith(first: first, second: second);
+  }
+
+  void _restore(String panelId) {
+    if (!_autoHidden.remove(panelId)) return;
+    final root = _layout.root;
+    if (root is DockTabs) {
+      _commit(DockLayout(root.copyWith(
+        panels: [...root.panels, panelId],
+        activePanel: panelId,
+      )));
+    } else {
+      _commit(DockLayout(DockSplit(
+        axis: DockAxis.horizontal,
+        ratio: .22,
+        first: DockTabs(panels: [panelId], activePanel: panelId),
+        second: root,
+      )));
+    }
+    setState(() {});
+  }
+
+  DockNode _updateRatio(DockNode node, List<int> path, int depth, double ratio) {
+    if (depth == path.length) {
+      final split = node as DockSplit;
+      return split.copyWith(ratio: ratio.clamp(.12, .88));
+    }
+    final split = node as DockSplit;
+    if (path[depth] == 0) {
+      return split.copyWith(
+        first: _updateRatio(split.first, path, depth + 1, ratio),
+      );
+    }
+    return split.copyWith(
+      second: _updateRatio(split.second, path, depth + 1, ratio),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activePanels = _layout.panelIds;
+    final hidden = _autoHidden
+        .where((id) => widget.panels.containsKey(id) && !activePanels.contains(id))
+        .toList();
+
+    return Column(
+      children: [
+        Expanded(child: _buildNode(_layout.root, const [], context)),
+        if (hidden.isNotEmpty)
+          Container(
+            height: 28,
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              border: Border(
+                top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+              ),
+            ),
+            child: Row(
+              children: [
+                for (final id in hidden)
+                  TextButton.icon(
+                    onPressed: () => _restore(id),
+                    icon: const Icon(Icons.keyboard_arrow_up, size: 14),
+                    label: Text(widget.titles[id] ?? id),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildNode(DockNode node, List<int> path, BuildContext context) {
+    if (node is DockTabs) return _buildTabs(node, context);
+    final split = node as DockSplit;
+    final horizontal = split.axis == DockAxis.horizontal;
+    final first = Expanded(
+      flex: (split.ratio * 1000).round().clamp(120, 880),
+      child: _buildNode(split.first, [...path, 0], context),
+    );
+    final second = Expanded(
+      flex: ((1 - split.ratio) * 1000).round().clamp(120, 880),
+      child: _buildNode(split.second, [...path, 1], context),
+    );
+    final dividerColor = Theme.of(context).colorScheme.outlineVariant;
+    final divider = MouseRegion(
+      cursor: horizontal
+          ? SystemMouseCursors.resizeColumn
+          : SystemMouseCursors.resizeRow,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onPanUpdate: (details) {
+          final box = context.findRenderObject() as RenderBox?;
+          if (box == null || !box.hasSize) return;
+          final extent = horizontal ? box.size.width : box.size.height;
+          if (extent <= 0) return;
+          final delta = horizontal ? details.delta.dx : details.delta.dy;
+          final next = (split.ratio + delta / extent).clamp(.12, .88);
+          _commit(DockLayout(_updateRatio(_layout.root, path, 0, next)));
+        },
+        child: Center(
+          child: Container(
+            width: horizontal ? 5 : double.infinity,
+            height: horizontal ? double.infinity : 5,
+            color: dividerColor.withValues(alpha: .55),
+          ),
+        ),
+      ),
+    );
+    if (horizontal) {
+      return Row(children: [first, SizedBox(width: 5, child: divider), second]);
+    }
+    return Column(children: [first, SizedBox(height: 5, child: divider), second]);
+  }
+
+  Widget _buildTabs(DockTabs tabs, BuildContext context) {
+    final theme = Theme.of(context);
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (details) =>
+          details.data != tabs.selectedPanel && widget.panels.containsKey(details.data),
+      onAcceptWithDetails: (details) =>
+          _move(details.data, tabs.selectedPanel, DockSide.center),
+      builder: (context, candidates, rejected) {
+        final selected = tabs.selectedPanel;
+        final panelBuilder = widget.panels[selected];
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: candidates.isNotEmpty
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.outlineVariant,
+            ),
+          ),
+          child: Column(
+            children: [
+              Container(
+                height: 34,
+                color: theme.colorScheme.surfaceContainer,
+                child: Row(
+                  children: [
+                    for (final id in tabs.panels)
+                      _panelTab(id, id == selected, context),
+                    const Spacer(),
+                    if (widget.onFloatPanel != null)
+                      IconButton(
+                        tooltip: 'Открепить в отдельное окно',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                        onPressed: () => widget.onFloatPanel!(selected),
+                        icon: const Icon(Icons.open_in_new, size: 15),
+                      ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Панель',
+                      padding: EdgeInsets.zero,
+                      iconSize: 16,
+                      onSelected: (action) {
+                        if (action == 'hide') _hide(selected);
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(value: 'hide', child: Text('Автоскрытие')),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: panelBuilder == null
+                          ? Center(child: Text('Панель недоступна: $selected'))
+                          : KeyedSubtree(
+                              key: ValueKey(selected),
+                              child: panelBuilder(context),
+                            ),
+                    ),
+                    if (candidates.isNotEmpty)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary.withValues(alpha: .08),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _panelTab(String id, bool selected, BuildContext context) {
+    final theme = Theme.of(context);
+    return Draggable<String>(
+      data: id,
+      feedback: Material(
+        elevation: 8,
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Text(widget.titles[id] ?? id),
+        ),
+      ),
+      childWhenDragging: Opacity(
+        opacity: .35,
+        child: _tabLabel(id, selected, context),
+      ),
+      child: _tabLabel(id, selected, context),
+    );
+  }
+
+  Widget _tabLabel(String id, bool selected, BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 190),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? theme.colorScheme.surface : Colors.transparent,
+        border: Border(
+          bottom: BorderSide(
+            color: selected ? theme.colorScheme.primary : Colors.transparent,
+            width: 2,
+          ),
+          right: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+      ),
+      child: Text(
+        widget.titles[id] ?? id,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: selected ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+    );
+  }
+}
