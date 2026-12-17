@@ -29,7 +29,7 @@ class CopyableErrorPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final errorBackground = Color.alphaBlend(
-      scheme.error.withValues(alpha: 0.28),
+      scheme.error.withValues(alpha: 0.10),
       scheme.surfaceContainerLow,
     );
     const errorAccent = Color(0xFFFF3B30);
@@ -48,7 +48,7 @@ class CopyableErrorPanel extends StatelessWidget {
           if (title != null || !compact)
             Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.error_outline,
                   color: errorAccent,
                   size: 22,
