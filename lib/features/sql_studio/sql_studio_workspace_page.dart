@@ -59,6 +59,7 @@ class SqlStudioWorkspacePage extends StatefulWidget {
 class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   _StudioSidebarSection _section = _StudioSidebarSection.database;
   bool _showProperties = true;
+  SqlResultsPlacement _resultsPlacement = SqlResultsPlacement.bottom;
   int _nextDocumentId = 2;
   int _nextRequestId = 1;
   int _activeDocumentId = 1;
@@ -229,6 +230,24 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                           onPressed: _addDocument,
                           icon: const Icon(Icons.add, size: 19),
                         ),
+                        PopupMenuButton<SqlResultsPlacement>(
+                          tooltip: 'Расположение результатов',
+                          initialValue: _resultsPlacement,
+                          onSelected: (placement) => setState(
+                            () => _resultsPlacement = placement,
+                          ),
+                          icon: const Icon(Icons.dock),
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: SqlResultsPlacement.bottom,
+                              child: Text('Результаты снизу'),
+                            ),
+                            PopupMenuItem(
+                              value: SqlResultsPlacement.right,
+                              child: Text('Результаты справа'),
+                            ),
+                          ],
+                        ),
                         IconButton(
                           tooltip: _showProperties
                               ? 'Скрыть свойства'
@@ -266,6 +285,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                   queryRequestId: document.queryRequestId,
                                   onDatabaseChanged:
                                       widget.onDatabaseChanged,
+                                  resultsPlacement: _resultsPlacement,
                                 ),
                             ],
                           ),
