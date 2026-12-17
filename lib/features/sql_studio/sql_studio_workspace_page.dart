@@ -169,7 +169,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     return _StudioSqlDocument(
       id: document.id,
       title: document.title,
-      initialQuery: document.sqlText,
+      initialQuery: document.sqlText.isEmpty ? null : document.sqlText,
       queryRequestId: _nextRequestId++,
       cursorOffset: document.cursorOffset,
     );
@@ -252,7 +252,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   ) async {
     final repository = _repository;
     if (repository == null) return;
-    final document = _documents.where((item) => item.id == documentId).firstOrNull;
+    final matches = _documents.where((item) => item.id == documentId).toList();
+    final document = matches.isEmpty ? null : matches.first;
     await repository.addQueryHistory(
       documentId: documentId,
       title: document?.title ?? 'SQL-запрос',
@@ -842,7 +843,11 @@ class _DocumentTab extends StatelessWidget {
     required this.selected,
     required this.canClose,
     required this.enabled,
+    required this.isDirty,
+    required this.isExecuting,
     required this.onSelected,
+    required this.onRename,
+    required this.onDuplicate,
     required this.onClose,
   });
 
@@ -850,18 +855,22 @@ class _DocumentTab extends StatelessWidget {
   final bool selected;
   final bool canClose;
   final bool enabled;
+  final bool isDirty;
+  final bool isExecuting;
   final VoidCallback onSelected;
+  final VoidCallback onRename;
+  final VoidCallback onDuplicate;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-
     return InkWell(
       onTap: enabled ? onSelected : null,
+      onDoubleTap: enabled ? onRename : null,
       child: Container(
         height: 42,
-        padding: const EdgeInsets.only(left: 14, right: 6),
+        padding: const EdgeInsets.only(left: 14, right: 4),
         decoration: BoxDecoration(
           color: selected ? scheme.surfaceContainerLow : scheme.surface,
           border: Border(
@@ -881,28 +890,65 @@ class _DocumentTab extends StatelessWidget {
               color: selected ? scheme.primary : scheme.onSurfaceVariant,
             ),
             const SizedBox(width: 8),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-                color: scheme.onSurface,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 180),
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                  color: scheme.onSurface,
+                ),
               ),
             ),
-            if (canClose) ...[
-              const SizedBox(width: 6),
+            const SizedBox(width: 6),
+            if (isExecuting)
+              const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 1.6),
+              )
+            else if (isDirty)
+              Tooltip(
+                message: 'Есть несохранённые изменения',
+                child: Icon(Icons.circle, size: 7, color: scheme.tertiary),
+              ),
+            PopupMenuButton<String>(
+              tooltip: 'Действия с документом',
+              enabled: enabled,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              iconSize: 16,
+              onSelected: (action) {
+                if (action == 'rename') onRename();
+                if (action == 'duplicate') onDuplicate();
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: 'rename',
+                  child: Text('Переименовать'),
+                ),
+                PopupMenuItem(
+                  value: 'duplicate',
+                  child: Text('Дублировать'),
+                ),
+              ],
+              child: const Icon(Icons.more_vert, size: 15),
+            ),
+            if (canClose)
               IconButton(
                 tooltip: 'Закрыть документ',
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints.tightFor(
-                  width: 24,
-                  height: 24,
+                  width: 22,
+                  height: 22,
                 ),
                 padding: EdgeInsets.zero,
                 onPressed: enabled ? onClose : null,
-                icon: const Icon(Icons.close, size: 14),
+                icon: const Icon(Icons.close, size: 13),
               ),
-            ],
           ],
         ),
       ),
