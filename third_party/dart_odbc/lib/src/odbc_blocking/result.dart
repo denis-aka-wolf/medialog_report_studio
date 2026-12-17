@@ -148,12 +148,11 @@ class _OdbcCursorImpl implements OdbcCursor {
 
     final row = <String, dynamic>{};
     for (var i = 1; i <= pColumnCount.value; i++) {
-      final columnType = columnTypes[columnNames[i - 1]];
+      final columnName = columnNames[i - 1];
+      final columnType = columnTypes[columnName];
 
       if (columnType == SQL_BIT) {
-        // Read BIT values using their native ODBC C type. Converting BIT to
-        // SQL_WCHAR through SQLGetData can fail with HY001 on SQL Server
-        // when the result contains preceding text columns.
+        print('[dart_odbc TRACE] SQLGetData start: column=$i name=$columnName sqlType=$columnType cType=SQL_C_BIT');
         tryOdbc(
           sql.SQLGetData(
             hStmt,
@@ -167,17 +166,19 @@ class _OdbcCursorImpl implements OdbcCursor {
           onException: FetchException(),
           beforeThrow: _close,
         );
+        print('[dart_odbc TRACE] SQLGetData completed: column=$i name=$columnName indicator=${pColumnValueLength.value}');
 
         if (pColumnValueLength.value == SQL_NULL_DATA) {
-          row[columnNames[i - 1]] = null;
+          row[columnName] = null;
         } else {
-          row[columnNames[i - 1]] = buf.cast<Uint8>().value.toString();
+          row[columnName] = buf.cast<Uint8>().value.toString();
         }
       } else if (columnType != null && isSQLTypeBinary(columnType)) {
         // incremental read for binary data
         final collected = <int>[];
 
         while (true) {
+          print('[dart_odbc TRACE] SQLGetData start: column=$i name=$columnName sqlType=$columnType cType=SQL_C_BINARY');
           final status = tryOdbc(
             sql.SQLGetData(
               hStmt,
@@ -191,6 +192,7 @@ class _OdbcCursorImpl implements OdbcCursor {
             onException: FetchException(),
             beforeThrow: _close,
           );
+          print('[dart_odbc TRACE] SQLGetData completed: column=$i name=$columnName status=$status indicator=${pColumnValueLength.value}');
 
           if (pColumnValueLength.value == SQL_NULL_DATA) {
             // null column
@@ -212,9 +214,9 @@ class _OdbcCursorImpl implements OdbcCursor {
         }
 
         if (collected.isEmpty) {
-          row[columnNames[i - 1]] = null;
+          row[columnName] = null;
         } else {
-          row[columnNames[i - 1]] = Uint8List.fromList(collected);
+          row[columnName] = Uint8List.fromList(collected);
         }
       } else {
         final collectedUnits = <int>[];
@@ -224,6 +226,7 @@ class _OdbcCursorImpl implements OdbcCursor {
         final bufBytes = unitBuf * sizeOf<Uint16>();
 
         while (true) {
+          print('[dart_odbc TRACE] SQLGetData start: column=$i name=$columnName sqlType=$columnType cType=SQL_WCHAR');
           final status = tryOdbc(
             sql.SQLGetData(
               hStmt,
@@ -237,6 +240,7 @@ class _OdbcCursorImpl implements OdbcCursor {
             onException: FetchException(),
             beforeThrow: _close,
           );
+          print('[dart_odbc TRACE] SQLGetData completed: column=$i name=$columnName status=$status indicator=${pColumnValueLength.value}');
 
           if (pColumnValueLength.value == SQL_NULL_DATA) {
             // null column
@@ -261,10 +265,10 @@ class _OdbcCursorImpl implements OdbcCursor {
         }
 
         if (collectedUnits.isEmpty) {
-          row[columnNames[i - 1]] = null;
+          row[columnName] = null;
         } else {
           collectedUnits.removeWhere((e) => e == 0);
-          row[columnNames[i - 1]] = String.fromCharCodes(collectedUnits);
+          row[columnName] = String.fromCharCodes(collectedUnits);
         }
       }
     }
