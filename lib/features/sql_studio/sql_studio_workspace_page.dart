@@ -111,6 +111,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     super.initState();
     _lastExplorerRequestId = widget.queryRequestId;
     widget.service.busyListenable.addListener(_handleServiceBusyChanged);
+    _isBusy = widget.service.isBusy;
     _restoreWorkspace();
   }
 
