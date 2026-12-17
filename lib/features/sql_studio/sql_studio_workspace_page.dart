@@ -1128,18 +1128,27 @@ class _StudioSectionNavigation extends StatelessWidget {
           ),
           Divider(height: 1, color: scheme.outlineVariant),
           Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  for (final item in _StudioSidebarSection.values)
-                    _StudioSectionTab(
-                      section: item,
-                      selected: item == section,
-                      textBottomToTop: textBottomToTop,
-                      onTap: () => onSectionChanged(item),
-                    ),
-                ],
-              ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final sections = _StudioSidebarSection.values;
+                final tabLength = (constraints.maxHeight / sections.length)
+                    .clamp(34.0, 148.0)
+                    .toDouble();
+                final iconsOnly = tabLength < 66;
+                return Column(
+                  children: [
+                    for (final item in sections)
+                      _StudioSectionTab(
+                        section: item,
+                        selected: item == section,
+                        textBottomToTop: textBottomToTop,
+                        tabLength: tabLength,
+                        iconsOnly: iconsOnly,
+                        onTap: () => onSectionChanged(item),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -1153,64 +1162,78 @@ class _StudioSectionTab extends StatelessWidget {
     required this.section,
     required this.selected,
     required this.textBottomToTop,
+    required this.tabLength,
+    required this.iconsOnly,
     required this.onTap,
   });
 
   final _StudioSidebarSection section;
   final bool selected;
   final bool textBottomToTop;
+  final double tabLength;
+  final bool iconsOnly;
   final VoidCallback onTap;
-
-  static const double _tabLength = 148;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(4),
-          child: Container(
-            width: 32,
-            height: _tabLength,
-            decoration: BoxDecoration(
-              color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
-              border: Border.all(
-                color: selected ? scheme.outline : scheme.outlineVariant,
-                width: selected ? 1 : 0.7,
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Tooltip(
+        message: section.title,
+        waitDuration: const Duration(milliseconds: 350),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(4),
+            child: Container(
+              width: 32,
+              height: tabLength,
+              decoration: BoxDecoration(
+                color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
+                border: Border.all(
+                  color: selected ? scheme.outline : scheme.outlineVariant,
+                  width: selected ? 1 : 0.7,
+                ),
+                borderRadius: BorderRadius.circular(4),
               ),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: RotatedBox(
-              quarterTurns: textBottomToTop ? 3 : 1,
-              child: SizedBox(
-                width: _tabLength,
-                height: 32,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(section.icon, size: 14, color: selected ? scheme.primary : scheme.onSurfaceVariant),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        section.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        softWrap: false,
-                        style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: 0.1,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+              child: iconsOnly
+                  ? Center(
+                      child: Icon(
+                        section.icon,
+                        size: 16,
+                        color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                      ),
+                    )
+                  : RotatedBox(
+                      quarterTurns: textBottomToTop ? 3 : 1,
+                      child: SizedBox(
+                        width: tabLength,
+                        height: 32,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(section.icon, size: 14, color: selected ? scheme.primary : scheme.onSurfaceVariant),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                section.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  letterSpacing: 0.1,
+                                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
             ),
           ),
         ),
