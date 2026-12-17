@@ -835,6 +835,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     setState(() {
       final index = _documents.indexOf(document);
       _documents.removeWhere((item) => item.id == document.id);
+      _documentResultsPlacements.remove(document.id);
       final root = _removeDockPanel(_dockLayout.root, _editorPanelId(document.id));
       if (root != null) {
         _dockLayout = DockLayout(root, autoHiddenPanels: _dockLayout.autoHiddenPanels);
