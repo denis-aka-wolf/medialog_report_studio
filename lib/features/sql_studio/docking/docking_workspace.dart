@@ -13,6 +13,10 @@ class DockingWorkspace extends StatefulWidget {
     required this.onLayoutChanged,
     this.onFloatPanel,
     this.onPanelSelected,
+    this.onClosePanel,
+    this.onNewSql,
+    this.onToggleProperties,
+    this.onToggleSections,
     super.key,
   });
 
@@ -22,6 +26,10 @@ class DockingWorkspace extends StatefulWidget {
   final DockLayoutChanged onLayoutChanged;
   final ValueChanged<String>? onFloatPanel;
   final ValueChanged<String>? onPanelSelected;
+  final ValueChanged<String>? onClosePanel;
+  final VoidCallback? onNewSql;
+  final VoidCallback? onToggleProperties;
+  final VoidCallback? onToggleSections;
 
   @override
   State<DockingWorkspace> createState() => _DockingWorkspaceState();
@@ -165,7 +173,48 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
               ),
             ),
           ),
-          child: PopupMenuButton<String>(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.onToggleProperties != null)
+                IconButton(
+                  tooltip: _layout.panelIds.contains('properties')
+                      ? 'Скрыть свойства'
+                      : 'Показать свойства',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 30, height: 28),
+                  onPressed: widget.onToggleProperties,
+                  icon: Icon(
+                    _layout.panelIds.contains('properties')
+                        ? Icons.view_sidebar
+                        : Icons.view_sidebar_outlined,
+                    size: 17,
+                  ),
+                ),
+              if (widget.onToggleSections != null)
+                IconButton(
+                  tooltip: _layout.panelIds.contains('queryLibrary')
+                      ? 'Скрыть панель разделов'
+                      : 'Показать панель разделов',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 30, height: 28),
+                  onPressed: widget.onToggleSections,
+                  icon: Icon(
+                    _layout.panelIds.contains('queryLibrary')
+                        ? Icons.menu_open
+                        : Icons.menu,
+                    size: 17,
+                  ),
+                ),
+              if (widget.onNewSql != null)
+                IconButton(
+                  tooltip: 'Новый SQL-запрос',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 30, height: 28),
+                  onPressed: widget.onNewSql,
+                  icon: const Icon(Icons.add, size: 18),
+                ),
+              PopupMenuButton<String>(
             tooltip: 'Готовые раскладки',
             icon: const Icon(Icons.dashboard_customize_outlined, size: 17),
             onSelected: (value) {
@@ -181,6 +230,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
               PopupMenuItem(value: 'development', child: Text('Разработка')),
               PopupMenuItem(value: 'analytics', child: Text('Аналитика')),
               PopupMenuItem(value: 'explorer', child: Text('Обозреватель')),
+              ),
             ],
           ),
         ),
@@ -475,17 +525,37 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                 right: BorderSide(color: theme.colorScheme.outlineVariant),
               ),
             ),
-            child: Text(
-              widget.titles[id] ?? id,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: selected
-                    ? theme.colorScheme.onSurface
-                    : theme.colorScheme.onSurfaceVariant,
-                fontWeight:
-                    selected ? FontWeight.w700 : FontWeight.w500,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    widget.titles[id] ?? id,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: selected
+                          ? theme.colorScheme.onSurface
+                          : theme.colorScheme.onSurfaceVariant,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (id.startsWith('sqlEditor:') && widget.onClosePanel != null)
+                  InkWell(
+                    onTap: () => widget.onClosePanel!(id),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        Icons.close,
+                        size: 13,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
