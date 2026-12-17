@@ -271,6 +271,16 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
               _dockLayout = DockLayout.defaults();
             }
           }
+          final floatingPanelIds =
+              (preferences['floatingPanelIds'] as List? ?? const [])
+                  .cast<String>();
+          for (final panelId in floatingPanelIds) {
+            _dockLayout = _dockLayout.ensurePanel(
+              panelId,
+              'sqlEditor',
+              DockSide.right,
+            );
+          }
           final sectionName = preferences['section'] as String?;
           _section = _StudioSidebarSection.values.firstWhere(
             (section) => section.name == sectionName,
@@ -379,6 +389,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       'sectionPanelWidth': _sectionPanelWidth,
       'section': _section.name,
       'dockLayout': _dockLayout.encode(),
+      'floatingPanelIds': _floatingPanelLayouts.keys.toList(),
     };
     final encoded = jsonEncode(layout);
     await repository.saveSetting('workspace.preferences', encoded);
