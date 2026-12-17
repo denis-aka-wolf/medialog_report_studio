@@ -275,7 +275,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                     for (final id in tabs.panels)
                       _panelTab(id, id == selected, context),
                     const Spacer(),
-                    if (widget.onFloatPanel != null)
+                    if (widget.onFloatPanel != null && selected == 'properties')
                       IconButton(
                         tooltip: 'Открепить в отдельное окно',
                         visualDensity: VisualDensity.compact,
