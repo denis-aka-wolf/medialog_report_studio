@@ -279,9 +279,18 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                 color: theme.colorScheme.surfaceContainer,
                 child: Row(
                   children: [
-                    for (final id in tabs.panels)
-                      _panelTab(id, id == selected, context),
-                    const Spacer(),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final id in tabs.panels)
+                              _panelTab(id, id == selected, context),
+                          ],
+                        ),
+                      ),
+                    ),
                     if (widget.onFloatPanel != null && selected == 'properties')
                       IconButton(
                         tooltip: 'Открепить в отдельное окно',
