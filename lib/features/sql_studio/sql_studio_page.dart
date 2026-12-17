@@ -13,9 +13,14 @@ import '../../data/models/sql_query_result.dart';
 import '../../data/services/sql_server_connection_service.dart';
 
 class SqlDocumentEdit {
-  const SqlDocumentEdit({required this.sqlText, required this.cursorOffset});
+  const SqlDocumentEdit({
+    required this.sqlText,
+    required this.cursorOffset,
+    required this.scrollOffset,
+  });
   final String sqlText;
   final int cursorOffset;
+  final double scrollOffset;
 }
 
 class SqlExecutionOutcome {
@@ -51,6 +56,7 @@ class SqlStudioPage extends StatefulWidget {
     this.isActive = true,
     this.onBusyChanged,
     this.initialCursorOffset = 0,
+    this.initialScrollOffset = 0,
     this.onDocumentChanged,
     this.onQueryExecuted,
     super.key,
@@ -65,6 +71,7 @@ class SqlStudioPage extends StatefulWidget {
   final bool isActive;
   final ValueChanged<bool>? onBusyChanged;
   final int initialCursorOffset;
+  final double initialScrollOffset;
   final ValueChanged<SqlDocumentEdit>? onDocumentChanged;
   final ValueChanged<SqlExecutionOutcome>? onQueryExecuted;
 
@@ -82,6 +89,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   bool _isChangingDatabase = false;
   SqlQueryResult? _result;
   int? _selectedResultRowIndex;
+  double _editorScrollOffset = 0;
+  bool _restoredEditorScroll = false;
 
   @override
   void initState() {
@@ -95,6 +104,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     _sqlController.selection = TextSelection.collapsed(
       offset: widget.initialCursorOffset.clamp(0, initialText.length).toInt(),
     );
+    _editorScrollOffset = widget.initialScrollOffset;
     _sqlController.addListener(_notifyDocumentChanged);
     if (widget.isConnected && widget.isActive) _loadDatabases();
   }
@@ -106,6 +116,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         cursorOffset: _sqlController.selection.baseOffset
             .clamp(0, _sqlController.text.length)
             .toInt(),
+        scrollOffset: _editorScrollOffset,
       ),
     );
   }
@@ -451,26 +462,58 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           data: CodeThemeData(
             styles: isDark ? monokaiSublimeTheme : githubTheme,
           ),
-          child: CodeField(
-            controller: _sqlController,
-            enabled: widget.isConnected && !_isExecuting,
-            expands: true,
-            minLines: null,
-            maxLines: null,
-            wrap: false,
-            background:
-                isDark ? const Color(0xFF0D1522) : const Color(0xFF172235),
-            padding: const EdgeInsets.all(18),
-            textStyle: const TextStyle(
-              fontFamily: 'Consolas',
-              fontSize: 14,
-              height: 1.5,
-            ),
-            cursorColor: const Color(0xFF60A5FA),
-            gutterStyle: const GutterStyle(
-              showLineNumbers: true,
-              showErrors: true,
-              showFoldingHandles: false,
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (notification) {
+              if (!_restoredEditorScroll &&
+                  widget.initialScrollOffset > 0 &&
+                  notification.metrics.axis == Axis.vertical) {
+                _restoredEditorScroll = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  final scrollContext = notification.context;
+                  if (scrollContext == null) return;
+                  final scrollable = Scrollable.maybeOf(scrollContext);
+                  final position = scrollable?.position;
+                  if (position != null && position.hasContentDimensions) {
+                    position.jumpTo(
+                      widget.initialScrollOffset
+                          .clamp(0.0, position.maxScrollExtent)
+                          .toDouble(),
+                    );
+                  }
+                });
+              }
+              return false;
+            },
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification.metrics.axis == Axis.vertical) {
+                  _editorScrollOffset = notification.metrics.pixels;
+                  _notifyDocumentChanged();
+                }
+                return false;
+              },
+              child: CodeField(
+                controller: _sqlController,
+                enabled: widget.isConnected && !_isExecuting,
+                expands: true,
+                minLines: null,
+                maxLines: null,
+                wrap: false,
+                background:
+                    isDark ? const Color(0xFF0D1522) : const Color(0xFF172235),
+                padding: const EdgeInsets.all(18),
+                textStyle: const TextStyle(
+                  fontFamily: 'Consolas',
+                  fontSize: 14,
+                  height: 1.5,
+                ),
+                cursorColor: const Color(0xFF60A5FA),
+                gutterStyle: const GutterStyle(
+                  showLineNumbers: true,
+                  showErrors: true,
+                  showFoldingHandles: false,
+                ),
+              ),
             ),
           ),
         ),
