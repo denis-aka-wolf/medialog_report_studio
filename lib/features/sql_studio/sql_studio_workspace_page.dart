@@ -4,8 +4,8 @@ import '../../data/services/sql_server_connection_service.dart';
 import 'sql_studio_page.dart';
 
 enum _StudioSidebarSection {
-  database('Обозреватель БД', Icons.account_tree_outlined),
   queries('Библиотека запросов', Icons.code),
+  database('Обозреватель БД', Icons.account_tree_outlined),
   views('Представления', Icons.view_list_outlined),
   pipelines('Конвейеры', Icons.account_tree),
   history('История', Icons.history);
@@ -447,7 +447,7 @@ class _StudioSectionNavigation extends StatelessWidget {
                 : 'Переместить вкладки вправо',
             child: IconButton(
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 32, height: 74),
+              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
               padding: EdgeInsets.zero,
               onPressed: () => onTabsSideChanged(!tabsOnRight),
               icon: Icon(
@@ -462,7 +462,7 @@ class _StudioSectionNavigation extends StatelessWidget {
                 : 'Направление текста: сверху вниз',
             child: IconButton(
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 32, height: 30),
+              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
               padding: EdgeInsets.zero,
               onPressed: () => onTextDirectionChanged(!textBottomToTop),
               icon: Icon(
