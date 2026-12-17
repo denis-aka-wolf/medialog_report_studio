@@ -21,6 +21,7 @@ class SqlStudioPage extends StatefulWidget {
     required this.onDatabaseChanged,
     this.resultsPlacement = SqlResultsPlacement.bottom,
     this.isActive = true,
+    this.onBusyChanged,
     super.key,
   });
 
@@ -31,6 +32,7 @@ class SqlStudioPage extends StatefulWidget {
   final ValueChanged<String> onDatabaseChanged;
   final SqlResultsPlacement resultsPlacement;
   final bool isActive;
+  final ValueChanged<bool>? onBusyChanged;
 
   @override
   State<SqlStudioPage> createState() => _SqlStudioPageState();
@@ -91,6 +93,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       return;
     }
 
+    widget.onBusyChanged?.call(true);
     setState(() {
       _isChangingDatabase = true;
       _error = null;
@@ -107,7 +110,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
-      if (mounted) setState(() => _isChangingDatabase = false);
+      if (mounted) {
+        setState(() => _isChangingDatabase = false);
+        widget.onBusyChanged?.call(false);
+      }
     }
   }
 
@@ -159,6 +165,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       return;
     }
 
+    widget.onBusyChanged?.call(true);
     setState(() {
       _isExecuting = true;
       _error = null;
@@ -178,7 +185,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
-      if (mounted) setState(() => _isExecuting = false);
+      if (mounted) {
+        setState(() => _isExecuting = false);
+        widget.onBusyChanged?.call(false);
+      }
     }
   }
 
