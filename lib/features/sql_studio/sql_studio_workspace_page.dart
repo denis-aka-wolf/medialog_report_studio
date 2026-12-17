@@ -859,6 +859,13 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       if (_activeDocumentId == document.id) {
         final nextIndex = (index - 1).clamp(0, _documents.length - 1).toInt();
         _activeDocumentId = _documents[nextIndex].id;
+        _dockLayout = DockLayout(
+          _activateDockPanel(
+            _dockLayout.root,
+            _editorPanelId(_activeDocumentId),
+          ),
+          autoHiddenPanels: _dockLayout.autoHiddenPanels,
+        );
       }
     });
     await _persistSession();
