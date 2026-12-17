@@ -48,8 +48,8 @@ void main() {
     });
 
     test('a detached panel can be restored into a saved layout', () {
-      final withoutProperties = DockLayout(
-        const DockSplit(
+      const withoutProperties = DockLayout(
+        DockSplit(
           axis: DockAxis.horizontal,
           ratio: .5,
           first: DockTabs(
