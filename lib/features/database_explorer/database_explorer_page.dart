@@ -406,8 +406,8 @@ class _ObjectList extends StatelessWidget {
                   MediaQuery.of(context).size.height -
                       details.globalPosition.dy,
                 ),
-                items: const [
-                  PopupMenuItem(
+                items: [
+                  const PopupMenuItem(
                     value: 'select1000',
                     child: Row(
                       children: [
@@ -417,16 +417,17 @@ class _ObjectList extends StatelessWidget {
                       ],
                     ),
                   ),
-                  PopupMenuItem(
-                    value: 'edit1',
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_outlined, size: 18),
-                        SizedBox(width: 10),
-                        Text('Изменить первые 1'),
-                      ],
+                  if (!type.toUpperCase().contains('VIEW'))
+                    const PopupMenuItem(
+                      value: 'edit1',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined, size: 18),
+                          SizedBox(width: 10),
+                          Text('Изменить первые 1'),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               );
               if (action == null) return;
