@@ -590,11 +590,18 @@ class _ResultGridState extends State<_ResultGrid> {
 
   late List<int> _columnOrder;
   late List<double> _columnWidths;
+  final ScrollController _horizontalScrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _resetColumns();
+  }
+
+  @override
+  void dispose() {
+    _horizontalScrollController.dispose();
+    super.dispose();
   }
 
   @override
@@ -640,7 +647,12 @@ class _ResultGridState extends State<_ResultGrid> {
       ),
       clipBehavior: Clip.antiAlias,
       child: Scrollbar(
+        controller: _horizontalScrollController,
+        thumbVisibility: true,
+        trackVisibility: true,
+        interactive: true,
         child: SingleChildScrollView(
+          controller: _horizontalScrollController,
           scrollDirection: Axis.horizontal,
           child: SingleChildScrollView(
             child: DataTable(
