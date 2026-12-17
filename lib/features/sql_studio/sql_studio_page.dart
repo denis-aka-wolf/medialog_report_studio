@@ -103,6 +103,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   int? _selectedResultRowIndex;
   double _editorScrollOffset = 0;
   bool _restoredEditorScroll = false;
+  bool _hasLoadedDatabases = false;
 
   @override
   void initState() {
@@ -147,7 +148,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     return '';
   }
 
-  Future<void> _loadDatabases() async {
+  Future<void> _loadDatabases({bool force = false}) async {
+    if (_hasLoadedDatabases && !force) return;
     try {
       final currentDatabase = await widget.service.getCurrentDatabase();
       final databases = await widget.service.getDatabases();
@@ -155,6 +157,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       setState(() {
         _currentDatabase = currentDatabase;
         _databases = databases;
+        _hasLoadedDatabases = true;
       });
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -208,12 +211,13 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       _databases = const [];
       _currentDatabase = '';
       _isChangingDatabase = false;
+      _hasLoadedDatabases = false;
     }
     if (widget.queryRequestId != oldWidget.queryRequestId) {
       // The database explorer and SQL Studio share one SQL session. When a
       // query is opened from the explorer, refresh the selector so it reflects
       // the database already active in that session.
-      if (widget.isActive) _loadDatabases();
+      if (widget.isActive) _loadDatabases(force: true);
 
       if (widget.initialQuery != null) {
         _sqlController.value = TextEditingValue(
