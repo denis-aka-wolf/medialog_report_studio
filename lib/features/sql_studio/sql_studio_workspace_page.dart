@@ -1057,7 +1057,9 @@ class _StudioSectionPanel extends StatelessWidget {
         final reservedWidth = dividerWidth +
             (showObjectSidebar ? navigationWidth : 0);
         final availableObjectWidth =
-            (constraints.maxWidth - reservedWidth).clamp(0.0, objectSidebarWidth);
+            (constraints.maxWidth - reservedWidth)
+                .clamp(0.0, objectSidebarWidth)
+                .toDouble();
         return Row(
           mainAxisSize: MainAxisSize.max,
           children: [
