@@ -157,6 +157,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           // Keep the safe defaults if a previous preference payload is invalid.
         }
       }
+      final hasIncomingQuery = widget.initialQuery != null;
       final storedDocuments = await repository.loadDocuments();
       final session = await repository.loadSession();
       final byId = {for (final document in storedDocuments) document.id: document};
@@ -197,9 +198,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         ..addAll(restored.map(_fromStoredDocument));
       _nextRequestId = _documents.length + 1;
       final requestedActive = session?.activeDocumentId;
-      _activeDocumentId = _documents.any((doc) => doc.id == requestedActive)
-          ? requestedActive!
-          : _documents.first.id;
+      _activeDocumentId = hasIncomingQuery
+          ? _documents.first.id
+          : _documents.any((doc) => doc.id == requestedActive)
+              ? requestedActive!
+              : _documents.first.id;
       setState(() => _isRestoring = false);
       await _persistSession();
       await _persistWorkspacePreferences();
