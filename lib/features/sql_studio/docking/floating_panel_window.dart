@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:screen_retriever/legacy.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 class FloatingPanelWindowService {
@@ -25,10 +25,10 @@ class FloatingPanelWindowService {
           'title': title,
           'mainWindowId': mainWindowId,
           'snapshot': snapshot,
-          'left': preferences.getDouble('${key}.left'),
-          'top': preferences.getDouble('${key}.top'),
-          'width': preferences.getDouble('${key}.width') ?? 520,
-          'height': preferences.getDouble('${key}.height') ?? 620,
+          'left': preferences.getDouble('$key.left'),
+          'top': preferences.getDouble('$key.top'),
+          'width': preferences.getDouble('$key.width') ?? 520,
+          'height': preferences.getDouble('$key.height') ?? 620,
         }),
       ),
     );
@@ -121,10 +121,10 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
         final size = await windowManager.getSize();
         final preferences = await SharedPreferences.getInstance();
         final key = 'sql_studio.floating.$_panelId';
-        await preferences.setDouble('${key}.left', position.dx);
-        await preferences.setDouble('${key}.top', position.dy);
-        await preferences.setDouble('${key}.width', size.width);
-        await preferences.setDouble('${key}.height', size.height);
+        await preferences.setDouble('$key.left', position.dx);
+        await preferences.setDouble('$key.top', position.dy);
+        await preferences.setDouble('$key.width', size.width);
+        await preferences.setDouble('$key.height', size.height);
       } catch (_) {
         // The panel can still be returned if bounds persistence fails.
       }
