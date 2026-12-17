@@ -123,6 +123,16 @@ class SqlStudioDatabase extends GeneratedDatabase {
           await customStatement(
             'CREATE INDEX idx_sql_query_history_started ON sql_query_history(started_at DESC)',
           );
+          await customStatement(
+            'CREATE INDEX idx_sql_query_history_document_started '
+            'ON sql_query_history(document_id, started_at DESC)',
+          );
+          await customStatement(
+            'CREATE INDEX idx_sql_favorites_folder ON sql_favorites(folder_id)',
+          );
+          await customStatement(
+            'CREATE INDEX idx_sql_documents_updated ON sql_documents(updated_at DESC)',
+          );
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
