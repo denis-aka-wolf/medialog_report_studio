@@ -209,11 +209,11 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     final split = node as DockSplit;
     final horizontal = split.axis == DockAxis.horizontal;
     final first = Expanded(
-      flex: (split.ratio * 1000).round().clamp(120, 880),
+      flex: (split.ratio * 1000).round().clamp(120, 880).toInt(),
       child: _buildNode(split.first, [...path, 0], context),
     );
     final second = Expanded(
-      flex: ((1 - split.ratio) * 1000).round().clamp(120, 880),
+      flex: ((1 - split.ratio) * 1000).round().clamp(120, 880).toInt(),
       child: _buildNode(split.second, [...path, 1], context),
     );
     final dividerColor = Theme.of(context).colorScheme.outlineVariant;
