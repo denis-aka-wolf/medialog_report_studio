@@ -13,7 +13,6 @@ class DockingWorkspace extends StatefulWidget {
     required this.onLayoutChanged,
     this.onFloatPanel,
     this.onPanelSelected,
-    this.minimumPanelSize = 140,
     super.key,
   });
 
@@ -23,7 +22,6 @@ class DockingWorkspace extends StatefulWidget {
   final DockLayoutChanged onLayoutChanged;
   final ValueChanged<String>? onFloatPanel;
   final ValueChanged<String>? onPanelSelected;
-  final double minimumPanelSize;
 
   @override
   State<DockingWorkspace> createState() => _DockingWorkspaceState();
