@@ -113,7 +113,7 @@ class SqlStudioRepository {
       'openDocumentIds': openDocumentIds,
       'activeDocumentId': activeDocumentId,
     };
-    await saveSetting('workspace.session', _encodeJson(value));
+    await saveSetting('workspace.session', jsonEncode(value));
   }
 
   Future<({List<int> openDocumentIds, int activeDocumentId})?> loadSession() async {
