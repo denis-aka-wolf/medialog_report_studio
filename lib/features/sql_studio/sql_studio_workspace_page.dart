@@ -186,20 +186,26 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   DockLayout _ensureDocumentPanels(DockLayout source) {
     if (_documents.isEmpty) return source;
     final firstId = _editorPanelId(_documents.first.id);
+    final hiddenPanels = source.autoHiddenPanels
+        .map((id) => id == 'sqlEditor' ? firstId : id)
+        .toList();
     var layout = DockLayout(
       _replacePanelId(source.root, 'sqlEditor', firstId),
-      autoHiddenPanels: source.autoHiddenPanels,
+      autoHiddenPanels: hiddenPanels,
     );
-    if (!layout.panelIds.contains(firstId)) {
+    if (!layout.panelIds.contains(firstId) &&
+        !layout.autoHiddenPanels.contains(firstId)) {
       layout = layout.ensurePanel(firstId, 'properties', DockSide.center);
     }
     for (final document in _documents) {
       final editorId = _editorPanelId(document.id);
-      if (!layout.panelIds.contains(editorId)) {
+      if (!layout.panelIds.contains(editorId) &&
+          !layout.autoHiddenPanels.contains(editorId)) {
         layout = layout.ensurePanel(editorId, firstId, DockSide.right);
       }
       final resultId = _resultsPanelId(document.id);
-      if (!layout.panelIds.contains(resultId)) {
+      if (!layout.panelIds.contains(resultId) &&
+          !layout.autoHiddenPanels.contains(resultId)) {
         layout = layout.ensurePanel(resultId, editorId, DockSide.center);
       }
     }
