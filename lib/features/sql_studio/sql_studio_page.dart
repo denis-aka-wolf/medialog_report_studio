@@ -52,6 +52,7 @@ class SqlStudioPage extends StatefulWidget {
     required this.service,
     required this.isConnected,
     required this.initialQuery,
+    this.documentTitle = 'SQL-запрос',
     required this.queryRequestId,
     required this.onDatabaseChanged,
     this.resultsPlacement = SqlResultsPlacement.bottom,
@@ -70,6 +71,7 @@ class SqlStudioPage extends StatefulWidget {
   final SqlServerConnectionService service;
   final bool isConnected;
   final String? initialQuery;
+  final String documentTitle;
   final int queryRequestId;
   final ValueChanged<String> onDatabaseChanged;
   final SqlResultsPlacement resultsPlacement;
@@ -313,20 +315,25 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           children: [
             LayoutBuilder(
               builder: (context, constraints) {
-                final compact = constraints.maxWidth < 560;
                 final narrow = constraints.maxWidth < 390;
+                final titleWidth =
+                    (constraints.maxWidth * 0.28).clamp(100.0, 280.0).toDouble();
                 final databaseWidth =
-                    (constraints.maxWidth * 0.42).clamp(140.0, 250.0);
+                    (constraints.maxWidth * 0.30).clamp(140.0, 250.0).toDouble();
 
                 return Row(
                   children: [
-                    if (!compact)
-                      Text(
-                        'SQL-запрос',
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: titleWidth),
+                      child: Text(
+                        widget.documentTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                       ),
+                    ),
                     if (widget.onRenameDocument != null)
                       IconButton(
                         tooltip: 'Переименовать',
@@ -410,25 +417,23 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                             : const Icon(Icons.play_arrow),
                       )
                     else
-                      Flexible(
-                        child: FilledButton.icon(
-                          onPressed: !widget.isConnected || _isExecuting || widget.service.isBusy
-                              ? null
-                              : _execute,
-                          icon: _isExecuting
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.play_arrow),
-                          label: Text(
-                            _isExecuting ? 'Выполнение...' : 'Выполнить (F5)',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                      FilledButton.icon(
+                        onPressed: !widget.isConnected || _isExecuting || widget.service.isBusy
+                            ? null
+                            : _execute,
+                        icon: _isExecuting
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.play_arrow),
+                        label: Text(
+                          _isExecuting ? 'Выполнение...' : 'Выполнить (F5)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                   ],
