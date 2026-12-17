@@ -99,10 +99,6 @@ class DockSplit extends DockNode {
 }
 
 class DockLayout {
-  const DockLayout(this.root);
-
-  final DockNode root;
-
   factory DockLayout.development() => DockLayout.defaults();
 
   factory DockLayout.analytics() => const DockLayout(
