@@ -30,6 +30,9 @@ class DockingWorkspace extends StatefulWidget {
 class _DockingWorkspaceState extends State<DockingWorkspace> {
   late DockLayout _layout;
   final Set<String> _autoHidden = {};
+  String? _previewPathKey;
+  double? _previewRatio;
+  double _dragExtent = 0;
 
   @override
   void initState() {
@@ -215,43 +218,82 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     if (node is DockTabs) return _buildTabs(node, context);
     final split = node as DockSplit;
     final horizontal = split.axis == DockAxis.horizontal;
+    final pathKey = path.join('.');
+    final ratio = _previewPathKey == pathKey && _previewRatio != null
+        ? _previewRatio!
+        : split.ratio;
     final first = Expanded(
-      flex: (split.ratio * 1000).round().clamp(120, 880).toInt(),
+      flex: (ratio * 10000).round(),
       child: _buildNode(split.first, [...path, 0], context),
     );
     final second = Expanded(
-      flex: ((1 - split.ratio) * 1000).round().clamp(120, 880).toInt(),
+      flex: ((1 - ratio) * 10000).round(),
       child: _buildNode(split.second, [...path, 1], context),
     );
     final dividerColor = Theme.of(context).colorScheme.outlineVariant;
-    final divider = MouseRegion(
-      cursor: horizontal
-          ? SystemMouseCursors.resizeColumn
-          : SystemMouseCursors.resizeRow,
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onPanUpdate: (details) {
-          final box = context.findRenderObject() as RenderBox?;
-          if (box == null || !box.hasSize) return;
-          final extent = horizontal ? box.size.width : box.size.height;
-          if (extent <= 0) return;
-          final delta = horizontal ? details.delta.dx : details.delta.dy;
-          final next = (split.ratio + delta / extent).clamp(.12, .88);
-          _commit(DockLayout(_updateRatio(_layout.root, path, 0, next)));
-        },
-        child: Center(
-          child: Container(
-            width: horizontal ? 5 : double.infinity,
-            height: horizontal ? double.infinity : 5,
-            color: dividerColor.withValues(alpha: .55),
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final extent = horizontal ? constraints.maxWidth : constraints.maxHeight;
+        final divider = MouseRegion(
+          cursor: horizontal
+              ? SystemMouseCursors.resizeColumn
+              : SystemMouseCursors.resizeRow,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onPanStart: (_) {
+              _dragExtent = extent;
+              _previewPathKey = pathKey;
+              _previewRatio = split.ratio;
+            },
+            onPanUpdate: (details) {
+              if (_dragExtent <= 0 || _previewRatio == null) return;
+              final delta = horizontal ? details.delta.dx : details.delta.dy;
+              setState(() {
+                _previewRatio = (_previewRatio! + delta / _dragExtent)
+                    .clamp(.08, .92)
+                    .toDouble();
+              });
+            },
+            onPanEnd: (_) {
+              final nextRatio = _previewRatio;
+              if (nextRatio != null) {
+                final next = _updateRatio(_layout.root, path, 0, nextRatio);
+                _previewPathKey = null;
+                _previewRatio = null;
+                _dragExtent = 0;
+                _commit(DockLayout(next));
+              }
+            },
+            onPanCancel: () {
+              setState(() {
+                _previewPathKey = null;
+                _previewRatio = null;
+                _dragExtent = 0;
+              });
+            },
+            child: Center(
+              child: Container(
+                width: horizontal ? 5 : double.infinity,
+                height: horizontal ? double.infinity : 5,
+                color: dividerColor.withValues(alpha: .55),
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+
+        if (horizontal) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [first, SizedBox(width: 5, child: divider), second],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [first, SizedBox(height: 5, child: divider), second],
+        );
+      },
     );
-    if (horizontal) {
-      return Row(children: [first, SizedBox(width: 5, child: divider), second]);
-    }
-    return Column(children: [first, SizedBox(height: 5, child: divider), second]);
   }
 
   Widget _buildTabs(DockTabs tabs, BuildContext context) {
