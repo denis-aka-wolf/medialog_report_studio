@@ -106,6 +106,26 @@ class _OdbcCursorImpl implements OdbcCursor {
   Pointer<SQLLEN> pColumnValueLength = calloc<SQLLEN>();
   Pointer<Void> buf = calloc.allocate(defaultBufferSize);
 
+  int _readColumnData({
+    required int columnIndex,
+    required String columnName,
+    required int? sqlType,
+    required String cType,
+    required int Function() read,
+  }) {
+    try {
+      return read();
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        Exception(
+          'SQLGetData failed: column=$columnIndex name=$columnName '
+          'sqlType=$sqlType cType=$cType; $error',
+        ),
+        stackTrace,
+      );
+    }
+  }
+
   @override
   Future<void> close() async {
     _close();
@@ -152,21 +172,25 @@ class _OdbcCursorImpl implements OdbcCursor {
       final columnType = columnTypes[columnName];
 
       if (columnType == SQL_BIT) {
-        print('[dart_odbc TRACE] SQLGetData start: column=$i name=$columnName sqlType=$columnType cType=SQL_C_BIT');
-        tryOdbc(
-          sql.SQLGetData(
-            hStmt,
-            i,
-            SQL_C_BIT,
-            buf.cast(),
-            sizeOf<Uint8>(),
-            pColumnValueLength,
+        _readColumnData(
+          columnIndex: i,
+          columnName: columnName,
+          sqlType: columnType,
+          cType: 'SQL_C_BIT',
+          read: () => tryOdbc(
+            sql.SQLGetData(
+              hStmt,
+              i,
+              SQL_C_BIT,
+              buf.cast(),
+              sizeOf<Uint8>(),
+              pColumnValueLength,
+            ),
+            handle: hStmt,
+            onException: FetchException(),
+            beforeThrow: _close,
           ),
-          handle: hStmt,
-          onException: FetchException(),
-          beforeThrow: _close,
         );
-        print('[dart_odbc TRACE] SQLGetData completed: column=$i name=$columnName indicator=${pColumnValueLength.value}');
 
         if (pColumnValueLength.value == SQL_NULL_DATA) {
           row[columnName] = null;
@@ -178,21 +202,25 @@ class _OdbcCursorImpl implements OdbcCursor {
         final collected = <int>[];
 
         while (true) {
-          print('[dart_odbc TRACE] SQLGetData start: column=$i name=$columnName sqlType=$columnType cType=SQL_C_BINARY');
-          final status = tryOdbc(
-            sql.SQLGetData(
-              hStmt,
-              i,
-              SQL_C_BINARY,
-              buf.cast(),
-              defaultBufferSize,
-              pColumnValueLength,
+          final status = _readColumnData(
+            columnIndex: i,
+            columnName: columnName,
+            sqlType: columnType,
+            cType: 'SQL_C_BINARY',
+            read: () => tryOdbc(
+              sql.SQLGetData(
+                hStmt,
+                i,
+                SQL_C_BINARY,
+                buf.cast(),
+                defaultBufferSize,
+                pColumnValueLength,
+              ),
+              handle: hStmt,
+              onException: FetchException(),
+              beforeThrow: _close,
             ),
-            handle: hStmt,
-            onException: FetchException(),
-            beforeThrow: _close,
           );
-          print('[dart_odbc TRACE] SQLGetData completed: column=$i name=$columnName status=$status indicator=${pColumnValueLength.value}');
 
           if (pColumnValueLength.value == SQL_NULL_DATA) {
             // null column
@@ -226,21 +254,25 @@ class _OdbcCursorImpl implements OdbcCursor {
         final bufBytes = unitBuf * sizeOf<Uint16>();
 
         while (true) {
-          print('[dart_odbc TRACE] SQLGetData start: column=$i name=$columnName sqlType=$columnType cType=SQL_WCHAR');
-          final status = tryOdbc(
-            sql.SQLGetData(
-              hStmt,
-              i,
-              SQL_WCHAR,
-              buf.cast(),
-              bufBytes,
-              pColumnValueLength,
+          final status = _readColumnData(
+            columnIndex: i,
+            columnName: columnName,
+            sqlType: columnType,
+            cType: 'SQL_WCHAR',
+            read: () => tryOdbc(
+              sql.SQLGetData(
+                hStmt,
+                i,
+                SQL_WCHAR,
+                buf.cast(),
+                bufBytes,
+                pColumnValueLength,
+              ),
+              handle: hStmt,
+              onException: FetchException(),
+              beforeThrow: _close,
             ),
-            handle: hStmt,
-            onException: FetchException(),
-            beforeThrow: _close,
           );
-          print('[dart_odbc TRACE] SQLGetData completed: column=$i name=$columnName status=$status indicator=${pColumnValueLength.value}');
 
           if (pColumnValueLength.value == SQL_NULL_DATA) {
             // null column
