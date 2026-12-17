@@ -160,16 +160,31 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     return node;
   }
 
+  String? _selectedEditorPanelId(DockNode node) {
+    if (node is DockTabs) {
+      final selected = node.selectedPanel;
+      if (selected.startsWith('sqlEditor:')) return selected;
+      for (final panelId in node.panels) {
+        if (panelId.startsWith('sqlEditor:')) return panelId;
+      }
+      return null;
+    }
+    final split = node as DockSplit;
+    return _selectedEditorPanelId(split.first) ??
+        _selectedEditorPanelId(split.second);
+  }
+
   void _registerDocumentPanels(_StudioSqlDocument document) {
     final editorId = _editorPanelId(document.id);
     final firstEditorId = _editorPanelId(_documents.first.id);
+    final selectedEditorId = _selectedEditorPanelId(_dockLayout.root);
+    final targetEditorId = selectedEditorId ??
+        ( _dockLayout.panelIds.contains(firstEditorId)
+            ? firstEditorId
+            : 'sqlEditor');
     var layout = _dockLayout;
     if (!layout.panelIds.contains(editorId)) {
-      layout = layout.ensurePanel(
-        editorId,
-        layout.panelIds.contains(firstEditorId) ? firstEditorId : 'sqlEditor',
-        DockSide.center,
-      );
+      layout = layout.ensurePanel(editorId, targetEditorId, DockSide.center);
     }
     _dockLayout = DockLayout(
       _activateDockPanel(layout.root, editorId),
