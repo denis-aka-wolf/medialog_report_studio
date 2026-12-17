@@ -1342,11 +1342,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             ),
             title: Text(_stringValue(item, 'title'), style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(
-              '${_stringValue(item, 'database_name')} · ${DateTime.fromMillisecondsSinceEpoch(_intValue(item, 'started_at') ?? 0).toLocal()}\n${_stringValue(item, 'sql_text').replaceAll(RegExp(r'\s+'), ' ')}',
+              '${_stringValue(item, 'database_name')} · ${DateTime.fromMillisecondsSinceEpoch(_intValue(item, 'started_at') ?? 0).toLocal()} · ${_intValue(item, 'duration_ms') ?? 0} мс · ${_intValue(item, 'row_count') ?? 0} строк\n${_stringValue(item, 'sql_text').replaceAll(RegExp(r'\s+'), ' ')}${_stringValue(item, 'error_text').isEmpty ? '' : '\nОшибка: ${_stringValue(item, 'error_text')}'}',
               style: const TextStyle(fontSize: 10),
-              maxLines: 2,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
-            ),
+            )
             onTap: () => widget.onOpenSql(_stringValue(item, 'sql_text'), _stringValue(item, 'title')),
           ),
       ],
