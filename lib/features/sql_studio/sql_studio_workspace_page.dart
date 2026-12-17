@@ -75,6 +75,20 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialQuery != null) {
+      _documents[0] = _StudioSqlDocument(
+        id: 1,
+        title: 'Запрос из обозревателя',
+        initialQuery: widget.initialQuery,
+        queryRequestId: widget.queryRequestId,
+      );
+      _lastExplorerRequestId = widget.queryRequestId;
+    }
+  }
+
+  @override
   void didUpdateWidget(covariant SqlStudioWorkspacePage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.queryRequestId != oldWidget.queryRequestId &&
