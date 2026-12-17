@@ -251,7 +251,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
               final delta = horizontal ? details.delta.dx : details.delta.dy;
               setState(() {
                 _previewRatio = (_previewRatio! + delta / _dragExtent)
-                    .clamp(.08, .92)
+                    .clamp(.12, .88)
                     .toDouble();
               });
             },
