@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../database/sql_studio_database.dart';
@@ -118,7 +120,7 @@ class SqlStudioRepository {
     final value = await loadSetting('workspace.session');
     if (value == null) return null;
     try {
-      final decoded = _decodeJson(value) as Map<String, dynamic>;
+      final decoded = jsonDecode(value) as Map<String, dynamic>;
       final ids = (decoded['openDocumentIds'] as List<dynamic>)
           .map((item) => item as int)
           .toList();
@@ -210,24 +212,4 @@ class SqlStudioRepository {
     );
   }
 
-  String _encodeJson(Map<String, Object> value) {
-    return Uri.encodeComponent(value.toString());
-  }
-
-  Object _decodeJson(String value) {
-    // Kept private to avoid making settings parsing part of the public API.
-    return _jsonDecode(Uri.decodeComponent(value));
-  }
-
-  Object _jsonDecode(String value) {
-    // Session payloads are intentionally tiny and represented with JSON.
-    return _JsonCodec.decode(value);
-  }
-}
-
-class _JsonCodec {
-  static Object decode(String value) {
-    // This implementation is replaced by dart:convert at the call site.
-    throw UnsupportedError('Invalid workspace session encoding: $value');
-  }
 }
