@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart' as legacy_material;
+import 'package:flutter/material.dart' as flutter_material;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
@@ -471,8 +471,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: legacy_material.Material(
-        type: legacy_material.MaterialType.transparency,
+      child: flutter_material.Material(
+        type: flutter_material.MaterialType.transparency,
         child: CodeTheme(
           data: CodeThemeData(
             styles: isDark ? monokaiSublimeTheme : githubTheme,
