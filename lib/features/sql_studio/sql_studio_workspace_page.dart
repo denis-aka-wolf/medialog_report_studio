@@ -1314,41 +1314,51 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   Widget _historyList() {
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'all', label: Text('Все')),
-              ButtonSegment(value: 'today', label: Text('Сегодня')),
-              ButtonSegment(value: 'errors', label: Text('Ошибки')),
-            ],
-            selected: {_historyView},
-            onSelectionChanged: (values) {
-              setState(() => _historyView = values.first);
-              _reload();
-            },
-          ),
-        ),
+        _filterTile('Все запуски', Icons.history, _historyView == 'all', () {
+          setState(() => _historyView = 'all');
+          _reload();
+        }),
+        _filterTile('Сегодня', Icons.today_outlined, _historyView == 'today', () {
+          setState(() => _historyView = 'today');
+          _reload();
+        }),
+        _filterTile('Ошибки', Icons.error_outline, _historyView == 'errors', () {
+          setState(() => _historyView = 'errors');
+          _reload();
+        }),
+        const Divider(height: 1),
         if (_history.isEmpty)
           _emptyState('Для выбранного фильтра записей нет.')
         else
           for (final item in _history)
             ListTile(
-            dense: true,
-            leading: Icon(
-              _intValue(item, 'success') == 1 ? Icons.check_circle_outline : Icons.error_outline,
-              size: 17,
-              color: _intValue(item, 'success') == 1 ? Colors.green : Theme.of(context).colorScheme.error,
+              dense: true,
+              leading: Icon(
+                _intValue(item, 'success') == 1
+                    ? Icons.check_circle_outline
+                    : Icons.error_outline,
+                size: 17,
+                color: _intValue(item, 'success') == 1
+                    ? Colors.green
+                    : Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                _stringValue(item, 'title'),
+                style: const TextStyle(fontSize: 12),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                '${_stringValue(item, 'database_name')} · ${DateTime.fromMillisecondsSinceEpoch(_intValue(item, 'started_at') ?? 0).toLocal()} · ${_intValue(item, 'duration_ms') ?? 0} мс · ${_intValue(item, 'row_count') ?? 0} строк\\n${_stringValue(item, 'sql_text').replaceAll(RegExp(r'\\s+'), ' ')}${_stringValue(item, 'error_text').isEmpty ? '' : '\\nОшибка: ${_stringValue(item, 'error_text')}'}',
+                style: const TextStyle(fontSize: 10),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: () => widget.onOpenSql(
+                _stringValue(item, 'sql_text'),
+                _stringValue(item, 'title'),
+              ),
             ),
-            title: Text(_stringValue(item, 'title'), style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              '${_stringValue(item, 'database_name')} · ${DateTime.fromMillisecondsSinceEpoch(_intValue(item, 'started_at') ?? 0).toLocal()} · ${_intValue(item, 'duration_ms') ?? 0} мс · ${_intValue(item, 'row_count') ?? 0} строк\n${_stringValue(item, 'sql_text').replaceAll(RegExp(r'\s+'), ' ')}${_stringValue(item, 'error_text').isEmpty ? '' : '\nОшибка: ${_stringValue(item, 'error_text')}'}',
-              style: const TextStyle(fontSize: 10),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () => widget.onOpenSql(_stringValue(item, 'sql_text'), _stringValue(item, 'title')),
-          ),
       ],
     );
   }
