@@ -117,13 +117,13 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   void _handleServiceBusyChanged() {
     if (!mounted) return;
     setState(() {
-      _isBusy = widget.service.isBusy ||
-          _documents.any((document) => document.isExecuting);
       if (!widget.service.isBusy) {
         for (var index = 0; index < _documents.length; index++) {
           _documents[index] = _documents[index].copyWith(isExecuting: false);
         }
       }
+      _isBusy = widget.service.isBusy ||
+          _documents.any((document) => document.isExecuting);
     });
   }
 
