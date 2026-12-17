@@ -978,23 +978,23 @@ class _SqlResultsPanelState extends State<SqlResultsPanel> {
       final text = value == null
           ? 'NULL'
           : value is List<int>
-              ? '<binary: ${value.length} bytes>'
+              ? '<binary: ' + value.length.toString() + ' bytes>'
               : value.toString();
       return text
-          .replaceAll('\\r\\n', ' ')
-          .replaceAll('\\n', ' ')
-          .replaceAll('\\r', ' ')
-          .replaceAll('\\t', ' ');
+          .replaceAll('\r\n', ' ')
+          .replaceAll('\n', ' ')
+          .replaceAll('\r', ' ')
+          .replaceAll('\t', ' ');
     }
     final lines = <String>[];
-    if (includeHeaders) lines.add(result.columns.map(cell).join('\\t'));
+    if (includeHeaders) lines.add(result.columns.map(cell).join('\t'));
     for (final row in result.rows) {
-      lines.add(result.columns.map((column) => cell(row[column])).join('\\t'));
+      lines.add(result.columns.map((column) => cell(row[column])).join('\t'));
     }
-    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Скопировано строк: ${result.rows.length}.')),
+      SnackBar(content: Text('Скопировано строк: ' + result.rows.length.toString() + '.')),
     );
   }
 
