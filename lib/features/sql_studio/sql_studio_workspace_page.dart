@@ -456,7 +456,7 @@ class _StudioSectionTab extends StatelessWidget {
   final bool textBottomToTop;
   final VoidCallback onTap;
 
-  static const double _tabLength = 112;
+  static const double _tabLength = 148;
 
   @override
   Widget build(BuildContext context) {
@@ -494,14 +494,21 @@ class _StudioSectionTab extends StatelessWidget {
                       color: selected ? scheme.primary : scheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      section.title,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11,
-                        letterSpacing: 0.1,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                    Expanded(
+                      child: Text(
+                        section.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 11,
+                          letterSpacing: 0.1,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],
