@@ -569,7 +569,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   }
 }
 
-class _ResultGrid extends StatelessWidget {
+class _ResultGrid extends StatefulWidget {
   const _ResultGrid({
     required this.result,
     required this.selectedRowIndex,
@@ -581,11 +581,61 @@ class _ResultGrid extends StatelessWidget {
   final ValueChanged<int> onRowSelected;
 
   @override
+  State<_ResultGrid> createState() => _ResultGridState();
+}
+
+class _ResultGridState extends State<_ResultGrid> {
+  static const double _minColumnWidth = 80;
+  static const double _maxColumnWidth = 600;
+
+  late List<int> _columnOrder;
+  late List<double> _columnWidths;
+
+  @override
+  void initState() {
+    super.initState();
+    _resetColumns();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ResultGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.result.columns.join('\u0000') !=
+        widget.result.columns.join('\u0000')) {
+      _resetColumns();
+    }
+  }
+
+  void _resetColumns() {
+    _columnOrder = List<int>.generate(widget.result.columns.length, (i) => i);
+    _columnWidths = List<double>.filled(widget.result.columns.length, 180);
+  }
+
+  void _resizeColumn(int columnIndex, double delta) {
+    setState(() {
+      _columnWidths[columnIndex] = (_columnWidths[columnIndex] + delta)
+          .clamp(_minColumnWidth, _maxColumnWidth)
+          .toDouble();
+    });
+  }
+
+  void _moveColumn(int from, int to) {
+    if (from == to) return;
+    setState(() {
+      final moved = _columnOrder.removeAt(_columnOrder.indexOf(from));
+      _columnOrder.insert(_columnOrder.indexOf(to), moved);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        color: scheme.surface,
+        border: Border.all(color: scheme.outlineVariant),
         borderRadius: BorderRadius.circular(8),
       ),
       clipBehavior: Clip.antiAlias,
@@ -595,39 +645,48 @@ class _ResultGrid extends StatelessWidget {
           child: SingleChildScrollView(
             child: DataTable(
               headingRowColor: WidgetStateProperty.all(
-                Theme.of(context).colorScheme.surfaceContainerHigh,
+                scheme.surfaceContainerHigh,
               ),
               headingRowHeight: 40,
               dataRowMinHeight: 36,
               dataRowMaxHeight: 56,
-              columnSpacing: 24,
+              horizontalMargin: 8,
+              columnSpacing: 0,
               showCheckboxColumn: false,
               columns: [
-                for (final column in result.columns)
+                for (final columnIndex in _columnOrder)
                   DataColumn(
-                    label: Text(
-                      column,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                    ),
+                    label: _buildHeader(context, columnIndex),
                   ),
               ],
               rows: [
-                for (var index = 0; index < result.rows.length; index++)
+                for (var rowIndex = 0;
+                    rowIndex < widget.result.rows.length;
+                    rowIndex++)
                   DataRow(
-                    selected: selectedRowIndex == index,
-                    onSelectChanged: (_) => onRowSelected(index),
+                    selected: widget.selectedRowIndex == rowIndex,
+                    onSelectChanged: (_) => widget.onRowSelected(rowIndex),
                     cells: [
-                      for (final column in result.columns)
+                      for (final columnIndex in _columnOrder)
                         DataCell(
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 320),
-                            child: SelectableText(
-                              _displayValue(result.rows[index][column]),
-                              maxLines: 2,
-                              style: const TextStyle(fontSize: 12),
+                          SizedBox(
+                            width: _columnWidths[columnIndex],
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: SelectableText(
+                                  _displayValue(
+                                    widget.result.rows[rowIndex]
+                                        [widget.result.columns[columnIndex]],
+                                  ),
+                                  maxLines: 2,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -635,6 +694,109 @@ class _ResultGrid extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, int columnIndex) {
+    final scheme = Theme.of(context).colorScheme;
+    final header = SizedBox(
+      width: _columnWidths[columnIndex],
+      height: 40,
+      child: Row(
+        children: [
+          Expanded(
+            child: Draggable<int>(
+              data: columnIndex,
+              maxSimultaneousDrags: 1,
+              feedback: Material(
+                elevation: 6,
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  child: Text(
+                    widget.result.columns[columnIndex],
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+              childWhenDragging: Opacity(
+                opacity: 0.35,
+                child: _headerTitle(columnIndex),
+              ),
+              child: _headerTitle(columnIndex),
+            ),
+          ),
+          Tooltip(
+            message: 'Изменить ширину',
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragUpdate: (details) =>
+                  _resizeColumn(columnIndex, details.delta.dx),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.resizeColumn,
+                child: Container(
+                  width: 8,
+                  height: 30,
+                  alignment: Alignment.center,
+                  child: Container(
+                    width: 2,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return DragTarget<int>(
+      onWillAcceptWithDetails: (details) => details.data != columnIndex,
+      onAcceptWithDetails: (details) =>
+          _moveColumn(details.data, columnIndex),
+      builder: (context, candidates, rejected) => AnimatedContainer(
+        duration: const Duration(milliseconds: 100),
+        decoration: BoxDecoration(
+          color: candidates.isNotEmpty
+              ? scheme.primaryContainer
+              : Colors.transparent,
+          border: candidates.isNotEmpty
+              ? Border(
+                  left: BorderSide(color: scheme.primary, width: 2),
+                )
+              : null,
+        ),
+        child: header,
+      ),
+    );
+  }
+
+  Widget _headerTitle(int columnIndex) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Text(
+          widget.result.columns[columnIndex],
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
           ),
         ),
       ),
