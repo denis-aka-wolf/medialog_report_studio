@@ -199,7 +199,7 @@ class SqlServerConnectionService {
     );
   }
 
-  Future<void> switchDatabase(String database) {
+  Future<String> switchDatabase(String database) {
     return _runExclusive(() async {
       final name = database.trim();
       if (name.isEmpty) {
@@ -211,6 +211,8 @@ class SqlServerConnectionService {
       }
       final escapedName = name.replaceAll(']', ']]');
       await _executeRaw('USE [$escapedName]');
+      final rows = await _executeRaw('SELECT DB_NAME() AS database_name');
+      return rows.isEmpty ? '' : _stringValue(rows.first['database_name']);
     });
   }
 
