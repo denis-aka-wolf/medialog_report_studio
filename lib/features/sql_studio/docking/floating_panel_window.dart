@@ -83,17 +83,21 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
   }
 
   Future<void> _registerSnapshotHandler() async {
-    final controller = await WindowController.fromCurrentEngine();
-    await controller.setWindowMethodHandler((call) async {
-      if (call.method == 'updateSnapshot') {
-        final next = Map<String, dynamic>.from(
-          call.arguments as Map? ?? const {},
-        );
-        if (mounted) setState(() => _snapshot = next);
-        return true;
-      }
-      return null;
-    });
+    try {
+      final controller = await WindowController.fromCurrentEngine();
+      await controller.setWindowMethodHandler((call) async {
+        if (call.method == 'updateSnapshot') {
+          final next = Map<String, dynamic>.from(
+            call.arguments as Map? ?? const {},
+          );
+          if (mounted) setState(() => _snapshot = next);
+          return true;
+        }
+        return null;
+      });
+    } catch (_) {
+      // The window remains usable with its initial snapshot.
+    }
   }
 
   @override
