@@ -188,11 +188,11 @@ class SqlServerConnectionService {
     final params = <dynamic>[];
 
     if (schema != null && schema.isNotEmpty) {
-      filters.add('TABLE_SCHEMA = ?');
+      filters.add('s.name = ?');
       params.add(schema);
     }
     if (tableName != null && tableName.isNotEmpty) {
-      filters.add('TABLE_NAME LIKE ?');
+      filters.add('o.name LIKE ?');
       params.add('%$tableName%');
     }
 
