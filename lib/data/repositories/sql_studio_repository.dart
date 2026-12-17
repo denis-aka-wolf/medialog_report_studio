@@ -297,23 +297,48 @@ class SqlStudioRepository {
     return rows.map((row) => row.data).toList();
   }
 
-  Future<int> addFavorite({
+  Future<bool> toggleFavorite({
     required String title,
     required String sqlText,
     int? folderId,
-  }) {
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    return database.customInsert(
-      'INSERT INTO sql_favorites(title, sql_text, folder_id, created_at, updated_at) '
-      'VALUES (?, ?, ?, ?, ?)',
+  }) async {
+    return database.transaction(() async {
+      final existing = await database.customSelect(
+        'SELECT id FROM sql_favorites WHERE title = ? AND sql_text = ?',
+        variables: [
+          Variable.withString(title),
+          Variable.withString(sqlText),
+        ],
+      ).get();
+      if (existing.isNotEmpty) {
+        await database.customStatement(
+          'DELETE FROM sql_favorites WHERE title = ? AND sql_text = ?',
+          [title, sqlText],
+        );
+        return false;
+      }
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      await database.customStatement(
+        'INSERT INTO sql_favorites(title, sql_text, folder_id, created_at, updated_at) '
+        'VALUES (?, ?, ?, ?, ?)',
+        [title, sqlText, folderId, timestamp, timestamp],
+      );
+      return true;
+    });
+  }
+
+  Future<bool> isFavorite({
+    required String title,
+    required String sqlText,
+  }) async {
+    final rows = await database.customSelect(
+      'SELECT 1 FROM sql_favorites WHERE title = ? AND sql_text = ? LIMIT 1',
       variables: [
         Variable.withString(title),
         Variable.withString(sqlText),
-        Variable<int>(folderId),
-        Variable.withInt(timestamp),
-        Variable.withInt(timestamp),
       ],
-    );
+    ).get();
+    return rows.isNotEmpty;
   }
 
   Future<List<Map<String, dynamic>>> loadFavorites({
@@ -335,7 +360,9 @@ class SqlStudioRepository {
     }
     final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
     final rows = await database.customSelect(
-      'SELECT * FROM sql_favorites $where ORDER BY updated_at DESC',
+      'SELECT MIN(id) AS id, title, sql_text, MAX(folder_id) AS folder_id, '
+      'MAX(created_at) AS created_at, MAX(updated_at) AS updated_at '
+      'FROM sql_favorites $where GROUP BY title, sql_text ORDER BY MAX(updated_at) DESC',
       variables: variables,
     ).get();
     return rows.map((row) => row.data).toList();
