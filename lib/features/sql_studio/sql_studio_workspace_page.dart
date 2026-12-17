@@ -267,6 +267,16 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     }
   }
 
+  Future<void> _closeFloatingPanelWindow(
+    WindowController controller,
+  ) async {
+    try {
+      await controller.invokeMethod('closeFloatingPanel');
+    } catch (_) {
+      // The child window may already be closing.
+    }
+  }
+
   void _restoreFloatingPanel(String panelId) {
     final previous = _floatingPanelLayouts.remove(panelId);
     if (!mounted || previous == null) return;
@@ -728,6 +738,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   @override
   void dispose() {
     widget.service.busyListenable.removeListener(_handleServiceBusyChanged);
+    for (final controller in _floatingWindowControllers.values) {
+      unawaited(_closeFloatingPanelWindow(controller));
+    }
     _saveDebounce?.cancel();
     _preferencesDebounce?.cancel();
     unawaited(_flushPendingSaves());
