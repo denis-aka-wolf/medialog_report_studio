@@ -358,14 +358,20 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
               Expanded(
                 child: Stack(
                   children: [
-                    Positioned.fill(
-                      child: panelBuilder == null
-                          ? Center(child: Text('Панель недоступна: $selected'))
-                          : KeyedSubtree(
-                              key: ValueKey(selected),
-                              child: panelBuilder(context),
+                    for (final panelId in tabs.panels)
+                      Positioned.fill(
+                        child: Offstage(
+                          offstage: panelId != selected,
+                          child: TickerMode(
+                            enabled: panelId == selected,
+                            child: KeyedSubtree(
+                              key: ValueKey(panelId),
+                              child: widget.panels[panelId]?.call(context) ??
+                                  Center(child: Text('Панель недоступна: $panelId')),
                             ),
-                    ),
+                          ),
+                        ),
+                      ),
                     if (candidates.isNotEmpty)
                       Positioned.fill(
                         child: IgnorePointer(
