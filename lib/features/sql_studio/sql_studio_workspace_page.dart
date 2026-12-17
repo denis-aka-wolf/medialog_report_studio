@@ -209,14 +209,15 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         layout = layout.ensurePanel(resultId, editorId, DockSide.center);
       }
     }
-    return DockLayout(
-      _activateDockPanel(layout.root, firstId),
-      autoHiddenPanels: layout.autoHiddenPanels,
-    );
+    return layout;
   }
 
   void _migrateDocumentPanels() {
-    _dockLayout = _ensureDocumentPanels(_dockLayout);
+    final layout = _ensureDocumentPanels(_dockLayout);
+    _dockLayout = DockLayout(
+      _activateDockPanel(layout.root, _editorPanelId(_activeDocumentId)),
+      autoHiddenPanels: layout.autoHiddenPanels,
+    );
   }
 
   @override
