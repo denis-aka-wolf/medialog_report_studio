@@ -61,6 +61,8 @@ class SqlStudioPage extends StatefulWidget {
     this.initialScrollOffset = 0,
     this.onDocumentChanged,
     this.onQueryExecuted,
+    this.onRenameDocument,
+    this.onFavorite,
     super.key,
   });
 
@@ -76,6 +78,8 @@ class SqlStudioPage extends StatefulWidget {
   final double initialScrollOffset;
   final ValueChanged<SqlDocumentEdit>? onDocumentChanged;
   final Future<void> Function(SqlExecutionOutcome outcome)? onQueryExecuted;
+  final VoidCallback? onRenameDocument;
+  final Future<void> Function()? onFavorite;
 
   @override
   State<SqlStudioPage> createState() => _SqlStudioPageState();
@@ -320,6 +324,18 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
+                      ),
+                    if (!compact && widget.onRenameDocument != null)
+                      TextButton(
+                        onPressed: widget.onRenameDocument,
+                        child: const Text('Переименовать'),
+                      ),
+                    if (!compact && widget.onFavorite != null)
+                      IconButton(
+                        tooltip: 'Добавить в избранное',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: widget.onFavorite,
+                        icon: const Icon(Icons.star_outline, size: 19),
                       ),
                     if (!compact) const Spacer(),
                     SizedBox(
