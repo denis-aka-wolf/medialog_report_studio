@@ -212,6 +212,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       _scheduleWorkspacePreferencesSave();
       // Keep a strong reference to the native window for its lifetime.
       _floatingWindowControllers[panelId] = controller;
+      _refreshFloatingPanelSnapshot();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -241,6 +242,22 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     _scheduleWorkspacePreferencesSave();
   }
 
+  void _refreshFloatingPanelSnapshot() {
+    final controller = _floatingWindowControllers['properties'];
+    if (controller == null) return;
+    final matches = _documents.where((item) => item.id == _activeDocumentId);
+    final document = matches.isEmpty ? null : matches.first;
+    unawaited(
+      controller.invokeMethod('updateSnapshot', {
+        'panelTitle': 'Свойства',
+        'documentTitle': document?.title ?? 'Не выбран',
+        'isConnected': widget.isConnected,
+        'section': _section.title,
+        'sqlLength': document?.initialQuery?.length ?? 0,
+      }),
+    );
+  }
+
   void _restoreFloatingPanel(String panelId) {
     final previous = _floatingPanelLayouts.remove(panelId);
     if (!mounted || previous == null) return;
@@ -262,6 +279,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       _isBusy = widget.service.isBusy ||
           _documents.any((document) => document.isExecuting);
     });
+    _refreshFloatingPanelSnapshot();
   }
 
   Future<void> _restoreWorkspace() async {
@@ -451,6 +469,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       isDirty: true,
     );
     if (mounted) setState(() {});
+    _refreshFloatingPanelSnapshot();
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 650), () {
       unawaited(_flushPendingSaves());
@@ -489,6 +508,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       _isBusy = widget.service.isBusy ||
           _documents.any((document) => document.isExecuting);
     });
+    _refreshFloatingPanelSnapshot();
   }
 
   Future<void> _handleQueryExecuted(
@@ -788,6 +808,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                         _addDocument(sql: sql, title: title),
                     onSectionChanged: (section) {
                       setState(() => _section = section);
+                      _refreshFloatingPanelSnapshot();
                       unawaited(_persistWorkspacePreferences());
                     },
                     onTabsSideChanged: (onRight) {
@@ -849,6 +870,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                     onSelected: () {
                                       setState(() =>
                                           _activeDocumentId = document.id);
+                                      _refreshFloatingPanelSnapshot();
                                       unawaited(_flushPendingSaves());
                                       unawaited(_persistSession());
                                     },
