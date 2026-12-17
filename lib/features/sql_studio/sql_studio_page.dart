@@ -318,8 +318,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       ),
                 ),
                 const Spacer(),
-                if (_result != null && _result!.rows.isNotEmpty)
+                if (_result != null && _result!.rows.isNotEmpty) ...[
                   _buildCopyMenu(context),
+                  const SizedBox(width: 8),
+                ],
                 if (_result != null)
                   Text(
                     '${_result!.rows.length}${_result!.truncated ? '+' : ''} строк · '
