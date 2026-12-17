@@ -39,9 +39,15 @@ Future<void> main(List<String> args) async {
       WindowOptions(
         size: Size(width, height),
         minimumSize: const Size(360, 280),
-        center: true,
+        center: floatingArguments['left'] == null ||
+            floatingArguments['top'] == null,
       ),
       () async {
+        final left = floatingArguments['left'];
+        final top = floatingArguments['top'];
+        if (left is num && top is num) {
+          await windowManager.setPosition(Offset(left.toDouble(), top.toDouble()));
+        }
         await windowManager.show();
         await windowManager.focus();
       },
