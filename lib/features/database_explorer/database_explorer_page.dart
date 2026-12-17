@@ -106,8 +106,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     });
 
     try {
-      await widget.service.switchDatabase(database);
-      final currentDatabase = await widget.service.getCurrentDatabase();
+      final currentDatabase = await widget.service.switchDatabase(database);
 
       if (!mounted) return;
       setState(() {

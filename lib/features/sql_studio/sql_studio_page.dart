@@ -12,6 +12,34 @@ import '../../shared/widgets/copyable_error_panel.dart';
 import '../../data/models/sql_query_result.dart';
 import '../../data/services/sql_server_connection_service.dart';
 
+class SqlDocumentEdit {
+  const SqlDocumentEdit({
+    required this.sqlText,
+    required this.cursorOffset,
+    required this.scrollOffset,
+  });
+  final String sqlText;
+  final int cursorOffset;
+  final double scrollOffset;
+}
+
+class SqlExecutionOutcome {
+  const SqlExecutionOutcome({
+    required this.sqlText,
+    required this.startedAt,
+    required this.durationMs,
+    this.result,
+    this.error,
+    this.databaseName = '',
+  });
+  final String sqlText;
+  final DateTime startedAt;
+  final int durationMs;
+  final SqlQueryResult? result;
+  final String? error;
+  final String databaseName;
+}
+
 enum SqlResultsPlacement {
   bottom,
   right,
@@ -27,6 +55,10 @@ class SqlStudioPage extends StatefulWidget {
     this.resultsPlacement = SqlResultsPlacement.bottom,
     this.isActive = true,
     this.onBusyChanged,
+    this.initialCursorOffset = 0,
+    this.initialScrollOffset = 0,
+    this.onDocumentChanged,
+    this.onQueryExecuted,
     super.key,
   });
 
@@ -38,6 +70,10 @@ class SqlStudioPage extends StatefulWidget {
   final SqlResultsPlacement resultsPlacement;
   final bool isActive;
   final ValueChanged<bool>? onBusyChanged;
+  final int initialCursorOffset;
+  final double initialScrollOffset;
+  final ValueChanged<SqlDocumentEdit>? onDocumentChanged;
+  final Future<void> Function(SqlExecutionOutcome outcome)? onQueryExecuted;
 
   @override
   State<SqlStudioPage> createState() => _SqlStudioPageState();
@@ -53,19 +89,41 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   bool _isChangingDatabase = false;
   SqlQueryResult? _result;
   int? _selectedResultRowIndex;
+  double _editorScrollOffset = 0;
+  bool _restoredEditorScroll = false;
 
   @override
   void initState() {
     super.initState();
-    _sqlController = CodeController(
-      text: widget.initialQuery ??
-          'SELECT\n'
-              '    @@SERVERNAME AS ServerName,\n'
-              '    DB_NAME() AS DatabaseName,\n'
-              '    SUSER_SNAME() AS LoginName;',
-      language: sql,
+    final initialText = widget.initialQuery ??
+        'SELECT\n'
+            '    @@SERVERNAME AS ServerName,\n'
+            '    DB_NAME() AS DatabaseName,\n'
+            '    SUSER_SNAME() AS LoginName;';
+    _sqlController = CodeController(text: initialText, language: sql);
+    _sqlController.selection = TextSelection.collapsed(
+      offset: widget.initialCursorOffset.clamp(0, initialText.length).toInt(),
     );
+    _editorScrollOffset = widget.initialScrollOffset;
+    _sqlController.addListener(_notifyDocumentChanged);
+    widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     if (widget.isConnected && widget.isActive) _loadDatabases();
+  }
+
+  void _handleServiceBusyChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _notifyDocumentChanged() {
+    widget.onDocumentChanged?.call(
+      SqlDocumentEdit(
+        sqlText: _sqlController.text,
+        cursorOffset: _sqlController.selection.baseOffset
+            .clamp(0, _sqlController.text.length)
+            .toInt(),
+        scrollOffset: _editorScrollOffset,
+      ),
+    );
   }
 
   String _databaseName(Map<String, dynamic> row) {
@@ -108,8 +166,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     });
 
     try {
-      await widget.service.switchDatabase(database);
-      final currentDatabase = await widget.service.getCurrentDatabase();
+      final currentDatabase = await widget.service.switchDatabase(database);
       if (!mounted) return;
       setState(() => _currentDatabase = currentDatabase);
       widget.onDatabaseChanged(currentDatabase);
@@ -118,7 +175,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     } finally {
       if (mounted) {
         setState(() => _isChangingDatabase = false);
-        widget.onBusyChanged?.call(false);
+        widget.onBusyChanged?.call(widget.service.isBusy);
       }
     }
   }
@@ -126,6 +183,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   @override
   void didUpdateWidget(covariant SqlStudioPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.service != widget.service) {
+      oldWidget.service.busyListenable.removeListener(_handleServiceBusyChanged);
+      widget.service.busyListenable.addListener(_handleServiceBusyChanged);
+    }
     if (widget.isConnected &&
         widget.isActive &&
         (!oldWidget.isConnected || !oldWidget.isActive)) {
@@ -149,6 +210,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             offset: widget.initialQuery!.length,
           ),
         );
+        _notifyDocumentChanged();
         _error = null;
         _result = null;
         _selectedResultRowIndex = null;
@@ -158,12 +220,14 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
   @override
   void dispose() {
+    widget.service.busyListenable.removeListener(_handleServiceBusyChanged);
+    _sqlController.removeListener(_notifyDocumentChanged);
     _sqlController.dispose();
     super.dispose();
   }
 
   Future<void> _execute() async {
-    if (!widget.isConnected || _isExecuting) return;
+    if (!widget.isConnected || _isExecuting || widget.service.isBusy) return;
 
     final sql = _sqlController.text.trim();
     if (sql.isEmpty) {
@@ -171,6 +235,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       return;
     }
 
+    final startedAt = DateTime.now();
+    final stopwatch = Stopwatch()..start();
+    SqlQueryResult? executionResult;
+    String? executionError;
     widget.onBusyChanged?.call(true);
     setState(() {
       _isExecuting = true;
@@ -181,9 +249,11 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
     try {
       final result = await widget.service.executePreview(sql);
+      executionResult = result;
       if (!mounted) return;
       setState(() => _result = result);
     } catch (error, stackTrace) {
+      executionError = error.toString();
       if (kDebugMode) {
         debugPrint('[SQL Studio] Query execution failed: $error');
         debugPrintStack(stackTrace: stackTrace);
@@ -191,9 +261,26 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
+      stopwatch.stop();
+      try {
+        await widget.onQueryExecuted?.call(
+          SqlExecutionOutcome(
+            sqlText: sql,
+            startedAt: startedAt,
+            durationMs: stopwatch.elapsedMilliseconds,
+            result: executionResult,
+            error: executionError,
+            databaseName: _currentDatabase,
+          ),
+        );
+      } catch (historyError) {
+        if (kDebugMode) {
+          debugPrint('[SQL Studio] Could not persist query history: $historyError');
+        }
+      }
       if (mounted) {
         setState(() => _isExecuting = false);
-        widget.onBusyChanged?.call(false);
+        widget.onBusyChanged?.call(widget.service.isBusy);
       }
     }
   }
@@ -280,7 +367,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                     if (narrow)
                       IconButton.filled(
                         tooltip: _isExecuting ? 'Выполнение...' : 'Выполнить (F5)',
-                        onPressed: !widget.isConnected || _isExecuting
+                        onPressed: !widget.isConnected || _isExecuting || widget.service.isBusy
                             ? null
                             : _execute,
                         icon: _isExecuting
@@ -296,7 +383,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                     else
                       Flexible(
                         child: FilledButton.icon(
-                          onPressed: !widget.isConnected || _isExecuting
+                          onPressed: !widget.isConnected || _isExecuting || widget.service.isBusy
                               ? null
                               : _execute,
                           icon: _isExecuting
@@ -390,26 +477,59 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           data: CodeThemeData(
             styles: isDark ? monokaiSublimeTheme : githubTheme,
           ),
-          child: CodeField(
-            controller: _sqlController,
-            enabled: widget.isConnected && !_isExecuting,
-            expands: true,
-            minLines: null,
-            maxLines: null,
-            wrap: false,
-            background:
-                isDark ? const Color(0xFF0D1522) : const Color(0xFF172235),
-            padding: const EdgeInsets.all(18),
-            textStyle: const TextStyle(
-              fontFamily: 'Consolas',
-              fontSize: 14,
-              height: 1.5,
-            ),
-            cursorColor: const Color(0xFF60A5FA),
-            gutterStyle: const GutterStyle(
-              showLineNumbers: true,
-              showErrors: true,
-              showFoldingHandles: false,
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (notification) {
+              if (!_restoredEditorScroll &&
+                  widget.initialScrollOffset > 0 &&
+                  notification.metrics.axis == Axis.vertical) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  final scrollable = Scrollable.maybeOf(
+                    notification.context,
+                    axis: Axis.vertical,
+                  );
+                  final position = scrollable?.position;
+                  if (position != null && position.hasContentDimensions) {
+                    position.jumpTo(
+                      widget.initialScrollOffset
+                          .clamp(0.0, position.maxScrollExtent)
+                          .toDouble(),
+                    );
+                    _restoredEditorScroll = true;
+                  }
+                });
+              }
+              return false;
+            },
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification.metrics.axis == Axis.vertical) {
+                  _editorScrollOffset = notification.metrics.pixels;
+                  _notifyDocumentChanged();
+                }
+                return false;
+              },
+              child: CodeField(
+                controller: _sqlController,
+                enabled: widget.isConnected && !_isExecuting && !widget.service.isBusy,
+                expands: true,
+                minLines: null,
+                maxLines: null,
+                wrap: false,
+                background:
+                    isDark ? const Color(0xFF0D1522) : const Color(0xFF172235),
+                padding: const EdgeInsets.all(18),
+                textStyle: const TextStyle(
+                  fontFamily: 'Consolas',
+                  fontSize: 14,
+                  height: 1.5,
+                ),
+                cursorColor: const Color(0xFF60A5FA),
+                gutterStyle: const GutterStyle(
+                  showLineNumbers: true,
+                  showErrors: true,
+                  showFoldingHandles: false,
+                ),
+              ),
             ),
           ),
         ),

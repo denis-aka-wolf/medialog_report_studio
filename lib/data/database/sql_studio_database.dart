@@ -1,0 +1,143 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+/// Drift-backed local storage for SQL Studio.
+///
+/// The schema is intentionally declared with SQL migrations so this database
+/// can evolve without generated table code. All access still goes through
+/// Drift's query executor, transactions and migration lifecycle.
+class SqlStudioDatabase extends GeneratedDatabase {
+  SqlStudioDatabase(super.executor);
+
+  static SqlStudioDatabase? _instance;
+
+  static Future<SqlStudioDatabase> get instance async {
+    final existing = _instance;
+    if (existing != null) return existing;
+
+    final supportDirectory = await getApplicationSupportDirectory();
+    final directory = Directory(p.join(supportDirectory.path, 'data'));
+    await directory.create(recursive: true);
+    final file = File(p.join(directory.path, 'sql_studio.sqlite'));
+
+    final database = SqlStudioDatabase(
+      NativeDatabase.createInBackground(file),
+    );
+    _instance = database;
+    return database;
+  }
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  Iterable<TableInfo<Table, dynamic>> get allTables => const [];
+
+  @override
+  Iterable<DatabaseSchemaEntity> get allSchemaEntities => const [];
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await customStatement('''
+            CREATE TABLE sql_folders (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              name TEXT NOT NULL,
+              parent_id INTEGER NULL REFERENCES sql_folders(id) ON DELETE CASCADE,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement('''
+            CREATE TABLE sql_documents (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              title TEXT NOT NULL,
+              sql_text TEXT NOT NULL DEFAULT '',
+              folder_id INTEGER NULL REFERENCES sql_folders(id) ON DELETE SET NULL,
+              cursor_offset INTEGER NOT NULL DEFAULT 0,
+              scroll_offset REAL NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement('''
+            CREATE TABLE sql_document_versions (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              document_id INTEGER NOT NULL REFERENCES sql_documents(id) ON DELETE CASCADE,
+              title TEXT NOT NULL,
+              sql_text TEXT NOT NULL,
+              created_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement('''
+            CREATE TABLE sql_query_history (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              document_id INTEGER NULL REFERENCES sql_documents(id) ON DELETE SET NULL,
+              title TEXT NOT NULL,
+              sql_text TEXT NOT NULL,
+              database_name TEXT NOT NULL DEFAULT '',
+              started_at INTEGER NOT NULL,
+              duration_ms INTEGER NOT NULL DEFAULT 0,
+              row_count INTEGER NOT NULL DEFAULT 0,
+              was_truncated INTEGER NOT NULL DEFAULT 0,
+              success INTEGER NOT NULL,
+              error_text TEXT NULL
+            )
+          ''');
+          await customStatement('''
+            CREATE TABLE sql_favorites (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              title TEXT NOT NULL,
+              sql_text TEXT NOT NULL,
+              folder_id INTEGER NULL REFERENCES sql_folders(id) ON DELETE SET NULL,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement('''
+            CREATE TABLE sql_workspace_layouts (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              name TEXT NOT NULL UNIQUE,
+              layout_json TEXT NOT NULL,
+              is_default INTEGER NOT NULL DEFAULT 0,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement('''
+            CREATE TABLE sql_studio_settings (
+              key TEXT PRIMARY KEY,
+              value TEXT NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement(
+            'CREATE INDEX idx_sql_documents_folder ON sql_documents(folder_id)',
+          );
+          await customStatement(
+            'CREATE INDEX idx_sql_document_versions_document ON sql_document_versions(document_id, created_at DESC)',
+          );
+          await customStatement(
+            'CREATE INDEX idx_sql_query_history_started ON sql_query_history(started_at DESC)',
+          );
+          await customStatement(
+            'CREATE INDEX idx_sql_query_history_document_started '
+            'ON sql_query_history(document_id, started_at DESC)',
+          );
+          await customStatement(
+            'CREATE INDEX idx_sql_favorites_folder ON sql_favorites(folder_id)',
+          );
+          await customStatement(
+            'CREATE INDEX idx_sql_documents_updated ON sql_documents(updated_at DESC)',
+          );
+        },
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+          await customStatement('PRAGMA journal_mode = WAL');
+          await customStatement('PRAGMA synchronous = NORMAL');
+        },
+      );
+}

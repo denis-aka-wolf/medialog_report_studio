@@ -1,5 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/database/sql_studio_database.dart';
+import '../../data/models/sql_studio_document.dart';
+import '../../data/repositories/sql_studio_repository.dart';
 import '../../data/services/sql_server_connection_service.dart';
 import 'sql_studio_page.dart';
 
@@ -11,7 +17,6 @@ enum _StudioSidebarSection {
   history('История', Icons.history);
 
   const _StudioSidebarSection(this.title, this.icon);
-
   final String title;
   final IconData icon;
 }
@@ -22,19 +27,45 @@ class _StudioSqlDocument {
     required this.title,
     required this.initialQuery,
     required this.queryRequestId,
+    this.cursorOffset = 0,
+    this.scrollOffset = 0,
+    this.isDirty = false,
+    this.isExecuting = false,
   });
 
   final int id;
   final String title;
   final String? initialQuery;
   final int queryRequestId;
+  final int cursorOffset;
+  final double scrollOffset;
+  final bool isDirty;
+  final bool isExecuting;
+
+  _StudioSqlDocument copyWith({
+    String? title,
+    String? initialQuery,
+    int? queryRequestId,
+    int? cursorOffset,
+    double? scrollOffset,
+    bool? isDirty,
+    bool? isExecuting,
+  }) {
+    return _StudioSqlDocument(
+      id: id,
+      title: title ?? this.title,
+      initialQuery: initialQuery ?? this.initialQuery,
+      queryRequestId: queryRequestId ?? this.queryRequestId,
+      cursorOffset: cursorOffset ?? this.cursorOffset,
+      scrollOffset: scrollOffset ?? this.scrollOffset,
+      isDirty: isDirty ?? this.isDirty,
+      isExecuting: isExecuting ?? this.isExecuting,
+    );
+  }
 }
 
-/// Workspace shell for SQL Studio.
-///
-/// Each SQL document owns an independent SqlStudioPage state, including its
-/// editor text and most recent result. All documents still share the same
-/// application-level SQL Server connection service.
+/// Workspace shell for SQL Studio. Documents are persisted independently from
+/// the widget tree and the last open-tab session is restored on startup.
 class SqlStudioWorkspacePage extends StatefulWidget {
   const SqlStudioWorkspacePage({
     required this.service,
@@ -63,108 +94,399 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   bool _sectionTextBottomToTop = true;
   double _sectionPanelWidth = 224;
   bool _isBusy = false;
+  bool _isRestoring = true;
+  String? _storageError;
   SqlResultsPlacement _resultsPlacement = SqlResultsPlacement.bottom;
-  int _nextDocumentId = 2;
   int _nextRequestId = 1;
-  int _activeDocumentId = 1;
+  int _activeDocumentId = 0;
   int _lastExplorerRequestId = 0;
+  SqlStudioRepository? _repository;
+  Timer? _saveDebounce;
+  Timer? _preferencesDebounce;
 
-  final List<_StudioSqlDocument> _documents = [
-    const _StudioSqlDocument(
-      id: 1,
-      title: 'Запрос 1',
-      initialQuery: null,
-      queryRequestId: 0,
-    ),
-  ];
+  final List<_StudioSqlDocument> _documents = [];
 
   @override
   void initState() {
     super.initState();
-    if (widget.initialQuery != null) {
-      _documents[0] = _StudioSqlDocument(
-        id: 1,
-        title: 'Запрос из обозревателя',
-        initialQuery: widget.initialQuery,
-        queryRequestId: widget.queryRequestId,
-      );
-      _lastExplorerRequestId = widget.queryRequestId;
-    }
+    _lastExplorerRequestId = widget.queryRequestId;
+    widget.service.busyListenable.addListener(_handleServiceBusyChanged);
+    _isBusy = widget.service.isBusy;
+    _restoreWorkspace();
   }
 
-  @override
-  void didUpdateWidget(covariant SqlStudioWorkspacePage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.queryRequestId != oldWidget.queryRequestId &&
-        widget.queryRequestId != _lastExplorerRequestId &&
-        widget.initialQuery != null) {
-      _lastExplorerRequestId = widget.queryRequestId;
-      _addDocument(
-        sql: widget.initialQuery,
-        title: 'Запрос из обозревателя',
-      );
-    }
-  }
-
-  void _handleBusyChanged(bool busy) {
-    if (mounted) setState(() => _isBusy = busy);
-  }
-
-  void _addDocument({String? sql, String? title}) {
-    if (_isBusy) return;
-    final id = _nextDocumentId++;
+  void _handleServiceBusyChanged() {
+    if (!mounted) return;
     setState(() {
-      _documents.add(
-        _StudioSqlDocument(
-          id: id,
-          title: title ?? 'Запрос $id',
-          initialQuery: sql ?? '',
-          queryRequestId: _nextRequestId++,
-        ),
-      );
-      _activeDocumentId = id;
+      if (!widget.service.isBusy) {
+        for (var index = 0; index < _documents.length; index++) {
+          _documents[index] = _documents[index].copyWith(isExecuting: false);
+        }
+      }
+      _isBusy = widget.service.isBusy ||
+          _documents.any((document) => document.isExecuting);
     });
   }
 
-  Future<void> _closeDocument(_StudioSqlDocument document) async {
-    if (_isBusy || _documents.length == 1) return;
+  Future<void> _restoreWorkspace() async {
+    try {
+      final database = await SqlStudioDatabase.instance;
+      final repository = SqlStudioRepository(database);
+      final preferencesJson =
+          await repository.loadSetting('workspace.preferences');
+      if (preferencesJson != null) {
+        try {
+          final preferences = jsonDecode(preferencesJson) as Map<String, dynamic>;
+          _resultsPlacement = preferences['resultsPlacement'] == 'right'
+              ? SqlResultsPlacement.right
+              : SqlResultsPlacement.bottom;
+          _showLeftMenu = preferences['showLeftMenu'] as bool? ?? true;
+          _showProperties = preferences['showProperties'] as bool? ?? true;
+          _sectionTabsOnRight =
+              preferences['sectionTabsOnRight'] as bool? ?? false;
+          _sectionTextBottomToTop =
+              preferences['sectionTextBottomToTop'] as bool? ?? true;
+          _sectionPanelWidth =
+              (preferences['sectionPanelWidth'] as num?)?.toDouble() ?? 224;
+          final sectionName = preferences['section'] as String?;
+          _section = _StudioSidebarSection.values.firstWhere(
+            (section) => section.name == sectionName,
+            orElse: () => _StudioSidebarSection.database,
+          );
+        } catch (_) {
+          // Keep the safe defaults if a previous preference payload is invalid.
+        }
+      }
+      final hasIncomingQuery = widget.initialQuery != null;
+      final storedDocuments = await repository.loadDocuments();
+      final session = await repository.loadSession();
+      final byId = {for (final document in storedDocuments) document.id: document};
 
-    final shouldClose = await showDialog<bool>(
+      var restored = <SqlStudioDocument>[];
+      if (session != null) {
+        restored = session.openDocumentIds
+            .map((id) => byId[id])
+            .whereType<SqlStudioDocument>()
+            .toList();
+      }
+      if (restored.isEmpty && storedDocuments.isNotEmpty) {
+        restored = [storedDocuments.first];
+      }
+
+      if (widget.initialQuery != null) {
+        final created = await repository.createDocument(
+          title: 'Запрос из обозревателя',
+          sqlText: widget.initialQuery!,
+        );
+        restored.insert(0, created);
+        _lastExplorerRequestId = widget.queryRequestId;
+      }
+
+      if (restored.isEmpty) {
+        restored = [
+          await repository.createDocument(
+            title: 'Запрос 1',
+            sqlText: '',
+          ),
+        ];
+      }
+
+      if (!mounted) return;
+      _repository = repository;
+      _documents
+        ..clear()
+        ..addAll(restored.map(_fromStoredDocument));
+      _nextRequestId = _documents.length + 1;
+      final requestedActive = session?.activeDocumentId;
+      _activeDocumentId = hasIncomingQuery
+          ? _documents.first.id
+          : _documents.any((doc) => doc.id == requestedActive)
+              ? requestedActive!
+              : _documents.first.id;
+      setState(() => _isRestoring = false);
+      await _persistSession();
+      await _persistWorkspacePreferences();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _storageError = error.toString();
+        _isRestoring = false;
+      });
+    }
+  }
+
+  _StudioSqlDocument _fromStoredDocument(SqlStudioDocument document) {
+    return _StudioSqlDocument(
+      id: document.id,
+      title: document.title,
+      initialQuery: document.sqlText.isEmpty ? null : document.sqlText,
+      queryRequestId: _nextRequestId++,
+      cursorOffset: document.cursorOffset,
+      scrollOffset: document.scrollOffset,
+    );
+  }
+
+  void _scheduleWorkspacePreferencesSave() {
+    _preferencesDebounce?.cancel();
+    _preferencesDebounce = Timer(const Duration(milliseconds: 350), () {
+      unawaited(_persistWorkspacePreferences());
+    });
+  }
+
+  Future<void> _persistWorkspacePreferences() async {
+    final repository = _repository;
+    if (repository == null) return;
+    final layout = <String, Object>{
+      'resultsPlacement': _resultsPlacement.name,
+      'showLeftMenu': _showLeftMenu,
+      'showProperties': _showProperties,
+      'sectionTabsOnRight': _sectionTabsOnRight,
+      'sectionTextBottomToTop': _sectionTextBottomToTop,
+      'sectionPanelWidth': _sectionPanelWidth,
+      'section': _section.name,
+    };
+    final encoded = jsonEncode(layout);
+    await repository.saveSetting('workspace.preferences', encoded);
+    await repository.saveLayout('Основная', encoded, isDefault: true);
+  }
+
+  Future<void> _persistSession() async {
+    final repository = _repository;
+    if (repository == null || _documents.isEmpty) return;
+    await repository.saveSession(
+      openDocumentIds: _documents.map((document) => document.id).toList(),
+      activeDocumentId: _activeDocumentId,
+    );
+  }
+
+  SqlStudioDocument _toStoredDocument(_StudioSqlDocument document) {
+    final now = DateTime.now();
+    return SqlStudioDocument(
+      id: document.id,
+      title: document.title,
+      sqlText: document.initialQuery ?? '',
+      cursorOffset: document.cursorOffset,
+      scrollOffset: document.scrollOffset,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  void _handleDocumentChanged(int documentId, SqlDocumentEdit edit) {
+    final index = _documents.indexWhere((document) => document.id == documentId);
+    if (index < 0) return;
+    final current = _documents[index];
+    _documents[index] = current.copyWith(
+      initialQuery: edit.sqlText,
+      cursorOffset: edit.cursorOffset,
+      scrollOffset: edit.scrollOffset,
+      isDirty: true,
+    );
+    if (mounted) setState(() {});
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 650), () {
+      unawaited(_flushPendingSaves());
+    });
+  }
+
+  Future<void> _flushDocument(int documentId) async {
+    final repository = _repository;
+    final index = _documents.indexWhere((document) => document.id == documentId);
+    if (repository == null || index < 0) return;
+    final document = _documents[index];
+    await repository.saveDocument(_toStoredDocument(document));
+    if (!mounted) return;
+    final latestIndex =
+        _documents.indexWhere((item) => item.id == documentId);
+    if (latestIndex >= 0) {
+      _documents[latestIndex] = _documents[latestIndex].copyWith(isDirty: false);
+      setState(() {});
+    }
+  }
+
+  Future<void> _flushPendingSaves() async {
+    _saveDebounce?.cancel();
+    _saveDebounce = null;
+    final ids = _documents.map((document) => document.id).toList();
+    for (final id in ids) {
+      await _flushDocument(id);
+    }
+  }
+
+  void _handleBusyChanged(int documentId, bool busy) {
+    final index = _documents.indexWhere((document) => document.id == documentId);
+    if (index < 0 || !mounted) return;
+    setState(() {
+      _documents[index] = _documents[index].copyWith(isExecuting: busy);
+      _isBusy = widget.service.isBusy ||
+          _documents.any((document) => document.isExecuting);
+    });
+  }
+
+  Future<void> _handleQueryExecuted(
+    int documentId,
+    SqlExecutionOutcome outcome,
+  ) async {
+    final repository = _repository;
+    if (repository == null) return;
+    final matches = _documents.where((item) => item.id == documentId).toList();
+    final document = matches.isEmpty ? null : matches.first;
+    await repository.addQueryHistory(
+      documentId: documentId,
+      title: document?.title ?? 'SQL-запрос',
+      sqlText: outcome.sqlText,
+      databaseName: outcome.databaseName,
+      startedAt: outcome.startedAt,
+      durationMs: outcome.durationMs,
+      rowCount: outcome.result?.rows.length ?? 0,
+      truncated: outcome.result?.truncated ?? false,
+      success: outcome.error == null,
+      errorText: outcome.error,
+    );
+    if (outcome.error == null) {
+      await repository.saveDocument(
+        _toStoredDocument(document ?? _documents.first)
+            .copyWith(sqlText: outcome.sqlText),
+        createVersion: true,
+      );
+    }
+  }
+
+  Future<void> _addDocument({String? sql, String? title}) async {
+    if (_isBusy || _repository == null) return;
+    await _flushPendingSaves();
+    final nextTitle = title ?? 'Запрос ${_documents.length + 1}';
+    final stored = await _repository!.createDocument(
+      title: nextTitle,
+      sqlText: sql ?? '',
+    );
+    if (!mounted) return;
+    setState(() {
+      _documents.add(_fromStoredDocument(stored));
+      _activeDocumentId = stored.id;
+    });
+    await _persistSession();
+  }
+
+  Future<void> _duplicateDocument(_StudioSqlDocument source) async {
+    if (_isBusy || _repository == null) return;
+    await _flushPendingSaves();
+    final duplicate = await _repository!.duplicateDocument(source.id);
+    if (duplicate == null || !mounted) return;
+    setState(() {
+      _documents.add(_fromStoredDocument(duplicate));
+      _activeDocumentId = duplicate.id;
+    });
+    await _persistSession();
+  }
+
+  Future<void> _renameDocument(_StudioSqlDocument document) async {
+    final controller = TextEditingController(text: document.title);
+    final title = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Закрыть документ?'),
-        content: Text(
-          'Текст документа «${document.title}» и его текущий результат '
-          'будут потеряны.',
+        title: const Text('Переименовать документ'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 80,
+          decoration: const InputDecoration(labelText: 'Название вкладки'),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Отмена'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Закрыть'),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Сохранить'),
           ),
         ],
       ),
     );
+    controller.dispose();
+    if (title == null || title.isEmpty || !mounted) return;
+    await _repository?.renameDocument(document.id, title);
+    final index = _documents.indexWhere((item) => item.id == document.id);
+    if (index >= 0) {
+      setState(() {
+        _documents[index] = _documents[index].copyWith(title: title);
+      });
+      await _persistSession();
+    }
+  }
 
-    if (shouldClose != true || !mounted) return;
+  Future<void> _closeDocument(_StudioSqlDocument document) async {
+    if (_isBusy || _documents.length == 1) return;
+    await _flushDocument(document.id);
+    if (!mounted) return;
     setState(() {
       final index = _documents.indexOf(document);
-      _documents.remove(document);
+      _documents.removeWhere((item) => item.id == document.id);
       if (_activeDocumentId == document.id) {
         final nextIndex = (index - 1).clamp(0, _documents.length - 1).toInt();
         _activeDocumentId = _documents[nextIndex].id;
       }
     });
+    await _persistSession();
+  }
+
+  @override
+  void didUpdateWidget(covariant SqlStudioWorkspacePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.service != widget.service) {
+      oldWidget.service.busyListenable.removeListener(_handleServiceBusyChanged);
+      widget.service.busyListenable.addListener(_handleServiceBusyChanged);
+    }
+    if (!_isRestoring &&
+        widget.queryRequestId != oldWidget.queryRequestId &&
+        widget.queryRequestId != _lastExplorerRequestId &&
+        widget.initialQuery != null) {
+      _lastExplorerRequestId = widget.queryRequestId;
+      unawaited(
+        _addDocument(
+          sql: widget.initialQuery,
+          title: 'Запрос из обозревателя',
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.service.busyListenable.removeListener(_handleServiceBusyChanged);
+    _saveDebounce?.cancel();
+    _preferencesDebounce?.cancel();
+    unawaited(_flushPendingSaves());
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    if (_isRestoring) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_storageError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.storage_outlined, size: 36),
+              const SizedBox(height: 12),
+              const Text('Не удалось открыть локальное хранилище SQL Studio.'),
+              const SizedBox(height: 8),
+              SelectableText(_storageError!),
+            ],
+          ),
+        ),
+      );
+    }
 
+    final scheme = Theme.of(context).colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) {
         final showObjectSidebar = constraints.maxWidth >= 920;
@@ -182,12 +504,18 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 tabsOnRight: _sectionTabsOnRight,
                 textBottomToTop: _sectionTextBottomToTop,
                 objectSidebarWidth: _sectionPanelWidth,
-                onSectionChanged: (section) =>
-                    setState(() => _section = section),
-                onTabsSideChanged: (onRight) =>
-                    setState(() => _sectionTabsOnRight = onRight),
-                onTextDirectionChanged: (bottomToTop) =>
-                    setState(() => _sectionTextBottomToTop = bottomToTop),
+                onSectionChanged: (section) {
+                  setState(() => _section = section);
+                  unawaited(_persistWorkspacePreferences());
+                },
+                onTabsSideChanged: (onRight) {
+                  setState(() => _sectionTabsOnRight = onRight);
+                  unawaited(_persistWorkspacePreferences());
+                },
+                onTextDirectionChanged: (bottomToTop) {
+                  setState(() => _sectionTextBottomToTop = bottomToTop);
+                  unawaited(_persistWorkspacePreferences());
+                },
               ),
             if (_showLeftMenu && showObjectSidebar)
               SizedBox(
@@ -202,12 +530,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                             (_sectionPanelWidth + details.delta.dx)
                                 .clamp(160.0, 480.0);
                       });
+                      _scheduleWorkspacePreferencesSave();
                     },
                     child: Center(
-                      child: Container(
-                        width: 1,
-                        color: scheme.outlineVariant,
-                      ),
+                      child: Container(width: 1, color: scheme.outlineVariant),
                     ),
                   ),
                 ),
@@ -235,13 +561,12 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                             height: 36,
                           ),
                           padding: EdgeInsets.zero,
-                          onPressed: () => setState(
-                            () => _showLeftMenu = !_showLeftMenu,
-                          ),
+                          onPressed: () {
+                            setState(() => _showLeftMenu = !_showLeftMenu);
+                            unawaited(_persistWorkspacePreferences());
+                          },
                           icon: Icon(
-                            _showLeftMenu
-                                ? Icons.menu_open
-                                : Icons.menu,
+                            _showLeftMenu ? Icons.menu_open : Icons.menu,
                             size: 18,
                           ),
                         ),
@@ -256,9 +581,17 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                     selected: document.id == _activeDocumentId,
                                     canClose: _documents.length > 1,
                                     enabled: !_isBusy,
-                                    onSelected: () => setState(
-                                      () => _activeDocumentId = document.id,
-                                    ),
+                                    isDirty: document.isDirty,
+                                    isExecuting: document.isExecuting,
+                                    onSelected: () {
+                                      setState(() =>
+                                          _activeDocumentId = document.id);
+                                      unawaited(_flushPendingSaves());
+                                      unawaited(_persistSession());
+                                    },
+                                    onRename: () => _renameDocument(document),
+                                    onDuplicate: () =>
+                                        _duplicateDocument(document),
                                     onClose: () => _closeDocument(document),
                                   ),
                                 _NewDocumentTab(
@@ -269,12 +602,34 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                             ),
                           ),
                         ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Действия с документом',
+                          icon: const Icon(Icons.description_outlined),
+                          onSelected: (action) {
+                            final active = _documents
+                                .where((doc) => doc.id == _activeDocumentId)
+                                .first;
+                            if (action == 'rename') _renameDocument(active);
+                            if (action == 'duplicate') _duplicateDocument(active);
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: 'rename',
+                              child: Text('Переименовать вкладку'),
+                            ),
+                            PopupMenuItem(
+                              value: 'duplicate',
+                              child: Text('Дублировать документ'),
+                            ),
+                          ],
+                        ),
                         PopupMenuButton<SqlResultsPlacement>(
                           tooltip: 'Расположение результатов',
                           initialValue: _resultsPlacement,
-                          onSelected: (placement) => setState(
-                            () => _resultsPlacement = placement,
-                          ),
+                          onSelected: (placement) {
+                            setState(() => _resultsPlacement = placement);
+                            unawaited(_persistWorkspacePreferences());
+                          },
                           icon: const Icon(Icons.dock),
                           itemBuilder: (context) => const [
                             PopupMenuItem(
@@ -293,9 +648,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                               : 'Показать свойства',
                           visualDensity: VisualDensity.compact,
                           onPressed: constraints.maxWidth >= 1280
-                              ? () => setState(
-                                    () => _showProperties = !_showProperties,
-                                  )
+                              ? () {
+                                  setState(() =>
+                                      _showProperties = !_showProperties);
+                                  unawaited(_persistWorkspacePreferences());
+                                }
                               : null,
                           icon: Icon(
                             _showProperties
@@ -322,10 +679,17 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                   isConnected: widget.isConnected,
                                   initialQuery: document.initialQuery,
                                   queryRequestId: document.queryRequestId,
+                                  initialCursorOffset: document.cursorOffset,
+                                  initialScrollOffset: document.scrollOffset,
+                                  onDocumentChanged: (edit) =>
+                                      _handleDocumentChanged(document.id, edit),
+                                  onQueryExecuted: (outcome) =>
+                                      _handleQueryExecuted(document.id, outcome),
                                   onDatabaseChanged: widget.onDatabaseChanged,
                                   resultsPlacement: _resultsPlacement,
                                   isActive: document.id == _activeDocumentId,
-                                  onBusyChanged: _handleBusyChanged,
+                                  onBusyChanged: (busy) =>
+                                      _handleBusyChanged(document.id, busy),
                                 ),
                             ],
                           ),
@@ -578,7 +942,11 @@ class _DocumentTab extends StatelessWidget {
     required this.selected,
     required this.canClose,
     required this.enabled,
+    required this.isDirty,
+    required this.isExecuting,
     required this.onSelected,
+    required this.onRename,
+    required this.onDuplicate,
     required this.onClose,
   });
 
@@ -586,18 +954,22 @@ class _DocumentTab extends StatelessWidget {
   final bool selected;
   final bool canClose;
   final bool enabled;
+  final bool isDirty;
+  final bool isExecuting;
   final VoidCallback onSelected;
+  final VoidCallback onRename;
+  final VoidCallback onDuplicate;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-
     return InkWell(
       onTap: enabled ? onSelected : null,
+      onDoubleTap: enabled ? onRename : null,
       child: Container(
         height: 42,
-        padding: const EdgeInsets.only(left: 14, right: 6),
+        padding: const EdgeInsets.only(left: 14, right: 4),
         decoration: BoxDecoration(
           color: selected ? scheme.surfaceContainerLow : scheme.surface,
           border: Border(
@@ -617,28 +989,65 @@ class _DocumentTab extends StatelessWidget {
               color: selected ? scheme.primary : scheme.onSurfaceVariant,
             ),
             const SizedBox(width: 8),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-                color: scheme.onSurface,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 180),
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                  color: scheme.onSurface,
+                ),
               ),
             ),
-            if (canClose) ...[
-              const SizedBox(width: 6),
+            const SizedBox(width: 6),
+            if (isExecuting)
+              const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 1.6),
+              )
+            else if (isDirty)
+              Tooltip(
+                message: 'Есть несохранённые изменения',
+                child: Icon(Icons.circle, size: 7, color: scheme.tertiary),
+              ),
+            PopupMenuButton<String>(
+              tooltip: 'Действия с документом',
+              enabled: enabled,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              iconSize: 16,
+              onSelected: (action) {
+                if (action == 'rename') onRename();
+                if (action == 'duplicate') onDuplicate();
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: 'rename',
+                  child: Text('Переименовать'),
+                ),
+                PopupMenuItem(
+                  value: 'duplicate',
+                  child: Text('Дублировать'),
+                ),
+              ],
+              child: const Icon(Icons.more_vert, size: 15),
+            ),
+            if (canClose)
               IconButton(
                 tooltip: 'Закрыть документ',
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints.tightFor(
-                  width: 24,
-                  height: 24,
+                  width: 22,
+                  height: 22,
                 ),
                 padding: EdgeInsets.zero,
                 onPressed: enabled ? onClose : null,
-                icon: const Icon(Icons.close, size: 14),
+                icon: const Icon(Icons.close, size: 13),
               ),
-            ],
           ],
         ),
       ),
