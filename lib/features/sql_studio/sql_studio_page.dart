@@ -353,11 +353,15 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: CodeTheme(
-        data: CodeThemeData(
-          styles: isDark ? monokaiSublimeTheme : githubTheme,
-        ),
-        child: CodeField(
+      child: Material(
+        color: isDark
+            ? const Color(0xFF0D1522)
+            : const Color(0xFF172235),
+        child: CodeTheme(
+          data: CodeThemeData(
+            styles: isDark ? monokaiSublimeTheme : githubTheme,
+          ),
+          child: CodeField(
           controller: _sqlController,
           enabled: widget.isConnected && !_isExecuting,
           expands: true,
@@ -378,6 +382,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             showLineNumbers: true,
             showErrors: true,
             showFoldingHandles: false,
+          ),
           ),
         ),
       ),
