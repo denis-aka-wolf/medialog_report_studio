@@ -76,7 +76,7 @@ packages:
   dart_odbc:
     dependency: "direct main"
     description:
-      path: third_party/dart_odbc
+      path: "third_party/dart_odbc"
       relative: true
     source: path
     version: "6.2.2"
