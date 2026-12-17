@@ -104,6 +104,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   double _editorScrollOffset = 0;
   bool _restoredEditorScroll = false;
   bool _hasLoadedDatabases = false;
+  double _resultsPaneRatio = 0.38;
 
   @override
   void initState() {
@@ -321,17 +322,14 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           children: [
             LayoutBuilder(
               builder: (context, constraints) {
-                final narrow = constraints.maxWidth < 390;
+                final narrow = constraints.maxWidth < 560;
                 final titleWidth =
                     (constraints.maxWidth * 0.28).clamp(100.0, 280.0).toDouble();
                 final databaseWidth =
                     (constraints.maxWidth * 0.30).clamp(140.0, 250.0).toDouble();
 
-                return Wrap(
-                  spacing: 4,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                final leftActions = Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: titleWidth),
@@ -370,6 +368,12 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                           size: 19,
                         ),
                       ),
+                  ],
+                );
+
+                final rightActions = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     SizedBox(
                       width: databaseWidth,
                       height: 38,
@@ -452,6 +456,14 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       ),
                   ],
                 );
+
+                return Row(
+                  children: [
+                    Flexible(child: leftActions),
+                    const Spacer(),
+                    rightActions,
+                  ],
+                );
               },
             ),
             const SizedBox(height: 12),
@@ -475,32 +487,63 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                         ),
                       ],
                     )
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: _buildSqlEditor(isDark)),
-                              const SizedBox(height: 8),
-                              _buildExecutionWarnings(scheme),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        SizedBox(
-                          width: 340,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildResultsHeader(context, scheme),
-                              const SizedBox(height: 10),
-                              Expanded(child: _buildResultArea(context)),
-                            ],
-                          ),
-                        ),
-                      ],
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final ratio = _resultsPaneRatio.clamp(.22, .65);
+                        final dividerColor = scheme.outlineVariant;
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              flex: ((1 - ratio) * 1000).round(),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(child: _buildSqlEditor(isDark)),
+                                  const SizedBox(height: 8),
+                                  _buildExecutionWarnings(scheme),
+                                ],
+                              ),
+                            ),
+                            SizedBox(
+                              width: 10,
+                              child: MouseRegion(
+                                cursor: SystemMouseCursors.resizeColumn,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.translucent,
+                                  onHorizontalDragUpdate: (details) {
+                                    if (constraints.maxWidth <= 0) return;
+                                    setState(() {
+                                      _resultsPaneRatio = (_resultsPaneRatio -
+                                              details.delta.dx / constraints.maxWidth)
+                                          .clamp(.22, .65)
+                                          .toDouble();
+                                    });
+                                  },
+                                  child: Center(
+                                    child: Container(
+                                      width: 3,
+                                      height: double.infinity,
+                                      color: dividerColor.withValues(alpha: .7),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              flex: (ratio * 1000).round(),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildResultsHeader(context, scheme),
+                                  const SizedBox(height: 10),
+                                  Expanded(child: _buildResultArea(context)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
             ),
           ],
