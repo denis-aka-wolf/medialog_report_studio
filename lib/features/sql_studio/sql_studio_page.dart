@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' as legacy_material;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
@@ -348,35 +349,33 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: isDark
-            ? const Color(0xFF0D1522)
-            : const Color(0xFF172235),
+      child: legacy_material.Material(
+        type: legacy_material.MaterialType.transparency,
         child: CodeTheme(
           data: CodeThemeData(
             styles: isDark ? monokaiSublimeTheme : githubTheme,
           ),
           child: CodeField(
-          controller: _sqlController,
-          enabled: widget.isConnected && !_isExecuting,
-          expands: true,
-          minLines: null,
-          maxLines: null,
-          wrap: false,
-          background:
-              isDark ? const Color(0xFF0D1522) : const Color(0xFF172235),
-          padding: const EdgeInsets.all(18),
-          textStyle: const TextStyle(
-            fontFamily: 'Consolas',
-            fontSize: 14,
-            height: 1.5,
-          ),
-          cursorColor: const Color(0xFF60A5FA),
-          gutterStyle: const GutterStyle(
-            showLineNumbers: true,
-            showErrors: true,
-            showFoldingHandles: false,
-          ),
+            controller: _sqlController,
+            enabled: widget.isConnected && !_isExecuting,
+            expands: true,
+            minLines: null,
+            maxLines: null,
+            wrap: false,
+            background:
+                isDark ? const Color(0xFF0D1522) : const Color(0xFF172235),
+            padding: const EdgeInsets.all(18),
+            textStyle: const TextStyle(
+              fontFamily: 'Consolas',
+              fontSize: 14,
+              height: 1.5,
+            ),
+            cursorColor: const Color(0xFF60A5FA),
+            gutterStyle: const GutterStyle(
+              showLineNumbers: true,
+              showErrors: true,
+              showFoldingHandles: false,
+            ),
           ),
         ),
       ),
