@@ -1135,26 +1135,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     await _reload();
   }
 
-  Future<void> _deleteFolder(Map<String, dynamic> folder) async {
-    final id = _intValue(folder, 'id');
-    if (id == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Удалить папку?'),
-        content: const Text('Запросы останутся в библиотеке и будут перемещены в «Без папки».'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Удалить')),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await widget.repository.deleteFolder(id);
-    if (_folderId == id) _folderId = null;
-    await _reload();
-  }
-
   Future<void> _renameDocument(SqlStudioDocument document) async {
     final title = await _askText('Переименовать запрос', 'Название', initial: document.title);
     if (title == null) return;
@@ -1238,10 +1218,9 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             trailing: PopupMenuButton<String>(
               padding: EdgeInsets.zero,
               iconSize: 16,
-              onSelected: (value) => value == 'rename' ? _renameFolder(folder) : _deleteFolder(folder),
+              onSelected: (_) => _renameFolder(folder),
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'rename', child: Text('Переименовать')),
-                PopupMenuItem(value: 'delete', child: Text('Удалить')),
               ],
             ),
           ),
@@ -1293,10 +1272,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             await _moveDocument(document, id);
           }
           if (action == 'unfiled') await _moveDocument(document, null);
-          if (action == 'delete') {
-            await widget.repository.deleteDocument(document.id);
-            await _reload();
-          }
         },
         itemBuilder: (context) => [
           const PopupMenuItem(value: 'rename', child: Text('Переименовать')),
@@ -1305,8 +1280,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
           const PopupMenuItem(value: 'unfiled', child: Text('Переместить: без папки')),
           for (final folder in _folders)
             PopupMenuItem(value: 'move:${_intValue(folder, 'id')}', child: Text('В папку: ${_stringValue(folder, 'name')}')),
-          const PopupMenuDivider(),
-          const PopupMenuItem(value: 'delete', child: Text('Удалить')),
         ],
       ),
     );
