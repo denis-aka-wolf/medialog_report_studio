@@ -330,17 +330,15 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final availableWidth = constraints.maxWidth;
-                final compact = availableWidth < 620;
+                final showRunLabel = availableWidth >= 680;
                 final databaseWidth =
-                    (availableWidth * 0.25).clamp(72.0, 190.0).toDouble();
-                final canShowRunLabel = availableWidth >= 620;
+                    (availableWidth * 0.24).clamp(68.0, 180.0).toDouble();
+                final actionButtonWidth = availableWidth < 420 ? 28.0 : 32.0;
 
                 return Row(
                   children: [
-                    Flexible(
-                      fit: FlexFit.tight,
+                    Expanded(
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Flexible(
                             child: Text(
@@ -353,35 +351,53 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                             ),
                           ),
                           if (widget.onRenameDocument != null)
-                            IconButton(
-                              tooltip: 'Переименовать',
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints.tightFor(width: 32, height: 34),
-                              padding: EdgeInsets.zero,
-                              onPressed: widget.onRenameDocument,
-                              icon: const Icon(Icons.edit_outlined, size: 18),
+                            SizedBox(
+                              width: actionButtonWidth,
+                              child: IconButton(
+                                tooltip: 'Переименовать',
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 32,
+                                  height: 34,
+                                ),
+                                padding: EdgeInsets.zero,
+                                onPressed: widget.onRenameDocument,
+                                icon: const Icon(Icons.edit_outlined, size: 18),
+                              ),
                             ),
                           if (widget.onDuplicateDocument != null)
-                            IconButton(
-                              tooltip: 'Дублировать',
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints.tightFor(width: 32, height: 34),
-                              padding: EdgeInsets.zero,
-                              onPressed: widget.onDuplicateDocument,
-                              icon: const Icon(Icons.content_copy_outlined, size: 17),
+                            SizedBox(
+                              width: actionButtonWidth,
+                              child: IconButton(
+                                tooltip: 'Дублировать',
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 32,
+                                  height: 34,
+                                ),
+                                padding: EdgeInsets.zero,
+                                onPressed: widget.onDuplicateDocument,
+                                icon: const Icon(Icons.content_copy_outlined, size: 17),
+                              ),
                             ),
                           if (widget.onFavorite != null)
-                            IconButton(
-                              tooltip: widget.isFavorite
-                                  ? 'Убрать из избранного'
-                                  : 'Добавить в избранное',
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints.tightFor(width: 32, height: 34),
-                              padding: EdgeInsets.zero,
-                              onPressed: widget.onFavorite,
-                              icon: Icon(
-                                widget.isFavorite ? Icons.star : Icons.star_outline,
-                                size: 18,
+                            SizedBox(
+                              width: actionButtonWidth,
+                              child: IconButton(
+                                tooltip: widget.isFavorite
+                                    ? 'Убрать из избранного'
+                                    : 'Добавить в избранное',
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 32,
+                                  height: 34,
+                                ),
+                                padding: EdgeInsets.zero,
+                                onPressed: widget.onFavorite,
+                                icon: Icon(
+                                  widget.isFavorite ? Icons.star : Icons.star_outline,
+                                  size: 18,
+                                ),
                               ),
                             ),
                         ],
@@ -393,11 +409,15 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       height: 38,
                       child: DropdownButtonFormField<String>(
                         key: ValueKey(_currentDatabase),
-                        initialValue: _currentDatabase.isEmpty ? null : _currentDatabase,
+                        initialValue:
+                            _currentDatabase.isEmpty ? null : _currentDatabase,
                         isExpanded: true,
                         decoration: InputDecoration(
                           isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
                           hintText: 'База данных',
                           suffixIcon: _isChangingDatabase
                               ? const Padding(
@@ -405,7 +425,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                                   child: SizedBox(
                                     width: 14,
                                     height: 14,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
                                   ),
                                 )
                               : null,
@@ -414,7 +436,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                           for (final database in _databases)
                             DropdownMenuItem<String>(
                               value: _databaseName(database),
-                              child: Text(_databaseName(database), overflow: TextOverflow.ellipsis),
+                              child: Text(
+                                _databaseName(database),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                         ],
                         onChanged: widget.isConnected && !_isChangingDatabase
@@ -423,25 +448,45 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    if (canShowRunLabel)
+                    if (showRunLabel)
                       FilledButton.icon(
-                        onPressed: !widget.isConnected || _isExecuting || widget.service.isBusy
+                        onPressed: !widget.isConnected ||
+                                _isExecuting ||
+                                widget.service.isBusy
                             ? null
                             : _execute,
                         icon: _isExecuting
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
                             : const Icon(Icons.play_arrow),
-                        label: Text(_isExecuting ? 'Выполнение...' : 'Выполнить (F5)'),
+                        label: Text(
+                          _isExecuting ? 'Выполнение...' : 'Выполнить (F5)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       )
                     else
                       IconButton.filled(
-                        tooltip: _isExecuting ? 'Выполнение...' : 'Выполнить (F5)',
-                        constraints: const BoxConstraints.tightFor(width: 38, height: 38),
-                        onPressed: !widget.isConnected || _isExecuting || widget.service.isBusy
+                        tooltip:
+                            _isExecuting ? 'Выполнение...' : 'Выполнить (F5)',
+                        constraints: const BoxConstraints.tightFor(
+                          width: 38,
+                          height: 38,
+                        ),
+                        onPressed: !widget.isConnected ||
+                                _isExecuting ||
+                                widget.service.isBusy
                             ? null
                             : _execute,
                         icon: _isExecuting
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
                             : const Icon(Icons.play_arrow),
                       ),
                   ],
