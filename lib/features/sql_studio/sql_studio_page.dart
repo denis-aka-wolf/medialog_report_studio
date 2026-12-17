@@ -83,6 +83,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       _isChangingDatabase = true;
       _error = null;
       _result = null;
+      _selectedResultRowIndex = null;
     });
 
     try {
@@ -122,6 +123,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         );
         _error = null;
         _result = null;
+        _selectedResultRowIndex = null;
       }
     }
   }
