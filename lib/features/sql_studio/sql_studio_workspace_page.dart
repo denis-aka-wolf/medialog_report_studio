@@ -195,6 +195,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           : _documents.first.id;
       setState(() => _isRestoring = false);
       await _persistSession();
+      await _persistWorkspacePreferences();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -335,6 +336,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   Future<void> _addDocument({String? sql, String? title}) async {
     if (_isBusy || _repository == null) return;
+    await _flushPendingSaves();
     final nextTitle = title ?? 'Запрос ${_documents.length + 1}';
     final stored = await _repository!.createDocument(
       title: nextTitle,
@@ -563,6 +565,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                     onSelected: () {
                                       setState(() =>
                                           _activeDocumentId = document.id);
+                                      unawaited(_flushPendingSaves());
                                       unawaited(_persistSession());
                                     },
                                     onRename: () => _renameDocument(document),
