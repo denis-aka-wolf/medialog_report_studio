@@ -170,22 +170,20 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
         return Row(
           children: [
-            NavigationRail(
-              selectedIndex: _StudioSidebarSection.values.indexOf(_section),
-              onDestinationSelected: (index) {
-                setState(() => _section = _StudioSidebarSection.values[index]);
-              },
-              labelType: NavigationRailLabelType.all,
-              backgroundColor: scheme.surface,
-              minWidth: 76,
-              destinations: [
-                for (final section in _StudioSidebarSection.values)
-                  NavigationRailDestination(
-                    icon: Icon(section.icon),
-                    selectedIcon: Icon(section.icon),
-                    label: Text(section.title),
-                  ),
-              ],
+            Container(
+              width: 40,
+              color: scheme.surface,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final section in _StudioSidebarSection.values)
+                    _StudioSectionTab(
+                      section: section,
+                      selected: section == _section,
+                      onTap: () => setState(() => _section = section),
+                    ),
+                ],
+              ),
             ),
             if (showObjectSidebar) ...[
               VerticalDivider(
@@ -328,6 +326,88 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           ],
         );
       },
+    );
+  }
+}
+
+class _StudioSectionTab extends StatelessWidget {
+  const _StudioSectionTab({
+    required this.section,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _StudioSidebarSection section;
+  final bool selected;
+  final VoidCallback onTap;
+
+  double get _tabLength => switch (section) {
+        _StudioSidebarSection.database => 126,
+        _StudioSidebarSection.queries => 132,
+        _StudioSidebarSection.views => 104,
+        _StudioSidebarSection.pipelines => 88,
+        _StudioSidebarSection.history => 76,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final length = _tabLength;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(5),
+          child: Container(
+            width: 36,
+            height: length,
+            decoration: BoxDecoration(
+              color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
+              border: Border.all(
+                color: selected ? scheme.outline : scheme.outlineVariant,
+                width: selected ? 1 : 0.7,
+              ),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: RotatedBox(
+              quarterTurns: 3,
+              child: SizedBox(
+                width: length,
+                height: 36,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      section.icon,
+                      size: 14,
+                      color: selected
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      section.title,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 10,
+                        letterSpacing: 0.1,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected
+                            ? scheme.onSurface
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
