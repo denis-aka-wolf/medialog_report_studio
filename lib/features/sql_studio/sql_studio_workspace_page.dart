@@ -121,20 +121,12 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   Timer? _preferencesDebounce;
 
   final List<_StudioSqlDocument> _documents = [];
-  final Map<int, SqlExecutionOutcome> _documentOutcomes = {};
   final Set<String> _favoriteKeys = {};
 
   String _favoriteKey(String title, String sqlText) =>
       jsonEncode([title, sqlText]);
 
   String _editorPanelId(int id) => 'sqlEditor:$id';
-  String _resultsPanelId(int id) => 'sqlResults:$id';
-
-  DockSide get _resultsDockSide =>
-      _resultsPlacement == SqlResultsPlacement.bottom
-          ? DockSide.bottom
-          : DockSide.right;
-
   DockNode _replacePanelId(DockNode node, String oldId, String newId) {
     if (node is DockTabs) {
       if (!node.panels.contains(oldId)) return node;
@@ -166,21 +158,14 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   void _registerDocumentPanels(_StudioSqlDocument document) {
     final editorId = _editorPanelId(document.id);
-    final resultId = _resultsPanelId(document.id);
-    final existingDocuments = _documents.where((item) => item.id != document.id).toList();
-    final targetId = existingDocuments.isEmpty
-        ? 'properties'
-        : _editorPanelId(existingDocuments.first.id);
+    final firstEditorId = _editorPanelId(_documents.first.id);
     var layout = _dockLayout;
     if (!layout.panelIds.contains(editorId)) {
       layout = layout.ensurePanel(
         editorId,
-        layout.panelIds.contains(targetId) ? targetId : 'properties',
-        existingDocuments.isEmpty ? DockSide.center : DockSide.right,
+        layout.panelIds.contains(firstEditorId) ? firstEditorId : 'sqlEditor',
+        DockSide.center,
       );
-    }
-    if (!layout.panelIds.contains(resultId)) {
-      layout = layout.ensurePanel(resultId, editorId, _resultsDockSide);
     }
     _dockLayout = DockLayout(
       _activateDockPanel(layout.root, editorId),
@@ -190,28 +175,32 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   DockLayout _ensureDocumentPanels(DockLayout source) {
     if (_documents.isEmpty) return source;
+    final hasLegacyResultPanels =
+        source.panelIds.any((id) => id.startsWith('sqlResults:'));
+    final hasLegacyHiddenResults =
+        source.autoHiddenPanels.any((id) => id.startsWith('sqlResults:'));
+    var layout = hasLegacyResultPanels || hasLegacyHiddenResults
+        ? DockLayout.defaults()
+        : source;
+
     final firstId = _editorPanelId(_documents.first.id);
-    final hiddenPanels = source.autoHiddenPanels
+    final hiddenPanels = layout.autoHiddenPanels
         .map((id) => id == 'sqlEditor' ? firstId : id)
+        .where((id) => !id.startsWith('sqlResults:'))
         .toList();
-    var layout = DockLayout(
-      _replacePanelId(source.root, 'sqlEditor', firstId),
+    layout = DockLayout(
+      _replacePanelId(layout.root, 'sqlEditor', firstId),
       autoHiddenPanels: hiddenPanels,
     );
     if (!layout.panelIds.contains(firstId) &&
         !layout.autoHiddenPanels.contains(firstId)) {
       layout = layout.ensurePanel(firstId, 'properties', DockSide.center);
     }
-    for (final document in _documents) {
+    for (final document in _documents.skip(1)) {
       final editorId = _editorPanelId(document.id);
       if (!layout.panelIds.contains(editorId) &&
           !layout.autoHiddenPanels.contains(editorId)) {
-        layout = layout.ensurePanel(editorId, firstId, DockSide.right);
-      }
-      final resultId = _resultsPanelId(document.id);
-      if (!layout.panelIds.contains(resultId) &&
-          !layout.autoHiddenPanels.contains(resultId)) {
-        layout = layout.ensurePanel(resultId, editorId, _resultsDockSide);
+        layout = layout.ensurePanel(editorId, firstId, DockSide.center);
       }
     }
     return layout;
@@ -824,10 +813,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     setState(() {
       final index = _documents.indexOf(document);
       _documents.removeWhere((item) => item.id == document.id);
-      _documentOutcomes.remove(document.id);
-      var root = _removeDockPanel(_dockLayout.root, _editorPanelId(document.id));
-      if (root != null) root = _removeDockPanel(root, _resultsPanelId(document.id));
-      if (root != null) _dockLayout = DockLayout(root, autoHiddenPanels: _dockLayout.autoHiddenPanels);
+      final root = _removeDockPanel(_dockLayout.root, _editorPanelId(document.id));
+      if (root != null) {
+        _dockLayout = DockLayout(root, autoHiddenPanels: _dockLayout.autoHiddenPanels);
+      }
       if (_activeDocumentId == document.id) {
         final nextIndex = (index - 1).clamp(0, _documents.length - 1).toInt();
         _activeDocumentId = _documents[nextIndex].id;
@@ -904,7 +893,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           'queryLibrary': 'Библиотека и разделы',
           'properties': 'Свойства',
           for (final document in _documents) _editorPanelId(document.id): document.title,
-          for (final document in _documents) _resultsPanelId(document.id): 'Результаты: ${document.title}',
         };
         final panels = <String, DockPanelBuilder>{
           'queryLibrary': (context) => _StudioSectionPanel(
@@ -1017,19 +1005,19 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                     isFavorite: document.isFavorite,
                     onFavorite: () => _favoriteDocument(document.id),
                     onDatabaseChanged: widget.onDatabaseChanged,
-                    showResults: false,
+                    resultsPlacement: _resultsPlacement,
+                    onResultsPlacementChanged: (placement) {
+                      setState(() => _resultsPlacement = placement);
+                      _scheduleWorkspacePreferencesSave();
+                    },
+                    showResults: true,
                     isActive: document.id == _activeDocumentId,
                     onBusyChanged: (busy) => _handleBusyChanged(document.id, busy),
                   ),
                 ),
               ],
             ),
-          for (final document in _documents)
-            _resultsPanelId(document.id): (context) => SqlResultsPanel(
-              outcome: _documentOutcomes[document.id],
-              isConnected: widget.isConnected,
-              documentTitle: document.title,
-            ),
+
         };
 
         return DockingWorkspace(
@@ -1037,7 +1025,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           titles: titles,
           onPanelSelected: (panelId) {
             final match =
-                RegExp(r'^(?:sqlEditor|sqlResults):(\d+)$').firstMatch(panelId);
+                RegExp(r'^sqlEditor:(\d+)$').firstMatch(panelId);
             final id = match == null ? null : int.tryParse(match.group(1)!);
             if (id == null || !_documents.any((item) => item.id == id)) return;
             if (_activeDocumentId != id) {
