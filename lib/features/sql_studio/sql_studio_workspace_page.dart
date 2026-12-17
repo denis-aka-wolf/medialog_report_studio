@@ -105,6 +105,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   int _nextRequestId = 1;
   int _activeDocumentId = 0;
   int _lastExplorerRequestId = 0;
+  int _historyRevision = 0;
   SqlStudioRepository? _repository;
   Timer? _saveDebounce;
   Timer? _preferencesDebounce;
@@ -350,6 +351,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       success: outcome.error == null,
       errorText: outcome.error,
     );
+    if (mounted) {
+      setState(() => _historyRevision++);
+    }
     if (outcome.error == null) {
       await repository.saveDocument(
         _toStoredDocument(document ?? _documents.first)
@@ -553,6 +557,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 activeDocument: _documents.firstWhere(
                   (document) => document.id == _activeDocumentId,
                 ),
+                historyRevision: _historyRevision,
                 onOpenDocument: _openLibraryDocument,
                 onRenameDocument: _renameLibraryDocument,
                 onMoveDocument: _moveLibraryDocument,
@@ -784,6 +789,7 @@ class _StudioSectionPanel extends StatelessWidget {
     required this.objectSidebarWidth,
     required this.repository,
     required this.activeDocument,
+    required this.historyRevision,
     required this.onOpenDocument,
     required this.onRenameDocument,
     required this.onMoveDocument,
@@ -801,6 +807,7 @@ class _StudioSectionPanel extends StatelessWidget {
   final double objectSidebarWidth;
   final SqlStudioRepository repository;
   final _StudioSqlDocument activeDocument;
+  final int historyRevision;
   final ValueChanged<SqlStudioDocument> onOpenDocument;
   final Future<void> Function(int id, String title) onRenameDocument;
   final Future<void> Function(int id, int? folderId) onMoveDocument;
@@ -834,6 +841,7 @@ class _StudioSectionPanel extends StatelessWidget {
               isConnected: isConnected,
               repository: repository,
               activeDocument: activeDocument,
+              historyRevision: historyRevision,
               onOpenDocument: onOpenDocument,
               onRenameDocument: onRenameDocument,
               onMoveDocument: onMoveDocument,
@@ -991,6 +999,7 @@ class _StudioObjectSidebar extends StatefulWidget {
     required this.isConnected,
     required this.repository,
     required this.activeDocument,
+    required this.historyRevision,
     required this.onOpenDocument,
     required this.onRenameDocument,
     required this.onMoveDocument,
@@ -1002,6 +1011,7 @@ class _StudioObjectSidebar extends StatefulWidget {
   final bool isConnected;
   final SqlStudioRepository repository;
   final _StudioSqlDocument activeDocument;
+  final int historyRevision;
   final ValueChanged<SqlStudioDocument> onOpenDocument;
   final Future<void> Function(int id, String title) onRenameDocument;
   final Future<void> Function(int id, int? folderId) onMoveDocument;
@@ -1034,7 +1044,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.section != widget.section ||
         oldWidget.activeDocument.id != widget.activeDocument.id ||
-        oldWidget.activeDocument.title != widget.activeDocument.title) {
+        oldWidget.activeDocument.title != widget.activeDocument.title ||
+        oldWidget.historyRevision != widget.historyRevision) {
       _reload();
     }
   }
@@ -1326,7 +1337,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   }
 
   Widget _historyList() {
-    if (_history.isEmpty) return const _emptyState('История запусков пока пуста.');
     return Column(
       children: [
         Padding(
@@ -1344,8 +1354,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             },
           ),
         ),
-        for (final item in _history)
-          ListTile(
+        if (_history.isEmpty)
+          const _emptyState('Для выбранного фильтра записей нет.')
+        else
+          for (final item in _history)
+            ListTile(
             dense: true,
             leading: Icon(
               _intValue(item, 'success') == 1 ? Icons.check_circle_outline : Icons.error_outline,
