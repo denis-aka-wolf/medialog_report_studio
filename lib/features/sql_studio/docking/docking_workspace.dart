@@ -12,6 +12,7 @@ class DockingWorkspace extends StatefulWidget {
     required this.titles,
     required this.onLayoutChanged,
     this.onFloatPanel,
+    this.onPanelSelected,
     this.minimumPanelSize = 140,
     super.key,
   });
@@ -21,6 +22,7 @@ class DockingWorkspace extends StatefulWidget {
   final Map<String, String> titles;
   final DockLayoutChanged onLayoutChanged;
   final ValueChanged<String>? onFloatPanel;
+  final ValueChanged<String>? onPanelSelected;
   final double minimumPanelSize;
 
   @override
@@ -314,13 +316,19 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
           right: BorderSide(color: theme.colorScheme.outlineVariant),
         ),
       ),
-      child: Text(
+      child: InkWell(
+        onTap: () => widget.onPanelSelected?.call(id),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Text(
         widget.titles[id] ?? id,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.labelMedium?.copyWith(
           color: selected ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+          ),
         ),
       ),
     );
