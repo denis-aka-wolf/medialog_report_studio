@@ -466,11 +466,11 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               if (!_restoredEditorScroll &&
                   widget.initialScrollOffset > 0 &&
                   notification.metrics.axis == Axis.vertical) {
-                _restoredEditorScroll = true;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  final scrollContext = notification.context;
-                  if (scrollContext == null) return;
-                  final scrollable = Scrollable.maybeOf(scrollContext);
+                  final scrollable = Scrollable.maybeOf(
+                    notification.context,
+                    axis: Axis.vertical,
+                  );
                   final position = scrollable?.position;
                   if (position != null && position.hasContentDimensions) {
                     position.jumpTo(
@@ -478,6 +478,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                           .clamp(0.0, position.maxScrollExtent)
                           .toDouble(),
                     );
+                    _restoredEditorScroll = true;
                   }
                 });
               }
