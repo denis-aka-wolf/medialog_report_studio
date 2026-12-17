@@ -28,13 +28,7 @@ class SqlStudioPage extends StatefulWidget {
 }
 
 class _SqlStudioPageState extends State<SqlStudioPage> {
-  final _sqlController = TextEditingController(
-    text: widget.initialQuery ??
-        'SELECT\n'
-            '    @@SERVERNAME AS ServerName,\n'
-            '    DB_NAME() AS DatabaseName,\n'
-            '    SUSER_SNAME() AS LoginName;',
-  );
+  late final TextEditingController _sqlController;
 
   bool _isExecuting = false;
   String? _error;
@@ -47,6 +41,13 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   @override
   void initState() {
     super.initState();
+    _sqlController = TextEditingController(
+      text: widget.initialQuery ??
+          'SELECT\n'
+              '    @@SERVERNAME AS ServerName,\n'
+              '    DB_NAME() AS DatabaseName,\n'
+              '    SUSER_SNAME() AS LoginName;',
+    );
     if (widget.isConnected) _loadDatabases();
   }
 
