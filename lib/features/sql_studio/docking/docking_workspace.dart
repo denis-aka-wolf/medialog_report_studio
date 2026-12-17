@@ -230,7 +230,6 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
               PopupMenuItem(value: 'development', child: Text('Разработка')),
               PopupMenuItem(value: 'analytics', child: Text('Аналитика')),
               PopupMenuItem(value: 'explorer', child: Text('Обозреватель')),
-              ),
             ],
           ),
         ),
