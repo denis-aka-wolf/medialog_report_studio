@@ -40,6 +40,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   String _currentDatabase = '';
   bool _isChangingDatabase = false;
   SqlQueryResult? _result;
+  int? _selectedResultRowIndex;
 
   @override
   void initState() {
@@ -144,6 +145,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       _isExecuting = true;
       _error = null;
       _result = null;
+      _selectedResultRowIndex = null;
     });
 
     try {
@@ -314,6 +316,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       ),
                 ),
                 const Spacer(),
+                if (_result != null && _result!.rows.isNotEmpty)
+                  _buildCopyMenu(context),
                 if (_result != null)
                   Text(
                     '${_result!.rows.length}${_result!.truncated ? '+' : ''} строк · '
@@ -334,6 +338,173 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         ),
       ),
     );
+  }
+
+  Widget _buildCopyMenu(BuildContext context) {
+    return MenuAnchor(
+      builder: (context, controller, child) => OutlinedButton.icon(
+        onPressed: () {
+          if (controller.isOpen) {
+            controller.close();
+          } else {
+            controller.open();
+          }
+        },
+        icon: const Icon(Icons.copy, size: 18),
+        label: const Text('Копировать'),
+      ),
+      menuChildren: [
+        SubmenuButton(
+          menuChildren: [
+            MenuItemButton(
+              onPressed: () => _copyRows(includeHeaders: false),
+              child: const Text('Копировать всё'),
+            ),
+            MenuItemButton(
+              onPressed: () => _copyRows(includeHeaders: true),
+              child: const Text('Копировать всё с заголовками'),
+            ),
+            MenuItemButton(
+              onPressed: _copySelectedRow,
+              child: const Text('Копировать одну строку'),
+            ),
+            MenuItemButton(
+              onPressed: () => _copySelectedRow(includeHeaders: true),
+              child: const Text('Копировать одну строку с заголовками'),
+            ),
+            MenuItemButton(
+              onPressed: () => _askAndCopyRows(includeHeaders: false),
+              child: const Text('Копировать первые ...'),
+            ),
+            MenuItemButton(
+              onPressed: () => _askAndCopyRows(includeHeaders: true),
+              child: const Text('Копировать первые ... с заголовками'),
+            ),
+          ],
+          child: const Text('Копировать'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _copyRows({
+    required bool includeHeaders,
+    int? count,
+  }) async {
+    final result = _result;
+    if (result == null || result.rows.isEmpty) return;
+
+    final rows = result.rows.take(count ?? result.rows.length).toList();
+    final lines = <String>[];
+    if (includeHeaders) {
+      lines.add(result.columns.map(_copyCell).join('\\t'));
+    }
+    for (final row in rows) {
+      lines.add(
+        result.columns.map((column) => _copyCell(row[column])).join('\\t'),
+      );
+    }
+
+    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Скопировано строк: ${rows.length}.')),
+    );
+  }
+
+  Future<void> _copySelectedRow({bool includeHeaders = false}) async {
+    final index = _selectedResultRowIndex;
+    final result = _result;
+    if (result == null || index == null || index >= result.rows.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Сначала выберите строку результата.')),
+      );
+      return;
+    }
+
+    final lines = <String>[];
+    if (includeHeaders) {
+      lines.add(result.columns.map(_copyCell).join('\\t'));
+    }
+    final row = result.rows[index];
+    lines.add(
+      result.columns.map((column) => _copyCell(row[column])).join('\\t'),
+    );
+    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Строка скопирована.')),
+    );
+  }
+
+  Future<void> _askAndCopyRows({required bool includeHeaders}) async {
+    final result = _result;
+    if (result == null || result.rows.isEmpty) return;
+
+    final controller = TextEditingController();
+    final count = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Копирование строк'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Сколько первых строк скопировать? Доступно: ${result.rows.length}.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Количество строк',
+                hintText: 'Например, 100',
+              ),
+              onSubmitted: (value) {
+                final parsed = int.tryParse(value);
+                if (parsed != null && parsed > 0 && parsed <= result.rows.length) {
+                  Navigator.of(dialogContext).pop(parsed);
+                }
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = int.tryParse(controller.text);
+              if (parsed != null && parsed > 0 && parsed <= result.rows.length) {
+                Navigator.of(dialogContext).pop(parsed);
+              }
+            },
+            child: const Text('Копировать'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (count != null) {
+      await _copyRows(includeHeaders: includeHeaders, count: count);
+    }
+  }
+
+  String _copyCell(dynamic value) {
+    final text = value == null
+        ? 'NULL'
+        : value is List<int>
+            ? '<binary: ${value.length} bytes>'
+            : value.toString();
+    return text
+        .replaceAll('\\r\\n', ' ')
+        .replaceAll('\\n', ' ')
+        .replaceAll('\\r', ' ')
+        .replaceAll('\\t', ' ');
   }
 
   Widget _buildResultArea(BuildContext context) {
@@ -381,16 +552,29 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               style: TextStyle(color: scheme.tertiary, fontSize: 11),
             ),
           ),
-        Expanded(child: _ResultGrid(result: result)),
+        Expanded(
+          child: _ResultGrid(
+            result: result,
+            selectedRowIndex: _selectedResultRowIndex,
+            onRowSelected: (index) =>
+                setState(() => _selectedResultRowIndex = index),
+          ),
+        ),
       ],
     );
   }
 }
 
 class _ResultGrid extends StatelessWidget {
-  const _ResultGrid({required this.result});
+  const _ResultGrid({
+    required this.result,
+    required this.selectedRowIndex,
+    required this.onRowSelected,
+  });
 
   final SqlQueryResult result;
+  final int? selectedRowIndex;
+  final ValueChanged<int> onRowSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -413,7 +597,8 @@ class _ResultGrid extends StatelessWidget {
               dataRowMinHeight: 36,
               dataRowMaxHeight: 56,
               columnSpacing: 24,
-              columns: [
+              showCheckboxColumn: false,
+            columns: [
                 for (final column in result.columns)
                   DataColumn(
                     label: Text(
@@ -426,15 +611,17 @@ class _ResultGrid extends StatelessWidget {
                   ),
               ],
               rows: [
-                for (final row in result.rows)
+                for (var index = 0; index < result.rows.length; index++)
                   DataRow(
+                    selected: selectedRowIndex == index,
+                    onSelectChanged: (_) => onRowSelected(index),
                     cells: [
                       for (final column in result.columns)
                         DataCell(
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 320),
                             child: SelectableText(
-                              _displayValue(row[column]),
+                              _displayValue(result.rows[index][column]),
                               maxLines: 2,
                               style: const TextStyle(fontSize: 12),
                             ),
