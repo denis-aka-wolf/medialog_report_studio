@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:screen_retriever/legacy.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'data/models/sql_server_connection_profile.dart';
@@ -14,6 +15,44 @@ import 'features/sql_studio/docking/floating_panel_window.dart';
 
 const _appTitle = 'Medialog Report Studio';
 const _themePreferenceKey = 'appearance.theme_mode';
+
+Future<Offset> _resolveFloatingWindowPosition({
+  required double left,
+  required double top,
+  required double width,
+  required double height,
+}) async {
+  final savedBounds = Rect.fromLTWH(left, top, width, height);
+  try {
+    final displays = await screenRetriever.getAllDisplays();
+    for (final display in displays) {
+      final origin = display.visiblePosition ?? Offset.zero;
+      final size = display.visibleSize ?? display.size;
+      final workArea = Rect.fromLTWH(
+        origin.dx,
+        origin.dy,
+        size.width,
+        size.height,
+      );
+      final visiblePart = savedBounds.intersect(workArea);
+      if (visiblePart.width >= 160 && visiblePart.height >= 80) {
+        return Offset(left, top);
+      }
+    }
+
+    final primary = await screenRetriever.getPrimaryDisplay();
+    final origin = primary.visiblePosition ?? Offset.zero;
+    final size = primary.visibleSize ?? primary.size;
+    final maxLeft = origin.dx + (size.width - width).clamp(0, size.width);
+    final maxTop = origin.dy + (size.height - height).clamp(0, size.height);
+    return Offset(
+      (origin.dx + (size.width - width) / 2).clamp(origin.dx, maxLeft),
+      (origin.dy + (size.height - height) / 2).clamp(origin.dy, maxTop),
+    );
+  } catch (_) {
+    return const Offset(80, 80);
+  }
+}
 
 Future<void> main(List<String> args) async {
   if (kDebugMode) {
@@ -47,7 +86,13 @@ Future<void> main(List<String> args) async {
         final left = floatingArguments['left'];
         final top = floatingArguments['top'];
         if (left is num && top is num) {
-          await windowManager.setPosition(Offset(left.toDouble(), top.toDouble()));
+          final position = await _resolveFloatingWindowPosition(
+            left: left.toDouble(),
+            top: top.toDouble(),
+            width: width,
+            height: height,
+          );
+          await windowManager.setPosition(position);
         }
         await windowManager.setTitle(floatingTitle);
         await windowManager.show();
