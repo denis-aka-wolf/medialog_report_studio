@@ -27,6 +27,7 @@ class _StudioSqlDocument {
     required this.initialQuery,
     required this.queryRequestId,
     this.cursorOffset = 0,
+    this.scrollOffset = 0,
     this.isDirty = false,
     this.isExecuting = false,
   });
@@ -36,6 +37,7 @@ class _StudioSqlDocument {
   final String? initialQuery;
   final int queryRequestId;
   final int cursorOffset;
+  final double scrollOffset;
   final bool isDirty;
   final bool isExecuting;
 
@@ -44,6 +46,7 @@ class _StudioSqlDocument {
     String? initialQuery,
     int? queryRequestId,
     int? cursorOffset,
+    double? scrollOffset,
     bool? isDirty,
     bool? isExecuting,
   }) {
@@ -53,6 +56,7 @@ class _StudioSqlDocument {
       initialQuery: initialQuery ?? this.initialQuery,
       queryRequestId: queryRequestId ?? this.queryRequestId,
       cursorOffset: cursorOffset ?? this.cursorOffset,
+      scrollOffset: scrollOffset ?? this.scrollOffset,
       isDirty: isDirty ?? this.isDirty,
       isExecuting: isExecuting ?? this.isExecuting,
     );
@@ -172,6 +176,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       initialQuery: document.sqlText.isEmpty ? null : document.sqlText,
       queryRequestId: _nextRequestId++,
       cursorOffset: document.cursorOffset,
+      scrollOffset: document.scrollOffset,
     );
   }
 
@@ -191,7 +196,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       title: document.title,
       sqlText: document.initialQuery ?? '',
       cursorOffset: document.cursorOffset,
-      scrollOffset: 0,
+      scrollOffset: document.scrollOffset,
       createdAt: now,
       updatedAt: now,
     );
@@ -204,6 +209,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     _documents[index] = current.copyWith(
       initialQuery: edit.sqlText,
       cursorOffset: edit.cursorOffset,
+      scrollOffset: edit.scrollOffset,
       isDirty: true,
     );
     if (mounted) setState(() {});
@@ -268,7 +274,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     );
     if (outcome.error == null) {
       await repository.saveDocument(
-        _toStoredDocument(document ?? _documents.first),
+        _toStoredDocument(document ?? _documents.first)
+            .copyWith(sqlText: outcome.sqlText),
         createVersion: true,
       );
     }
@@ -582,6 +589,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                   initialQuery: document.initialQuery,
                                   queryRequestId: document.queryRequestId,
                                   initialCursorOffset: document.cursorOffset,
+                                  initialScrollOffset: document.scrollOffset,
                                   onDocumentChanged: (edit) =>
                                       _handleDocumentChanged(document.id, edit),
                                   onQueryExecuted: (outcome) =>
