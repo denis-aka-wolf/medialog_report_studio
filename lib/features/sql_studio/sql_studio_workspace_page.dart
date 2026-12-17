@@ -108,7 +108,21 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   void initState() {
     super.initState();
     _lastExplorerRequestId = widget.queryRequestId;
+    widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     _restoreWorkspace();
+  }
+
+  void _handleServiceBusyChanged() {
+    if (!mounted) return;
+    setState(() {
+      _isBusy = widget.service.isBusy ||
+          _documents.any((document) => document.isExecuting);
+      if (!widget.service.isBusy) {
+        for (var index = 0; index < _documents.length; index++) {
+          _documents[index] = _documents[index].copyWith(isExecuting: false);
+        }
+      }
+    });
   }
 
   Future<void> _restoreWorkspace() async {
@@ -248,7 +262,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     if (index < 0 || !mounted) return;
     setState(() {
       _documents[index] = _documents[index].copyWith(isExecuting: busy);
-      _isBusy = _documents.any((document) => document.isExecuting);
+      _isBusy = widget.service.isBusy ||
+          _documents.any((document) => document.isExecuting);
     });
   }
 
@@ -364,6 +379,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   @override
   void didUpdateWidget(covariant SqlStudioWorkspacePage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.service != widget.service) {
+      oldWidget.service.busyListenable.removeListener(_handleServiceBusyChanged);
+      widget.service.busyListenable.addListener(_handleServiceBusyChanged);
+    }
     if (!_isRestoring &&
         widget.queryRequestId != oldWidget.queryRequestId &&
         widget.queryRequestId != _lastExplorerRequestId &&
@@ -380,6 +399,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   @override
   void dispose() {
+    widget.service.busyListenable.removeListener(_handleServiceBusyChanged);
     _saveDebounce?.cancel();
     unawaited(_flushPendingSaves());
     super.dispose();
