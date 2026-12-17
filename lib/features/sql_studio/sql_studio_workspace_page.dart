@@ -223,6 +223,24 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   final Map<String, WindowController> _floatingWindowControllers = {};
 
+  void _toggleDockPanel(String panelId, bool visible, DockSide side) {
+    final currentIds = _dockLayout.panelIds;
+    if (visible == currentIds.contains(panelId)) return;
+    final nextRoot = visible
+        ? _dockLayout.ensurePanel(panelId, 'sqlEditor', side).root
+        : _removeDockPanel(_dockLayout.root, panelId);
+    if (nextRoot == null) return;
+    final hidden = visible
+        ? _dockLayout.autoHiddenPanels.where((id) => id != panelId).toList()
+        : {..._dockLayout.autoHiddenPanels, panelId}.toList();
+    setState(() {
+      _dockLayout = DockLayout(nextRoot, autoHiddenPanels: hidden);
+      if (panelId == 'queryLibrary') _showLeftMenu = visible;
+      if (panelId == 'properties') _showProperties = visible;
+    });
+    _scheduleWorkspacePreferencesSave();
+  }
+
   void _restoreFloatingPanel(String panelId) {
     final previous = _floatingPanelLayouts.remove(panelId);
     if (!mounted || previous == null) return;
@@ -711,7 +729,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final showObjectSidebar = constraints.maxWidth >= 920;
-        final showProperties = _showProperties;
+        final showLeftPanel = _dockLayout.panelIds.contains('queryLibrary');
+        final showProperties = _dockLayout.panelIds.contains('properties');
         final activeIndex =
             _documents.indexWhere((doc) => doc.id == _activeDocumentId);
 
@@ -729,8 +748,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
             _scheduleWorkspacePreferencesSave();
           },
           panels: {
-            'queryLibrary': (context) => _showLeftMenu
-                ? _StudioSectionPanel(
+            'queryLibrary': (context) => _StudioSectionPanel(
                     section: _section,
                     isConnected: widget.isConnected,
                     showObjectSidebar: showObjectSidebar,
@@ -759,8 +777,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                       setState(() => _sectionTextBottomToTop = bottomToTop);
                       unawaited(_persistWorkspacePreferences());
                     },
-                  )
-                : const SizedBox.shrink(),
+                  ),
             'sqlEditor': (context) => Column(
                 children: [
                   Container(
@@ -774,9 +791,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                     child: Row(
                       children: [
                         IconButton(
-                          tooltip: _showLeftMenu
-                              ? 'Свернуть главное меню'
-                              : 'Развернуть главное меню',
+                          tooltip: showLeftPanel
+                              ? 'Скрыть панель разделов'
+                              : 'Показать панель разделов',
                           visualDensity: VisualDensity.compact,
                           constraints: const BoxConstraints.tightFor(
                             width: 36,
@@ -784,11 +801,14 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                           ),
                           padding: EdgeInsets.zero,
                           onPressed: () {
-                            setState(() => _showLeftMenu = !_showLeftMenu);
-                            unawaited(_persistWorkspacePreferences());
+                            _toggleDockPanel(
+                              'queryLibrary',
+                              !showLeftPanel,
+                              DockSide.left,
+                            );
                           },
                           icon: Icon(
-                            _showLeftMenu ? Icons.menu_open : Icons.menu,
+                            showLeftPanel ? Icons.menu_open : Icons.menu,
                             size: 18,
                           ),
                         ),
@@ -844,16 +864,19 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                           ],
                         ),
                         IconButton(
-                          tooltip: _showProperties
+                          tooltip: showProperties
                               ? 'Скрыть свойства'
                               : 'Показать свойства',
                           visualDensity: VisualDensity.compact,
                           onPressed: () {
-                            setState(() => _showProperties = !_showProperties);
-                            unawaited(_persistWorkspacePreferences());
+                            _toggleDockPanel(
+                              'properties',
+                              !showProperties,
+                              DockSide.right,
+                            );
                           },
                           icon: Icon(
-                            _showProperties
+                            showProperties
                                 ? Icons.view_sidebar
                                 : Icons.view_sidebar_outlined,
                             size: 18,
@@ -899,12 +922,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                   ),
                 ],
               ),
-            'properties': (context) => showProperties
-                ? _StudioPropertiesPanel(
-                    section: _section,
-                    isConnected: widget.isConnected,
-                  )
-                : const SizedBox.shrink(),
+            'properties': (context) => _StudioPropertiesPanel(
+                  section: _section,
+                  isConnected: widget.isConnected,
+                ),
           },
         );
       },
