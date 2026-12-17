@@ -31,6 +31,7 @@ class _StudioSqlDocument {
     this.scrollOffset = 0,
     this.isDirty = false,
     this.isExecuting = false,
+    this.folderId,
   });
 
   final int id;
@@ -41,6 +42,7 @@ class _StudioSqlDocument {
   final double scrollOffset;
   final bool isDirty;
   final bool isExecuting;
+  final int? folderId;
 
   _StudioSqlDocument copyWith({
     String? title,
@@ -50,6 +52,8 @@ class _StudioSqlDocument {
     double? scrollOffset,
     bool? isDirty,
     bool? isExecuting,
+    int? folderId,
+    bool clearFolder = false,
   }) {
     return _StudioSqlDocument(
       id: id,
@@ -60,6 +64,7 @@ class _StudioSqlDocument {
       scrollOffset: scrollOffset ?? this.scrollOffset,
       isDirty: isDirty ?? this.isDirty,
       isExecuting: isExecuting ?? this.isExecuting,
+      folderId: clearFolder ? null : folderId ?? this.folderId,
     );
   }
 }
@@ -219,10 +224,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     return _StudioSqlDocument(
       id: document.id,
       title: document.title,
-      initialQuery: document.sqlText.isEmpty ? null : document.sqlText,
+      initialQuery: document.sqlText,
       queryRequestId: _nextRequestId++,
       cursorOffset: document.cursorOffset,
       scrollOffset: document.scrollOffset,
+      folderId: document.folderId,
     );
   }
 
@@ -267,6 +273,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       sqlText: document.initialQuery ?? '',
       cursorOffset: document.cursorOffset,
       scrollOffset: document.scrollOffset,
+      folderId: document.folderId,
       createdAt: now,
       updatedAt: now,
     );
@@ -364,6 +371,22 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     setState(() {
       _documents.add(_fromStoredDocument(stored));
       _activeDocumentId = stored.id;
+    });
+    await _persistSession();
+  }
+
+  Future<void> _openLibraryDocument(SqlStudioDocument stored) async {
+    if (_isBusy) return;
+    await _flushPendingSaves();
+    final existing = _documents.indexWhere((item) => item.id == stored.id);
+    if (!mounted) return;
+    setState(() {
+      if (existing >= 0) {
+        _activeDocumentId = stored.id;
+      } else {
+        _documents.add(_fromStoredDocument(stored));
+        _activeDocumentId = stored.id;
+      }
     });
     await _persistSession();
   }
@@ -504,6 +527,12 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 tabsOnRight: _sectionTabsOnRight,
                 textBottomToTop: _sectionTextBottomToTop,
                 objectSidebarWidth: _sectionPanelWidth,
+                repository: _repository!,
+                activeDocument: _documents.firstWhere(
+                  (document) => document.id == _activeDocumentId,
+                ),
+                onOpenDocument: _openLibraryDocument,
+                onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
                 onSectionChanged: (section) {
                   setState(() => _section = section);
                   unawaited(_persistWorkspacePreferences());
@@ -729,6 +758,10 @@ class _StudioSectionPanel extends StatelessWidget {
     required this.tabsOnRight,
     required this.textBottomToTop,
     required this.objectSidebarWidth,
+    required this.repository,
+    required this.activeDocument,
+    required this.onOpenDocument,
+    required this.onOpenSql,
     required this.onSectionChanged,
     required this.onTabsSideChanged,
     required this.onTextDirectionChanged,
@@ -740,6 +773,10 @@ class _StudioSectionPanel extends StatelessWidget {
   final bool tabsOnRight;
   final bool textBottomToTop;
   final double objectSidebarWidth;
+  final SqlStudioRepository repository;
+  final _StudioSqlDocument activeDocument;
+  final ValueChanged<SqlStudioDocument> onOpenDocument;
+  final Future<void> Function(String sql, String title) onOpenSql;
   final ValueChanged<_StudioSidebarSection> onSectionChanged;
   final ValueChanged<bool> onTabsSideChanged;
   final ValueChanged<bool> onTextDirectionChanged;
@@ -764,16 +801,17 @@ class _StudioSectionPanel extends StatelessWidget {
           SizedBox(
             width: objectSidebarWidth,
             child: _StudioObjectSidebar(
+              key: ValueKey(section),
               section: section,
               isConnected: isConnected,
+              repository: repository,
+              activeDocument: activeDocument,
+              onOpenDocument: onOpenDocument,
+              onOpenSql: onOpenSql,
             ),
           ),
         if (tabsOnRight) navigation,
-        VerticalDivider(
-          width: 1,
-          thickness: 1,
-          color: scheme.outlineVariant,
-        ),
+        VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant),
       ],
     );
   }
@@ -799,40 +837,29 @@ class _StudioSectionNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-
     return Container(
       width: 36,
       color: scheme.surface,
       child: Column(
         children: [
           Tooltip(
-            message: tabsOnRight
-                ? 'Переместить вкладки влево'
-                : 'Переместить вкладки вправо',
+            message: tabsOnRight ? 'Переместить вкладки влево' : 'Переместить вкладки вправо',
             child: IconButton(
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints.tightFor(width: 32, height: 32),
               padding: EdgeInsets.zero,
               onPressed: () => onTabsSideChanged(!tabsOnRight),
-              icon: Icon(
-                tabsOnRight ? Icons.align_horizontal_left : Icons.align_horizontal_right,
-                size: 15,
-              ),
+              icon: Icon(tabsOnRight ? Icons.align_horizontal_left : Icons.align_horizontal_right, size: 15),
             ),
           ),
           Tooltip(
-            message: textBottomToTop
-                ? 'Направление текста: снизу вверх'
-                : 'Направление текста: сверху вниз',
+            message: textBottomToTop ? 'Направление текста: снизу вверх' : 'Направление текста: сверху вниз',
             child: IconButton(
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints.tightFor(width: 32, height: 32),
               padding: EdgeInsets.zero,
               onPressed: () => onTextDirectionChanged(!textBottomToTop),
-              icon: Icon(
-                textBottomToTop ? Icons.rotate_90_degrees_ccw : Icons.rotate_90_degrees_cw,
-                size: 15,
-              ),
+              icon: Icon(textBottomToTop ? Icons.rotate_90_degrees_ccw : Icons.rotate_90_degrees_cw, size: 15),
             ),
           ),
           Divider(height: 1, color: scheme.outlineVariant),
@@ -875,7 +902,6 @@ class _StudioSectionTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
@@ -902,11 +928,7 @@ class _StudioSectionTab extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      section.icon,
-                      size: 14,
-                      color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                    ),
+                    Icon(section.icon, size: 14, color: selected ? scheme.primary : scheme.onSurfaceVariant),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -917,11 +939,8 @@ class _StudioSectionTab extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 0.1,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected
-                              ? scheme.onSurface
-                              : scheme.onSurfaceVariant,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -936,280 +955,432 @@ class _StudioSectionTab extends StatelessWidget {
   }
 }
 
-class _DocumentTab extends StatelessWidget {
-  const _DocumentTab({
-    required this.title,
-    required this.selected,
-    required this.canClose,
-    required this.enabled,
-    required this.isDirty,
-    required this.isExecuting,
-    required this.onSelected,
-    required this.onRename,
-    required this.onDuplicate,
-    required this.onClose,
-  });
-
-  final String title;
-  final bool selected;
-  final bool canClose;
-  final bool enabled;
-  final bool isDirty;
-  final bool isExecuting;
-  final VoidCallback onSelected;
-  final VoidCallback onRename;
-  final VoidCallback onDuplicate;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: enabled ? onSelected : null,
-      onDoubleTap: enabled ? onRename : null,
-      child: Container(
-        height: 42,
-        padding: const EdgeInsets.only(left: 14, right: 4),
-        decoration: BoxDecoration(
-          color: selected ? scheme.surfaceContainerLow : scheme.surface,
-          border: Border(
-            bottom: BorderSide(
-              color: selected ? scheme.primary : Colors.transparent,
-              width: 2,
-            ),
-            right: BorderSide(color: scheme.outlineVariant),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.code,
-              size: 16,
-              color: selected ? scheme.primary : scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 180),
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            if (isExecuting)
-              const SizedBox(
-                width: 12,
-                height: 12,
-                child: CircularProgressIndicator(strokeWidth: 1.6),
-              )
-            else if (isDirty)
-              Tooltip(
-                message: 'Есть несохранённые изменения',
-                child: Icon(Icons.circle, size: 7, color: scheme.tertiary),
-              ),
-            PopupMenuButton<String>(
-              tooltip: 'Действия с документом',
-              enabled: enabled,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              iconSize: 16,
-              onSelected: (action) {
-                if (action == 'rename') onRename();
-                if (action == 'duplicate') onDuplicate();
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(
-                  value: 'rename',
-                  child: Text('Переименовать'),
-                ),
-                PopupMenuItem(
-                  value: 'duplicate',
-                  child: Text('Дублировать'),
-                ),
-              ],
-              child: const Icon(Icons.more_vert, size: 15),
-            ),
-            if (canClose)
-              IconButton(
-                tooltip: 'Закрыть документ',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 22,
-                  height: 22,
-                ),
-                padding: EdgeInsets.zero,
-                onPressed: enabled ? onClose : null,
-                icon: const Icon(Icons.close, size: 13),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NewDocumentTab extends StatelessWidget {
-  const _NewDocumentTab({
-    required this.enabled,
-    required this.onPressed,
-  });
-
-  final bool enabled;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: enabled ? onPressed : null,
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 11),
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer.withValues(alpha: 0.32),
-              border: Border.all(
-                color: scheme.primary.withValues(alpha: 0.45),
-              ),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.add,
-                  size: 16,
-                  color: enabled ? scheme.primary : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'Новый запрос',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: enabled ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StudioObjectSidebar extends StatelessWidget {
+class _StudioObjectSidebar extends StatefulWidget {
   const _StudioObjectSidebar({
     required this.section,
     required this.isConnected,
+    required this.repository,
+    required this.activeDocument,
+    required this.onOpenDocument,
+    required this.onOpenSql,
+    super.key,
   });
 
   final _StudioSidebarSection section;
   final bool isConnected;
+  final SqlStudioRepository repository;
+  final _StudioSqlDocument activeDocument;
+  final ValueChanged<SqlStudioDocument> onOpenDocument;
+  final Future<void> Function(String sql, String title) onOpenSql;
+
+  @override
+  State<_StudioObjectSidebar> createState() => _StudioObjectSidebarState();
+}
+
+class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
+  List<SqlStudioDocument> _documents = [];
+  List<Map<String, dynamic>> _folders = [];
+  List<Map<String, dynamic>> _favorites = [];
+  List<Map<String, dynamic>> _history = [];
+  bool _loading = true;
+  String? _loadError;
+  String _search = '';
+  String _queryView = 'all';
+  int? _folderId;
+  String _historyView = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  @override
+  void didUpdateWidget(covariant _StudioObjectSidebar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.section != widget.section ||
+        oldWidget.activeDocument.id != widget.activeDocument.id ||
+        oldWidget.activeDocument.title != widget.activeDocument.title) {
+      _reload();
+    }
+  }
+
+  Future<void> _reload() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final results = await Future.wait([
+        widget.repository.loadDocuments(search: _search),
+        widget.repository.loadFolders(),
+        widget.repository.loadFavorites(search: _search),
+        widget.repository.loadQueryHistory(
+          limit: 500,
+          success: _historyView == 'errors' ? false : null,
+          since: _historyView == 'today'
+              ? DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day)
+                  .millisecondsSinceEpoch
+              : null,
+        ),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _documents = results[0] as List<SqlStudioDocument>;
+        _folders = results[1] as List<Map<String, dynamic>>;
+        _favorites = results[2] as List<Map<String, dynamic>>;
+        _history = results[3] as List<Map<String, dynamic>>;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  int? _intValue(Map<String, dynamic> row, String key) {
+    final value = row[key];
+    return value is num ? value.toInt() : int.tryParse('$value');
+  }
+
+  String _stringValue(Map<String, dynamic> row, String key) =>
+      row[key]?.toString() ?? '';
+
+  Future<String?> _askText(String title, String label, {String initial = ''}) async {
+    final controller = TextEditingController(text: initial);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 100,
+          decoration: InputDecoration(labelText: label),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()), child: const Text('Сохранить')),
+        ],
+      ),
+    );
+    controller.dispose();
+    return value == null || value.trim().isEmpty ? null : value.trim();
+  }
+
+  Future<void> _createFolder() async {
+    final name = await _askText('Новая папка', 'Название папки');
+    if (name == null) return;
+    await widget.repository.createFolder(name);
+    await _reload();
+  }
+
+  Future<void> _renameFolder(Map<String, dynamic> folder) async {
+    final id = _intValue(folder, 'id');
+    if (id == null) return;
+    final name = await _askText('Переименовать папку', 'Название', initial: _stringValue(folder, 'name'));
+    if (name == null) return;
+    await widget.repository.renameFolder(id, name);
+    await _reload();
+  }
+
+  Future<void> _deleteFolder(Map<String, dynamic> folder) async {
+    final id = _intValue(folder, 'id');
+    if (id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить папку?'),
+        content: const Text('Запросы останутся в библиотеке и будут перемещены в «Без папки».'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Удалить')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await widget.repository.deleteFolder(id);
+    if (_folderId == id) _folderId = null;
+    await _reload();
+  }
+
+  Future<void> _renameDocument(SqlStudioDocument document) async {
+    final title = await _askText('Переименовать запрос', 'Название', initial: document.title);
+    if (title == null) return;
+    await widget.repository.renameDocument(document.id, title);
+    await _reload();
+  }
+
+  Future<void> _moveDocument(SqlStudioDocument document, int? folderId) async {
+    await widget.repository.moveDocument(document.id, folderId);
+    await _reload();
+  }
+
+  Future<void> _favoriteDocument() async {
+    final sql = widget.activeDocument.initialQuery ?? '';
+    await widget.repository.addFavorite(
+      title: widget.activeDocument.title,
+      sqlText: sql,
+      folderId: widget.activeDocument.folderId,
+    );
+    await _reload();
+  }
+
+  Widget _searchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      child: SizedBox(
+        height: 36,
+        child: TextField(
+          onChanged: (value) {
+            _search = value;
+            _reload();
+          },
+          decoration: InputDecoration(
+            hintText: 'Поиск...',
+            prefixIcon: const Icon(Icons.search, size: 17),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(7)),
+          ),
+          style: const TextStyle(fontSize: 12),
+        ),
+      ),
+    );
+  }
+
+  Widget _folderSelector() {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        _filterTile('Все запросы', Icons.code, _queryView == 'all', () {
+          setState(() { _queryView = 'all'; _folderId = null; });
+          _reload();
+        }),
+        _filterTile('Недавно изменённые', Icons.schedule, _queryView == 'recent', () {
+          setState(() { _queryView = 'recent'; _folderId = null; });
+          _reload();
+        }),
+        _filterTile('Избранное', Icons.star_outline, _queryView == 'favorites', () {
+          setState(() { _queryView = 'favorites'; _folderId = null; });
+        }),
+        _filterTile('Без папки', Icons.folder_off_outlined, _queryView == 'unfiled', () {
+          setState(() { _queryView = 'unfiled'; _folderId = null; });
+          _reload();
+        }),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
+          child: Row(
+            children: [
+              Expanded(child: Text('ПАПКИ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant, letterSpacing: 0.8))),
+              IconButton(tooltip: 'Создать папку', visualDensity: VisualDensity.compact, onPressed: _createFolder, icon: const Icon(Icons.create_new_folder_outlined, size: 17)),
+            ],
+          ),
+        ),
+        for (final folder in _folders)
+          ListTile(
+            dense: true,
+            selected: _folderId == _intValue(folder, 'id'),
+            leading: const Icon(Icons.folder_outlined, size: 17),
+            title: Text(_stringValue(folder, 'name'), style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis),
+            onTap: () => setState(() { _queryView = 'folder'; _folderId = _intValue(folder, 'id'); }),
+            trailing: PopupMenuButton<String>(
+              padding: EdgeInsets.zero,
+              iconSize: 16,
+              onSelected: (value) => value == 'rename' ? _renameFolder(folder) : _deleteFolder(folder),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'rename', child: Text('Переименовать')),
+                PopupMenuItem(value: 'delete', child: Text('Удалить')),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _filterTile(String title, IconData icon, bool selected, VoidCallback onTap) {
+    return ListTile(
+      dense: true,
+      selected: selected,
+      leading: Icon(icon, size: 17),
+      title: Text(title, style: const TextStyle(fontSize: 12)),
+      onTap: onTap,
+    );
+  }
+
+  List<SqlStudioDocument> get _visibleDocuments {
+    var docs = _documents;
+    if (_queryView == 'recent') {
+      docs = [...docs]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      docs = docs.take(30).toList();
+    } else if (_queryView == 'unfiled') {
+      docs = docs.where((item) => item.folderId == null).toList();
+    } else if (_queryView == 'folder') {
+      docs = docs.where((item) => item.folderId == _folderId).toList();
+    }
+    return docs;
+  }
+
+  Widget _documentTile(SqlStudioDocument document) {
+    return ListTile(
+      dense: true,
+      leading: const Icon(Icons.code, size: 17),
+      title: Text(document.title, style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(document.sqlText.replaceAll(RegExp(r'\s+'), ' '), style: const TextStyle(fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+      onTap: () => widget.onOpenDocument(document),
+      trailing: PopupMenuButton<String>(
+        padding: EdgeInsets.zero,
+        iconSize: 16,
+        onSelected: (action) async {
+          if (action == 'rename') await _renameDocument(document);
+          if (action == 'favorite') {
+            await widget.repository.addFavorite(title: document.title, sqlText: document.sqlText, folderId: document.folderId);
+            await _reload();
+          }
+          if (action.startsWith('move:')) {
+            final id = int.tryParse(action.substring(5));
+            await _moveDocument(document, id);
+          }
+          if (action == 'unfiled') await _moveDocument(document, null);
+          if (action == 'delete') {
+            await widget.repository.deleteDocument(document.id);
+            await _reload();
+          }
+        },
+        itemBuilder: (context) => [
+          const PopupMenuItem(value: 'rename', child: Text('Переименовать')),
+          const PopupMenuItem(value: 'favorite', child: Text('В избранное')),
+          const PopupMenuDivider(),
+          const PopupMenuItem(value: 'unfiled', child: Text('Переместить: без папки')),
+          for (final folder in _folders)
+            PopupMenuItem(value: 'move:${_intValue(folder, 'id')}', child: Text('В папку: ${_stringValue(folder, 'name')}')),
+          const PopupMenuDivider(),
+          const PopupMenuItem(value: 'delete', child: Text('Удалить')),
+        ],
+      ),
+    );
+  }
+
+  Widget _favoritesList() {
+    if (_favorites.isEmpty) return const _emptyState('Избранных запросов пока нет.');
+    return Column(
+      children: [
+        for (final favorite in _favorites)
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.star, size: 17),
+            title: Text(_stringValue(favorite, 'title'), style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(_stringValue(favorite, 'sql_text').replaceAll(RegExp(r'\s+'), ' '), style: const TextStyle(fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: () => widget.onOpenSql(_stringValue(favorite, 'sql_text'), _stringValue(favorite, 'title')),
+            trailing: IconButton(
+              tooltip: 'Убрать из избранного',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.star_border, size: 17),
+              onPressed: () async {
+                final id = _intValue(favorite, 'id');
+                if (id != null) await widget.repository.removeFavorite(id);
+                await _reload();
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _historyList() {
+    if (_history.isEmpty) return const _emptyState('История запусков пока пуста.');
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'all', label: Text('Все')),
+              ButtonSegment(value: 'today', label: Text('Сегодня')),
+              ButtonSegment(value: 'errors', label: Text('Ошибки')),
+            ],
+            selected: {_historyView},
+            onSelectionChanged: (values) {
+              setState(() => _historyView = values.first);
+              _reload();
+            },
+          ),
+        ),
+        for (final item in _history)
+          ListTile(
+            dense: true,
+            leading: Icon(
+              _intValue(item, 'success') == 1 ? Icons.check_circle_outline : Icons.error_outline,
+              size: 17,
+              color: _intValue(item, 'success') == 1 ? Colors.green : Theme.of(context).colorScheme.error,
+            ),
+            title: Text(_stringValue(item, 'title'), style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              '${_stringValue(item, 'database_name')} · ${DateTime.fromMillisecondsSinceEpoch(_intValue(item, 'started_at') ?? 0).toLocal()}\n${_stringValue(item, 'sql_text').replaceAll(RegExp(r'\s+'), ' ')}',
+              style: const TextStyle(fontSize: 10),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => widget.onOpenSql(_stringValue(item, 'sql_text'), _stringValue(item, 'title')),
+          ),
+      ],
+    );
+  }
+
+  static Widget _emptyState(String text) => Padding(
+    padding: const EdgeInsets.all(18),
+    child: Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    final entries = switch (section) {
-      _StudioSidebarSection.database => const [
-          ('Сервер', Icons.dns_outlined),
-          ('Базы данных', Icons.storage_outlined),
-          ('Схемы', Icons.folder_outlined),
-          ('Таблицы', Icons.table_chart_outlined),
-          ('Представления', Icons.view_list_outlined),
-          ('Процедуры', Icons.functions),
-        ],
-      _StudioSidebarSection.queries => const [
-          ('Все запросы', Icons.code),
-          ('Избранное', Icons.star_outline),
-          ('Недавно изменённые', Icons.schedule),
-          ('Папки', Icons.folder_outlined),
-        ],
-      _StudioSidebarSection.views => const [
-          ('Все представления', Icons.view_list_outlined),
-          ('dbo', Icons.folder_outlined),
-        ],
-      _StudioSidebarSection.pipelines => const [
-          ('Все конвейеры', Icons.account_tree_outlined),
-          ('Недавно открытые', Icons.schedule),
-        ],
-      _StudioSidebarSection.history => const [
-          ('Сегодня', Icons.today_outlined),
-          ('Последние запуски', Icons.history),
-          ('Ошибки', Icons.error_outline),
-        ],
-    };
-
+    final title = widget.section.title;
     return Container(
-      color: scheme.surface,
+      color: Theme.of(context).colorScheme.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 16, 8, 12),
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
             child: Row(
               children: [
-                Expanded(
-                  child: Text(
-                    section.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                ),
-                if (section == _StudioSidebarSection.database && !isConnected)
-                  Icon(
-                    Icons.link_off,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                if (widget.section == _StudioSidebarSection.queries)
+                  IconButton(tooltip: 'Добавить текущий запрос в избранное', visualDensity: VisualDensity.compact, onPressed: _favoriteDocument, icon: const Icon(Icons.star_outline, size: 18)),
+                IconButton(tooltip: 'Обновить', visualDensity: VisualDensity.compact, onPressed: _reload, icon: const Icon(Icons.refresh, size: 17)),
               ],
             ),
           ),
-          Divider(height: 1, color: scheme.outlineVariant),
-          if (!isConnected && section == _StudioSidebarSection.database)
-            const Expanded(
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'Нет подключения к SQL Server.',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-            )
+          const Divider(height: 1),
+          if (widget.section == _StudioSidebarSection.queries) _searchField(),
+          if (_loading)
+            const Expanded(child: Center(child: CircularProgressIndicator(strokeWidth: 2)))
+          else if (_loadError != null)
+            Expanded(child: SingleChildScrollView(child: Padding(padding: const EdgeInsets.all(12), child: SelectableText(_loadError!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 11)))))
           else
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.only(bottom: 12),
                 children: [
-                  for (final entry in entries)
-                    ListTile(
-                      dense: true,
-                      leading: Icon(entry.$2, size: 18),
-                      title: Text(
-                        entry.$1,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      enabled: false,
-                    ),
+                  if (widget.section == _StudioSidebarSection.queries) ...[
+                    _folderSelector(),
+                    const Divider(height: 1),
+                    for (final document in _visibleDocuments) _documentTile(document),
+                    if (_visibleDocuments.isEmpty) _emptyState('В этом разделе пока нет запросов. Создайте запрос или сохраните текущий.'),
+                  ] else if (widget.section == _StudioSidebarSection.history) ...[
+                    _historyList(),
+                  ] else if (widget.section == _StudioSidebarSection.database) ...[
+                    if (!widget.isConnected) _emptyState('Нет подключения к SQL Server.')
+                    else _emptyState('Подключение активно. Обозреватель объектов SQL Server будет подключён следующим этапом.'),
+                  ] else if (widget.section == _StudioSidebarSection.views) ...[
+                    _emptyState('Представления SQL Server пока не загружаются.'),
+                  ] else ...[
+                    _emptyState('Конвейеры пока не реализованы.'),
+                  ],
                 ],
               ),
             ),
