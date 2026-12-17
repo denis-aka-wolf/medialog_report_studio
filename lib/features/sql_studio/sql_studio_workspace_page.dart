@@ -675,23 +675,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                             ),
                           ),
                         ),
-                        PopupMenuButton<String>(
-                          tooltip: 'Действия с документом',
-                          icon: const Icon(Icons.description_outlined),
-                          onSelected: (action) {
-                            final active = _documents
-                                .where((doc) => doc.id == _activeDocumentId)
-                                .first;
-                            if (action == 'rename') _renameDocument(active);
-                            if (action == 'duplicate') _duplicateDocument(active);
-                          },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: 'duplicate',
-                              child: Text('Дублировать документ'),
-                            ),
-                          ],
-                        ),
                         PopupMenuButton<SqlResultsPlacement>(
                           tooltip: 'Расположение результатов',
                           initialValue: _resultsPlacement,
@@ -755,6 +738,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                                   onQueryExecuted: (outcome) =>
                                       _handleQueryExecuted(document.id, outcome),
                                   onRenameDocument: () => _renameDocument(document),
+                                  onDuplicateDocument: () => _duplicateDocument(document),
                                   onFavorite: () => _favoriteDocument(document.id),
                                   onDatabaseChanged: widget.onDatabaseChanged,
                                   resultsPlacement: _resultsPlacement,
