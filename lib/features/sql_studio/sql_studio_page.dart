@@ -128,7 +128,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     if (mounted) setState(() {});
   }
 
+  bool _isApplyingExternalQuery = false;
+
   void _notifyDocumentChanged() {
+    if (_isApplyingExternalQuery) return;
     widget.onDocumentChanged?.call(
       SqlDocumentEdit(
         sqlText: _sqlController.text,
@@ -221,13 +224,17 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       if (widget.isActive) _loadDatabases(force: true);
 
       if (widget.initialQuery != null) {
+        _isApplyingExternalQuery = true;
         _sqlController.value = TextEditingValue(
           text: widget.initialQuery!,
           selection: TextSelection.collapsed(
             offset: widget.initialQuery!.length,
           ),
         );
-        _notifyDocumentChanged();
+        _isApplyingExternalQuery = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _notifyDocumentChanged();
+        });
         _error = null;
         _result = null;
         _selectedResultRowIndex = null;
@@ -324,9 +331,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               builder: (context, constraints) {
                 final narrow = constraints.maxWidth < 560;
                 final titleWidth =
-                    (constraints.maxWidth * 0.28).clamp(100.0, 280.0).toDouble();
+                    (constraints.maxWidth * 0.28).clamp(40.0, 280.0).toDouble();
                 final databaseWidth =
-                    (constraints.maxWidth * 0.30).clamp(140.0, 250.0).toDouble();
+                    (constraints.maxWidth * 0.30).clamp(100.0, 250.0).toDouble();
 
                 final leftActions = Row(
                   mainAxisSize: MainAxisSize.min,
@@ -456,6 +463,62 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       ),
                   ],
                 );
+
+                if (narrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Wrap(
+                        alignment: WrapAlignment.start,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: titleWidth),
+                            child: Text(
+                              widget.documentTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                          if (widget.onRenameDocument != null)
+                            IconButton(
+                              tooltip: 'Переименовать',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: widget.onRenameDocument,
+                              icon: const Icon(Icons.edit_outlined, size: 19),
+                            ),
+                          if (widget.onDuplicateDocument != null)
+                            IconButton(
+                              tooltip: 'Дублировать',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: widget.onDuplicateDocument,
+                              icon: const Icon(Icons.content_copy_outlined, size: 18),
+                            ),
+                          if (widget.onFavorite != null)
+                            IconButton(
+                              tooltip: widget.isFavorite
+                                  ? 'Убрать из избранного'
+                                  : 'Добавить в избранное',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: widget.onFavorite,
+                              icon: Icon(
+                                widget.isFavorite ? Icons.star : Icons.star_outline,
+                                size: 19,
+                              ),
+                            ),
+                        ],
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: rightActions,
+                      ),
+                    ],
+                  );
+                }
 
                 return Row(
                   children: [
