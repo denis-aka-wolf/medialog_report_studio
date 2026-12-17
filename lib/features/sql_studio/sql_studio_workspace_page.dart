@@ -1396,8 +1396,27 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             child: Row(
               children: [
                 Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                if (widget.section == _StudioSidebarSection.queries)
+                if (widget.section == _StudioSidebarSection.queries) ...[
                   IconButton(tooltip: 'Добавить текущий запрос в избранное', visualDensity: VisualDensity.compact, onPressed: _favoriteDocument, icon: const Icon(Icons.star_outline, size: 18)),
+                  PopupMenuButton<String>(
+                    tooltip: 'Переместить текущий запрос в папку',
+                    iconSize: 18,
+                    padding: EdgeInsets.zero,
+                    onSelected: (value) async {
+                      final folderId = value == 'unfiled' ? null : int.tryParse(value);
+                      await widget.onMoveDocument(widget.activeDocument.id, folderId);
+                      await _reload();
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(value: 'unfiled', child: Text('Без папки')),
+                      for (final folder in _folders)
+                        PopupMenuItem(
+                          value: '${_intValue(folder, 'id')}',
+                          child: Text(_stringValue(folder, 'name')),
+                        ),
+                    ],
+                  ),
+                ],
                 IconButton(tooltip: 'Обновить', visualDensity: VisualDensity.compact, onPressed: _reload, icon: const Icon(Icons.refresh, size: 17)),
               ],
             ),
