@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../shared/widgets/copyable_error_panel.dart';
-
 import '../../data/services/sql_server_connection_service.dart';
+import '../../shared/widgets/copyable_error_panel.dart';
 
 class DatabaseExplorerPage extends StatefulWidget {
   const DatabaseExplorerPage({
@@ -23,651 +22,343 @@ class DatabaseExplorerPage extends StatefulWidget {
 }
 
 class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
-  bool _isLoading = false;
+  bool _loading = false;
   String? _error;
-  String _currentDatabase = '';
-  List<Map<String, dynamic>> _databases = [];
-  List<Map<String, dynamic>> _tables = [];\n  List<Map<String, dynamic>> _indexes = [];\n  List<Map<String, dynamic>> _constraints = [];\n  List<Map<String, dynamic>> _foreignKeys = [];
-  List<Map<String, dynamic>> _columns = [];
-  String? _selectedSchema;
-  String? _selectedTable;
+  String _database = '';
+  String? _schema;
+  String? _object;
+  String _objectType = '';
   String _databaseSearch = '';
   String _objectSearch = '';
-  String _columnSearch = '';
+  String _detailSearch = '';
+  List<Map<String, dynamic>> _databases = [];
+  List<Map<String, dynamic>> _objects = [];
+  List<Map<String, dynamic>> _columns = [];
+  List<Map<String, dynamic>> _indexes = [];
+  List<Map<String, dynamic>> _constraints = [];
+  List<Map<String, dynamic>> _foreignKeys = [];
+  List<Map<String, dynamic>> _dependencies = [];
+  String? _definition;
+  bool _detailLoading = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.isConnected) _loadMetadata();
+    if (widget.isConnected) _reload();
   }
 
   @override
   void didUpdateWidget(covariant DatabaseExplorerPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isConnected && !oldWidget.isConnected) {
-      _loadMetadata();
-    }
-    if (widget.databaseChangeRequestId != oldWidget.databaseChangeRequestId &&
-        widget.isConnected) {
-      _loadMetadata();
+    if (widget.isConnected && (!oldWidget.isConnected ||
+        widget.databaseChangeRequestId != oldWidget.databaseChangeRequestId)) {
+      _reload();
     }
     if (!widget.isConnected && oldWidget.isConnected) {
       setState(() {
         _databases = [];
-        _tables = [];
-        _columns = [];
-        _currentDatabase = '';
-        _selectedSchema = null;
-        _selectedTable = null;
-        _error = null;
+        _objects = [];
+        _clearSelection();
+        _database = '';
       });
     }
   }
 
-  Future<void> _loadMetadata() async {
-    if (!widget.isConnected || _isLoading) return;
-
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-
-    try {
-      final currentDatabase = await widget.service.getCurrentDatabase();
-      final databases = await widget.service.getDatabases();
-      final tables = await widget.service.getDatabaseObjects();
-
-      if (!mounted) return;
-      setState(() {
-        _currentDatabase = currentDatabase;
-        _databases = databases;
-        _tables = tables;
-        _columns = [];
-        _selectedSchema = null;
-        _selectedTable = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+  void _clearSelection() {
+    _schema = null;
+    _object = null;
+    _objectType = '';
+    _columns = [];
+    _indexes = [];
+    _constraints = [];
+    _foreignKeys = [];
+    _dependencies = [];
+    _definition = null;
   }
 
-  Future<void> _selectDatabase(String database) async {
-    if (_isLoading || database == _currentDatabase) return;
-
-    setState(() {
-      _isLoading = true;
-      _error = null;
-      _columns = [];
-      _selectedSchema = null;
-      _selectedTable = null;
-    });
-
-    try {
-      final currentDatabase = await widget.service.switchDatabase(database);
-
-      if (!mounted) return;
-      setState(() {
-        _currentDatabase = currentDatabase;
-        _tables = [];
-      });
-
-      final tables = await widget.service.getDatabaseObjects();
-      if (!mounted) return;
-      setState(() => _tables = tables);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _selectTable(
-    String schema,
-    String table,
-  ) async {
-    setState(() {
-      _selectedSchema = schema;
-      _selectedTable = table;
-      _columns = [];
-      _error = null;
-    });
-
-    try {
-      final columns = await widget.service.getColumns(
-        schema: schema,
-        table: table,
-      );
-      if (!mounted) return;
-      setState(() => _columns = columns);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error.toString());
-    }
-  }
-
-  dynamic _value(Map<String, dynamic> row, String name) {
+  String _str(Map<String, dynamic> row, String key) {
     for (final entry in row.entries) {
-      if (entry.key.toLowerCase() == name.toLowerCase()) {
-        return entry.value;
+      if (entry.key.toLowerCase() == key.toLowerCase()) {
+        return entry.value?.toString() ?? '';
       }
     }
-    return null;
+    return '';
+  }
+
+  Future<void> _reload() async {
+    if (!widget.isConnected || _loading) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final result = await Future.wait([
+        widget.service.getCurrentDatabase(),
+        widget.service.getDatabases(),
+        widget.service.getDatabaseObjects(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _database = result[0] as String;
+        _databases = result[1] as List<Map<String, dynamic>>;
+        _objects = result[2] as List<Map<String, dynamic>>;
+        _clearSelection();
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _switchDatabase(String name) async {
+    if (_loading || name == _database) return;
+    setState(() { _loading = true; _error = null; _clearSelection(); });
+    try {
+      final active = await widget.service.switchDatabase(name);
+      final objects = await widget.service.getDatabaseObjects();
+      if (!mounted) return;
+      setState(() { _database = active; _objects = objects; });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _selectObject(Map<String, dynamic> row) async {
+    final schema = _str(row, 'schema_name');
+    final name = _str(row, 'object_name');
+    final type = _str(row, 'object_type_desc');
+    setState(() {
+      _schema = schema;
+      _object = name;
+      _objectType = type;
+      _detailLoading = true;
+      _columns = [];
+      _indexes = [];
+      _constraints = [];
+      _foreignKeys = [];
+      _dependencies = [];
+      _definition = null;
+      _error = null;
+    });
+    try {
+      final isTabular = type == 'USER_TABLE' || type == 'VIEW';
+      final futures = <Future<dynamic>>[
+        widget.service.getObjectDefinition(schema: schema, objectName: name),
+        widget.service.getDependencies(schema: schema, objectName: name),
+      ];
+      if (isTabular) {
+        futures.addAll([
+          widget.service.getColumns(schema: schema, table: name),
+          widget.service.getIndexes(schema: schema, objectName: name),
+          widget.service.getConstraints(schema: schema, objectName: name),
+          widget.service.getForeignKeys(schema: schema, objectName: name),
+        ]);
+      }
+      final values = await Future.wait(futures);
+      if (!mounted || _object != name || _schema != schema) return;
+      setState(() {
+        _definition = values[0] as String?;
+        _dependencies = values[1] as List<Map<String, dynamic>>;
+        if (isTabular) {
+          _columns = values[2] as List<Map<String, dynamic>>;
+          _indexes = values[3] as List<Map<String, dynamic>>;
+          _constraints = values[4] as List<Map<String, dynamic>>;
+          _foreignKeys = values[5] as List<Map<String, dynamic>>;
+        }
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _detailLoading = false);
+    }
+  }
+
+  String _qualifiedName() {
+    final schema = (_schema ?? '').replaceAll(']', ']]');
+    final name = (_object ?? '').replaceAll(']', ']]');
+    return '[$schema].[$name]';
+  }
+
+  String _script(String action) {
+    final target = _qualifiedName();
+    final columns = _columns.map((row) => _str(row, 'COLUMN_NAME')).where((s) => s.isNotEmpty).toList();
+    final keys = _indexes.where((row) => row['is_primary_key'] == true || row['is_primary_key']?.toString() == '1')
+        .map((row) => _str(row, 'column_name')).where((s) => s.isNotEmpty).toSet().toList();
+    switch (action) {
+      case 'select':
+        return 'SELECT TOP (1000) *\nFROM $target;';
+      case 'insert':
+        if (columns.isEmpty) return 'INSERT INTO $target DEFAULT VALUES;';
+        return 'INSERT INTO $target (\n  ${columns.map((c) => '[${c.replaceAll(']', ']]')}]').join(',\n  ')}\n)\nVALUES (\n  ${columns.map((_) => 'NULL').join(',\n  ')}\n);';
+      case 'update':
+        final where = keys.isEmpty ? '-- Укажите условие WHERE перед выполнением' : keys.map((k) => '[${k.replaceAll(']', ']]')}] = NULL').join(' AND ');
+        return 'UPDATE $target\nSET ${columns.isEmpty ? '[Column] = NULL' : '[${columns.first.replaceAll(']', ']]')}] = NULL'}\nWHERE $where;';
+      case 'delete':
+        final where = keys.isEmpty ? '-- Укажите условие WHERE перед выполнением' : keys.map((k) => '[${k.replaceAll(']', ']]')}] = NULL').join(' AND ');
+        return 'DELETE FROM $target\nWHERE $where;';
+      default:
+        return _definition ?? '';
+    }
+  }
+
+  Future<void> _openDefinition() async {
+    if (_schema == null || _object == null) return;
+    try {
+      final definition = await widget.service.getObjectDefinition(schema: _schema!, objectName: _object!);
+      if (!mounted) return;
+      if (definition == null || definition.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Исходный SQL-код недоступен для этого объекта.')));
+      } else {
+        widget.onOpenQuery(definition);
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось получить SQL-код: $error')));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     if (!widget.isConnected) {
-      return const Center(
-        child: Text('Сначала установите подключение к SQL Server.'),
-      );
+      return const Center(child: Text('Сначала установите подключение к SQL Server.'));
     }
+    final theme = Theme.of(context);
+    final databaseQuery = _databaseSearch.toLowerCase();
+    final objectQuery = _objectSearch.toLowerCase();
+    final detailQuery = _detailSearch.toLowerCase();
+    final databases = _databases.where((r) =>
+      _str(r, 'name').toLowerCase().contains(databaseQuery) ||
+      _str(r, 'state_desc').toLowerCase().contains(databaseQuery)).toList();
+    final objects = _objects.where((r) =>
+      _str(r, 'object_name').toLowerCase().contains(objectQuery) ||
+      _str(r, 'schema_name').toLowerCase().contains(objectQuery) ||
+      _str(r, 'object_type_desc').toLowerCase().contains(objectQuery)).toList();
 
     return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Text(
-                'Обозреватель объектов',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(width: 14),
-              if (_currentDatabase.isNotEmpty)
-                Chip(
-                  avatar: const Icon(Icons.storage_outlined, size: 16),
-                  label: Text(_currentDatabase),
-                  visualDensity: VisualDensity.compact,
-                ),
-              const Spacer(),
-              IconButton(
-                tooltip: 'Обновить метаданные',
-                onPressed: _isLoading ? null : _loadMetadata,
-                icon: _isLoading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: CopyableErrorPanel(
-                message: _error!,
-                compact: true,
-              ),
-            ),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 270,
-                  child: _DatabaseList(
-                    databases: _databases,
-                    currentDatabase: _currentDatabase,
-                    valueOf: _value,
-                    onSelect: _selectDatabase,
-                    isLoading: _isLoading,
-                    searchText: _databaseSearch,
-                    onSearchChanged: (value) =>
-                        setState(() => _databaseSearch = value),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 3,
-                  child: _ObjectList(
-                    tables: _tables,
-                    selectedSchema: _selectedSchema,
-                    selectedTable: _selectedTable,
-                    valueOf: _value,
-                    onSelect: _selectTable,
-                    onOpenQuery: widget.onOpenQuery,
-                    searchText: _objectSearch,
-                    onSearchChanged: (value) =>
-                        setState(() => _objectSearch = value),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 3,
-                  child: _ColumnList(
-                    schema: _selectedSchema,
-                    table: _selectedTable,
-                    columns: _columns,
-                    valueOf: _value,
-                    searchText: _columnSearch,
-                    onSearchChanged: (value) =>
-                        setState(() => _columnSearch = value),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Выберите базу данных слева, чтобы переключить активную базу подключения '
-            'и загрузить её таблицы, представления и колонки.',
-            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DatabaseList extends StatelessWidget {
-  const _DatabaseList({
-    required this.databases,
-    required this.currentDatabase,
-    required this.valueOf,
-    required this.onSelect,
-    required this.isLoading,
-    required this.searchText,
-    required this.onSearchChanged,
-  });
-
-  final List<Map<String, dynamic>> databases;
-  final String currentDatabase;
-  final dynamic Function(Map<String, dynamic>, String) valueOf;
-  final ValueChanged<String> onSelect;
-  final bool isLoading;
-  final String searchText;
-  final ValueChanged<String> onSearchChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final query = searchText.trim().toLowerCase();
-    final filteredDatabases = databases.where((row) {
-      final name = valueOf(row, 'name')?.toString() ?? '';
-      final state = valueOf(row, 'state_desc')?.toString() ?? '';
-      return query.isEmpty ||
-          name.toLowerCase().contains(query) ||
-          state.toLowerCase().contains(query);
-    }).toList();
-
-    return _ExplorerPanel(
-      title: 'Базы данных',
-      count: filteredDatabases.length,
-      searchHint: 'Поиск базы данных...',
-      searchText: searchText,
-      onSearchChanged: onSearchChanged,
-      child: ListView.builder(
-        itemCount: filteredDatabases.length,
-        itemBuilder: (context, index) {
-          final row = filteredDatabases[index];
-          final name = valueOf(row, 'name')?.toString() ?? '';
-          final state = valueOf(row, 'state_desc')?.toString() ?? '';
-          final isCurrent = name == currentDatabase;
-
-          return ListTile(
-            dense: true,
-            selected: isCurrent,
-            leading: Icon(
-              Icons.storage_outlined,
-              size: 18,
-              color: isCurrent
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-            title: Text(
-              name,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w400,
-              ),
-            ),
-            subtitle: Text(state, style: const TextStyle(fontSize: 10)),
-            selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
-            enabled: !isLoading && state.toUpperCase() == 'ONLINE',
-            onTap:
-                state.toUpperCase() == 'ONLINE' ? () => onSelect(name) : null,
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _ObjectList extends StatelessWidget {
-  const _ObjectList({
-    required this.tables,
-    required this.selectedSchema,
-    required this.selectedTable,
-    required this.valueOf,
-    required this.onSelect,
-    required this.onOpenQuery,
-    required this.searchText,
-    required this.onSearchChanged,
-  });
-
-  final List<Map<String, dynamic>> tables;
-  final String? selectedSchema;
-  final String? selectedTable;
-  final dynamic Function(Map<String, dynamic>, String) valueOf;
-  final void Function(String schema, String table) onSelect;
-  final ValueChanged<String> onOpenQuery;
-  final String searchText;
-  final ValueChanged<String> onSearchChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final query = searchText.trim().toLowerCase();
-    final filteredTables = tables.where((row) {
-      final schema = valueOf(row, 'schema_name')?.toString() ?? '';
-      final table = valueOf(row, 'object_name')?.toString() ?? '';
-      final type = valueOf(row, 'object_type_desc')?.toString() ?? '';
-      return query.isEmpty ||
-          table.toLowerCase().contains(query) ||
-          schema.toLowerCase().contains(query) ||
-          type.toLowerCase().contains(query);
-    }).toList();
-
-    return _ExplorerPanel(
-      title: 'Объекты базы данных',
-      count: filteredTables.length,
-      searchHint: 'Поиск таблицы или представления...',
-      searchText: searchText,
-      onSearchChanged: onSearchChanged,
-      child: ListView.builder(
-        itemCount: filteredTables.length,
-        itemBuilder: (context, index) {
-          final row = filteredTables[index];
-          final schema = valueOf(row, 'TABLE_SCHEMA')?.toString() ?? '';
-          final table = valueOf(row, 'TABLE_NAME')?.toString() ?? '';
-          final type = valueOf(row, 'TABLE_TYPE')?.toString() ?? '';
-          final selected = schema == selectedSchema && table == selectedTable;
-
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onSecondaryTapDown: (details) async {
-              final action = await showMenu<String>(
-                context: context,
-                position: RelativeRect.fromLTRB(
-                  details.globalPosition.dx,
-                  details.globalPosition.dy,
-                  MediaQuery.of(context).size.width - details.globalPosition.dx,
-                  MediaQuery.of(context).size.height -
-                      details.globalPosition.dy,
-                ),
-                items: [
-                  const PopupMenuItem(
-                    value: 'select1000',
-                    child: Row(
-                      children: [
-                        Icon(Icons.table_rows_outlined, size: 18),
-                        SizedBox(width: 10),
-                        Text('Выбрать первые 1000'),
-                      ],
-                    ),
-                  ),
-                  if (!type.toUpperCase().contains('VIEW'))
-                    const PopupMenuItem(
-                      value: 'edit1',
-                      child: Row(
-                        children: [
-                          Icon(Icons.edit_outlined, size: 18),
-                          SizedBox(width: 10),
-                          Text('Изменить первые 1'),
-                        ],
-                      ),
-                    ),
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Text('Обозреватель объектов', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(width: 12),
+          Chip(avatar: const Icon(Icons.storage_outlined, size: 16), label: Text(_database), visualDensity: VisualDensity.compact),
+          const Spacer(),
+          IconButton(tooltip: 'Обновить дерево', onPressed: _loading ? null : _reload, icon: _loading ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh)),
+        ]),
+        if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: CopyableErrorPanel(message: _error!, compact: true)),
+        Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(width: 245, child: _ExplorerPanel(
+            title: 'Базы данных', count: databases.length, searchHint: 'Поиск базы данных...',
+            searchText: _databaseSearch, onSearchChanged: (v) => setState(() => _databaseSearch = v),
+            child: ListView.builder(itemCount: databases.length, itemBuilder: (context, index) {
+              final row = databases[index]; final name = _str(row, 'name'); final state = _str(row, 'state_desc'); final active = name == _database;
+              return ListTile(dense: true, selected: active, leading: const Icon(Icons.storage_outlined, size: 18),
+                title: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                subtitle: Text(state, style: const TextStyle(fontSize: 10)),
+                enabled: !_loading && state.toUpperCase() == 'ONLINE',
+                onTap: () => _switchDatabase(name));
+            }),
+          )),
+          const SizedBox(width: 10),
+          Expanded(flex: 3, child: _ExplorerPanel(
+            title: 'Объекты', count: objects.length, searchHint: 'Таблицы, представления, процедуры...',
+            searchText: _objectSearch, onSearchChanged: (v) => setState(() => _objectSearch = v),
+            child: ListView.builder(itemCount: objects.length, itemBuilder: (context, index) {
+              final row = objects[index]; final schema = _str(row, 'schema_name'); final name = _str(row, 'object_name'); final type = _str(row, 'object_type_desc');
+              final selected = schema == _schema && name == _object;
+              final icon = switch (type) {
+                'USER_TABLE' => Icons.table_chart_outlined,
+                'VIEW' => Icons.visibility_outlined,
+                'SQL_STORED_PROCEDURE' => Icons.play_circle_outline,
+                'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' || 'SQL_INLINE_TABLE_VALUED_FUNCTION' => Icons.functions,
+                'SQL_TRIGGER' => Icons.bolt_outlined,
+                _ => Icons.code,
+              };
+              return ListTile(dense: true, selected: selected, selectedTileColor: theme.colorScheme.primaryContainer,
+                leading: Icon(icon, size: 18), title: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                subtitle: Text('$schema · $type', style: const TextStyle(fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: PopupMenuButton<String>(tooltip: 'Действия', onSelected: (action) {
+                  if (action == 'select') widget.onOpenQuery('SELECT TOP (1000) *\nFROM [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
+                  if (action == 'insert' || action == 'update' || action == 'delete') {
+                    _selectObject(row).then((_) { if (mounted) widget.onOpenQuery(_script(action)); });
+                  }
+                  if (action == 'definition') { _selectObject(row).then((_) => _openDefinition()); }
+                }, itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'select', child: Text('SELECT TOP (1000)')),
+                  if (type == 'USER_TABLE') ...[
+                    const PopupMenuItem(value: 'insert', child: Text('Создать INSERT')),
+                    const PopupMenuItem(value: 'update', child: Text('Создать UPDATE')),
+                    const PopupMenuItem(value: 'delete', child: Text('Создать DELETE')),
+                  ],
+                  if (type != 'USER_TABLE') const PopupMenuItem(value: 'definition', child: Text('Открыть SQL-код')),
+                ]),
+                onTap: () => _selectObject(row));
+            }),
+          )),
+          const SizedBox(width: 10),
+          Expanded(flex: 3, child: _ExplorerPanel(
+            title: _object == null ? 'Структура объекта' : '$_schema.$_object',
+            count: _columns.length + _indexes.length + _constraints.length + _foreignKeys.length + _dependencies.length,
+            searchHint: 'Поиск по структуре...',
+            searchText: _detailSearch, onSearchChanged: (v) => setState(() => _detailSearch = v),
+            child: _detailLoading ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) :
+              _object == null ? const Center(child: Padding(padding: EdgeInsets.all(18), child: Text('Выберите объект базы данных', textAlign: TextAlign.center))) :
+              ListView(children: [
+                if (_objectType == 'USER_TABLE' || _objectType == 'VIEW') ...[
+                  _sectionHeader('Столбцы', _columns.length),
+                  for (final row in _columns.where((r) => _str(r, 'COLUMN_NAME').toLowerCase().contains(detailQuery) || _str(r, 'DATA_TYPE').toLowerCase().contains(detailQuery)))
+                    ListTile(dense: true, leading: const Icon(Icons.view_column_outlined, size: 17), title: Text(_str(row, 'COLUMN_NAME'), style: const TextStyle(fontSize: 12)), subtitle: Text('${_str(row, 'DATA_TYPE')} · ${_str(row, 'IS_NULLABLE')}', style: const TextStyle(fontSize: 10))),
+                  _sectionHeader('Индексы', _indexes.length),
+                  for (final row in _indexes) ListTile(dense: true, leading: const Icon(Icons.account_tree_outlined, size: 16), title: Text(_str(row, 'index_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'index_type')} · ${_str(row, 'column_name')}', style: const TextStyle(fontSize: 10))),
+                  _sectionHeader('Ограничения', _constraints.length),
+                  for (final row in _constraints) ListTile(dense: true, leading: const Icon(Icons.rule_outlined, size: 16), title: Text(_str(row, 'constraint_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'constraint_type')} · ${_str(row, 'column_name')}', style: const TextStyle(fontSize: 10))),
+                  _sectionHeader('Внешние ключи', _foreignKeys.length),
+                  for (final row in _foreignKeys) ListTile(dense: true, leading: const Icon(Icons.link, size: 16), title: Text(_str(row, 'foreign_key_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'column_name')} → ${_str(row, 'referenced_schema')}.${_str(row, 'referenced_object')}', style: const TextStyle(fontSize: 10))),
                 ],
-              );
-              if (action == null) return;
-              final escapedSchema = schema.replaceAll(']', ']]');
-              final escapedTable = table.replaceAll(']', ']]');
-              final limit = action == 'select1000' ? 1000 : 1;
-              onOpenQuery(
-                'SELECT TOP ($limit) *\n'
-                'FROM [$escapedSchema].[$escapedTable];',
-              );
-            },
-            child: ListTile(
-              dense: true,
-              selected: selected,
-              selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
-              leading: Icon(
-                type.toUpperCase().contains('VIEW')
-                    ? Icons.visibility_outlined
-                    : Icons.table_chart_outlined,
-                size: 18,
-              ),
-              title: Text(
-                table,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
-              ),
-              subtitle: Text(schema, style: const TextStyle(fontSize: 10)),
-              onTap: () => onSelect(schema, table),
-            ),
-          );
-        },
-      ),
+                _sectionHeader('Зависимости', _dependencies.length),
+                for (final row in _dependencies) ListTile(dense: true, leading: const Icon(Icons.hub_outlined, size: 16), title: Text(_str(row, 'referenced_object'), style: const TextStyle(fontSize: 11)), subtitle: Text(_str(row, 'referenced_schema'), style: const TextStyle(fontSize: 10))),
+                if (_definition != null) ListTile(dense: true, leading: const Icon(Icons.code, size: 16), title: const Text('Исходный SQL доступен', style: TextStyle(fontSize: 11)), trailing: IconButton(tooltip: 'Открыть SQL-код', onPressed: _openDefinition, icon: const Icon(Icons.open_in_new, size: 17))),
+              ]),
+          )),
+        ])),
+      ]),
     );
   }
-}
 
-class _ColumnList extends StatelessWidget {
-  const _ColumnList({
-    required this.schema,
-    required this.table,
-    required this.columns,
-    required this.valueOf,
-    required this.searchText,
-    required this.onSearchChanged,
-  });
-
-  final String? schema;
-  final String? table;
-  final List<Map<String, dynamic>> columns;
-  final dynamic Function(Map<String, dynamic>, String) valueOf;
-  final String searchText;
-  final ValueChanged<String> onSearchChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final query = searchText.trim().toLowerCase();
-    final filteredColumns = columns.where((row) {
-      final name = valueOf(row, 'COLUMN_NAME')?.toString() ?? '';
-      final type = valueOf(row, 'DATA_TYPE')?.toString() ?? '';
-      return query.isEmpty ||
-          name.toLowerCase().contains(query) ||
-          type.toLowerCase().contains(query);
-    }).toList();
-
-    return _ExplorerPanel(
-      title: table == null ? 'Сведения об объекте' : '$schema.$table',
-      count: filteredColumns.length,
-      searchHint: 'Поиск колонки...',
-      searchText: searchText,
-      onSearchChanged: onSearchChanged,
-      child: table == null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Text(
-                  'Выберите таблицу или представление',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            )
-          : ListView(
-              children: [
-                if (indexes.isNotEmpty)
-                  ListTile(dense: true, leading: const Icon(Icons.account_tree_outlined, size: 17), title: Text('Индексы (${indexes.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
-                for (final item in indexes)
-                  ListTile(dense: true, title: Text(valueOf(item, 'index_name')?.toString() ?? '', style: const TextStyle(fontSize: 11)), subtitle: Text('${valueOf(item, 'index_type')} · ${valueOf(item, 'column_name')}', style: const TextStyle(fontSize: 10))),
-                if (constraints.isNotEmpty)
-                  ListTile(dense: true, leading: const Icon(Icons.rule_outlined, size: 17), title: Text('Ограничения (${constraints.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
-                for (final item in constraints)
-                  ListTile(dense: true, title: Text(valueOf(item, 'constraint_name')?.toString() ?? '', style: const TextStyle(fontSize: 11)), subtitle: Text('${valueOf(item, 'constraint_type')} · ${valueOf(item, 'column_name') ?? ''}', style: const TextStyle(fontSize: 10))),
-                if (foreignKeys.isNotEmpty)
-                  ListTile(dense: true, leading: const Icon(Icons.link, size: 17), title: Text('Внешние ключи (${foreignKeys.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
-                for (final item in foreignKeys)
-                  ListTile(dense: true, title: Text(valueOf(item, 'foreign_key_name')?.toString() ?? '', style: const TextStyle(fontSize: 11)), subtitle: Text('${valueOf(item, 'column_name')} → ${valueOf(item, 'referenced_schema')}.${valueOf(item, 'referenced_object')}', style: const TextStyle(fontSize: 10))),
-                const Divider(),
-                for (final row in filteredColumns)
-                  ListTile(dense: true, leading: const Icon(Icons.view_column_outlined, size: 17), title: Text(valueOf(row, 'COLUMN_NAME')?.toString() ?? '', style: const TextStyle(fontSize: 12)), subtitle: Text('${valueOf(row, 'DATA_TYPE')} · ${valueOf(row, 'IS_NULLABLE')}', style: const TextStyle(fontSize: 10))),
-              ],
-            ),
-    );
-  }
-}
-
-class _ExplorerSearchField extends StatefulWidget {
-  const _ExplorerSearchField({
-    required this.hintText,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String hintText;
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_ExplorerSearchField> createState() => _ExplorerSearchFieldState();
-}
-
-class _ExplorerSearchFieldState extends State<_ExplorerSearchField> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(covariant _ExplorerSearchField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.value != _controller.text) {
-      _controller.value = TextEditingValue(
-        text: widget.value,
-        selection: TextSelection.collapsed(offset: widget.value.length),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _controller,
-      onChanged: widget.onChanged,
-      style: const TextStyle(fontSize: 12),
-      decoration: InputDecoration(
-        hintText: widget.hintText,
-        prefixIcon: const Icon(Icons.search, size: 17),
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 9,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
-        ),
-      ),
-    );
-  }
+  Widget _sectionHeader(String title, int count) => Padding(
+    padding: const EdgeInsets.fromLTRB(10, 12, 8, 4),
+    child: Text('$title ($count)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+  );
 }
 
 class _ExplorerPanel extends StatelessWidget {
   const _ExplorerPanel({
-    required this.title,
-    required this.count,
-    required this.child,
-    required this.searchHint,
-    required this.searchText,
-    required this.onSearchChanged,
+    required this.title, required this.count, required this.searchHint,
+    required this.searchText, required this.onSearchChanged, required this.child,
   });
-
   final String title;
   final int count;
-  final Widget child;
   final String searchHint;
   final String searchText;
   final ValueChanged<String> onSearchChanged;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(9),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-            color: Theme.of(context).colorScheme.surfaceContainer,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                Text(
-                  count.toString(),
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-            child: _ExplorerSearchField(
-              hintText: searchHint,
-              value: searchText,
-              onChanged: onSearchChanged,
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: Material(
-              color: Theme.of(context).colorScheme.surface,
-              child: child,
-            ),
-          ),
-        ],
-      ),
+      decoration: BoxDecoration(border: Border.all(color: scheme.outlineVariant), borderRadius: BorderRadius.circular(8)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 6), child: Row(children: [
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+          Text('$count', style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+        ])),
+        Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: TextField(
+          key: ValueKey(searchHint), controller: TextEditingController(text: searchText)..selection = TextSelection.collapsed(offset: searchText.length),
+          onChanged: onSearchChanged, style: const TextStyle(fontSize: 11),
+          decoration: InputDecoration(hintText: searchHint, isDense: true, prefixIcon: const Icon(Icons.search, size: 16), border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
+        )),
+        const Divider(height: 1),
+        Expanded(child: child),
+      ]),
     );
   }
 }
