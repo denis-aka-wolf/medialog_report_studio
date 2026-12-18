@@ -198,11 +198,19 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
     }
     case WM_SIZE: {
+      // A minimized window reports a zero-sized client area. Keep the Flutter
+      // child surface at its last valid size instead of forcing a resize to
+      // 0x0 and recreating rendering resources on restore.
+      if (wparam == SIZE_MINIMIZED) {
+        return 0;
+      }
+
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
-        // Size and position the child window.
+        // Flutter schedules its own frame after the child receives WM_SIZE;
+        // avoid a synchronous native repaint during maximize/restore.
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
-                   rect.bottom - rect.top, TRUE);
+                   rect.bottom - rect.top, FALSE);
       }
       return 0;
     }
