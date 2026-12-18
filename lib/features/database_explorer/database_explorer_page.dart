@@ -1313,7 +1313,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (name.isNotEmpty) (constraintGroups[name] ??= []).add(constraint);
     }
     for (final entry in constraintGroups.entries) {
-      final rows = entry.value;
+      final rows = entry.value..sort((a, b) =>
+        (int.tryParse(_str(a, 'ordinal')) ?? 0).compareTo(int.tryParse(_str(b, 'ordinal')) ?? 0));
       final kind = _str(rows.first, 'constraint_type').toUpperCase();
       final name = entry.key.replaceAll(']', ']]');
       final columns = rows.map((row) => _str(row, 'column_name'))
