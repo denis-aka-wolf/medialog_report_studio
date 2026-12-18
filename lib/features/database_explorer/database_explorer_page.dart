@@ -1242,6 +1242,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Укажите имя столбца.')));
       return;
     }
+    final selectedSchema = _schema!;
+    final selectedObject = _object!;
     final escapedName = name.replaceAll(']', ']]');
     final sql = 'ALTER TABLE ${_qualifiedName()} ADD [$escapedName] $dataType ${nullable ? 'NULL' : 'NOT NULL'}${defaultExpression.isEmpty ? '' : ' CONSTRAINT [DF_${escapedName}_Default] DEFAULT $defaultExpression'};';
     final apply = await showDialog<bool>(
@@ -1260,8 +1262,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       await widget.service.executeDdl(sql);
       await _reload(force: true);
       if (mounted) {
-        final updated = _objects.where((row) => _str(row, 'schema_name') == _schema && _str(row, 'object_name') == _object).firstOrNull;
-        if (updated != null) await _selectObject(updated);
+        final updatedRows = _objects.where((row) => _str(row, 'schema_name') == selectedSchema && _str(row, 'object_name') == selectedObject).toList();
+        if (updatedRows.isNotEmpty) await _selectObject(updatedRows.first);
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось добавить столбец: $error')));
@@ -1270,6 +1272,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Future<void> _confirmDropColumn(String columnName) async {
     if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
+    final selectedSchema = _schema!;
+    final selectedObject = _object!;
     final escaped = columnName.replaceAll(']', ']]');
     final sql = 'ALTER TABLE ${_qualifiedName()} DROP COLUMN [$escaped];';
     final confirmed = await showDialog<bool>(
@@ -1289,8 +1293,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       await widget.service.executeDdl(sql);
       await _reload(force: true);
       if (mounted) {
-        final updated = _objects.where((row) => _str(row, 'schema_name') == _schema && _str(row, 'object_name') == _object).firstOrNull;
-        if (updated != null) await _selectObject(updated);
+        final updatedRows = _objects.where((row) => _str(row, 'schema_name') == selectedSchema && _str(row, 'object_name') == selectedObject).toList();
+        if (updatedRows.isNotEmpty) await _selectObject(updatedRows.first);
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось удалить столбец: $error')));
