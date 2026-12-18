@@ -48,6 +48,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   List<Map<String, dynamic>> _foreignKeys = [];
   List<Map<String, dynamic>> _dependencies = [];
   String? _definition;
+  final Map<String, List<Map<String, dynamic>>> _objectAuxiliary = {};
+  final Set<String> _auxiliaryLoadingTabs = {};
   bool _detailLoading = false;
   bool _extendedDetailsLoading = false;
   bool _extendedDetailsLoaded = false;
@@ -154,15 +156,28 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _foreignKeys = [];
     _dependencies = [];
     _definition = null;
+    _objectAuxiliary.clear();
+    _auxiliaryLoadingTabs.clear();
     _extendedDetailsLoading = false;
     _extendedDetailsLoaded = false;
   }
 
-  bool _isTabularType(String type) =>
-      type == 'USER_TABLE' ||
-      type == 'SYSTEM_TABLE' ||
-      type == 'VIEW' ||
-      type == 'SYSTEM_VIEW';
+  bool _isTableType(String type) =>
+      type == 'USER_TABLE' || type == 'SYSTEM_TABLE';
+
+  bool _isViewType(String type) => type == 'VIEW' || type == 'SYSTEM_VIEW';
+
+  bool _isTabularType(String type) => _isTableType(type) || _isViewType(type);
+
+  bool _isModuleType(String type) =>
+      type == 'SQL_STORED_PROCEDURE' ||
+      type == 'SQL_SCALAR_FUNCTION' ||
+      type == 'SQL_TABLE_VALUED_FUNCTION' ||
+      type == 'SQL_INLINE_TABLE_VALUED_FUNCTION' ||
+      type == 'SQL_TRIGGER' ||
+      type == 'CLR_STORED_PROCEDURE' ||
+      type == 'CLR_SCALAR_FUNCTION' ||
+      type == 'CLR_TABLE_VALUED_FUNCTION';
 
   String _str(Map<String, dynamic> row, String key) {
     for (final entry in row.entries) {
@@ -315,25 +330,23 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _schema = schema;
       _object = name;
       _objectType = type;
-      _detailLoading = _isTabularType(type);
+      _detailLoading = true;
       _columns = [];
       _indexes = [];
       _constraints = [];
       _foreignKeys = [];
       _dependencies = [];
       _definition = null;
+      _objectAuxiliary.clear();
+      _auxiliaryLoadingTabs.clear();
       _extendedDetailsLoading = false;
       _extendedDetailsLoaded = false;
       _error = null;
     });
 
-    // The first response is intentionally limited to the information shown
-    // immediately in the structure pane. ODBC uses one shared connection,
-    // therefore firing six metadata requests in parallel only queues them
-    // serially and makes object selection appear frozen.
-    if (!_isTabularType(type)) {
-      return;
-    }
+    // The object workspace loads the minimum required metadata first. Other
+    // tabs request their own metadata only when opened, avoiding a burst of
+    // serialized ODBC calls on every object selection.
     try {
       SqlServerMetadataRepository? metadataRepository;
       if (_metadataMode != 'direct' &&
@@ -372,10 +385,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           metadataRepository = null;
         }
       }
-      final columns = await widget.service.getColumns(schema: schema, table: name);
+      final columns = _isTabularType(type)
+          ? await widget.service.getColumns(schema: schema, table: name)
+          : <Map<String, dynamic>>[];
+      final properties = await widget.service.getObjectProperties(
+        schema: schema,
+        objectName: name,
+      );
       if (!mounted || _object != name || _schema != schema) return;
       setState(() {
         _columns = columns;
+        _objectAuxiliary['properties'] = properties;
         _detailLoading = false;
         _extendedDetailsLoaded = false;
       });
@@ -386,7 +406,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             databaseName: widget.service.activeDatabaseName,
             schemaName: schema,
             objectName: name,
-            details: {'columns': columns},
+            details: {'columns': columns, 'properties': _objectAuxiliary['properties'] ?? []},
           );
         } catch (_) {
           // Local cache failures must not hide successfully loaded SQL metadata.
@@ -399,6 +419,336 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _detailLoading = false;
       });
     }
+  }
+
+
+  Future<void> _loadObjectTab(String tab) async {
+    if (_schema == null || _object == null ||
+        _objectAuxiliary.containsKey(tab) ||
+        _auxiliaryLoadingTabs.contains(tab)) return;
+    final schema = _schema!;
+    final objectName = _object!;
+    final type = _objectType;
+    setState(() => _auxiliaryLoadingTabs.add(tab));
+    try {
+      List<Map<String, dynamic>> rows;
+      switch (tab) {
+        case 'Индексы':
+        case 'Ограничения':
+        case 'Связи':
+          await _loadExtendedDetails();
+          return;
+        case 'Триггеры':
+          rows = await widget.service.getObjectTriggers(
+            schema: schema,
+            objectName: objectName,
+          );
+          break;
+        case 'Параметры':
+          rows = await widget.service.getObjectParameters(
+            schema: schema,
+            objectName: objectName,
+          );
+          break;
+        case 'Права':
+          rows = await widget.service.getObjectPermissions(
+            schema: schema,
+            objectName: objectName,
+          );
+          break;
+        case 'Данные':
+          rows = await widget.service.getObjectDataPreview(
+            schema: schema,
+            objectName: objectName,
+          );
+          break;
+        case 'SQL':
+          final definition = await widget.service.getObjectDefinition(
+            schema: schema,
+            objectName: objectName,
+          );
+          rows = definition == null ? [] : [{'definition': definition}];
+          break;
+        default:
+          rows = [];
+      }
+      if (!mounted || _schema != schema || _object != objectName) return;
+      setState(() {
+        _objectAuxiliary[tab] = rows;
+        if (tab == 'SQL') _definition = rows.isEmpty ? null : rows.first['definition']?.toString();
+      });
+      if (_metadataMode != 'direct') {
+        try {
+          final db = await SqlStudioDatabase.instance;
+          final repository = SqlServerMetadataRepository(db);
+          final existing = await repository.loadObjectDetails(
+            serverName: widget.service.serverName,
+            databaseName: widget.service.activeDatabaseName,
+            schemaName: schema,
+            objectName: objectName,
+          );
+          final merged = Map<String, dynamic>.from(existing?.details ?? {});
+          merged[tab] = rows;
+          if (tab == 'SQL') merged['definition'] = _definition ?? '';
+          await repository.saveObjectDetails(
+            serverName: widget.service.serverName,
+            databaseName: widget.service.activeDatabaseName,
+            schemaName: schema,
+            objectName: objectName,
+            details: merged,
+          );
+        } catch (_) {
+          // A cache write failure must not discard live metadata.
+        }
+      }
+    } catch (error) {
+      if (mounted && _schema == schema && _object == objectName) {
+        setState(() => _error = 'Не удалось загрузить раздел «$tab»: $error');
+      }
+    } finally {
+      if (mounted && _schema == schema && _object == objectName) {
+        setState(() => _auxiliaryLoadingTabs.remove(tab));
+      }
+    }
+  }
+
+  List<String> _objectTabs() {
+    final tabs = <String>['Обзор'];
+    if (_isTabularType(_objectType)) {
+      tabs.addAll(['Структура', 'Индексы', 'Ограничения', 'Связи', 'Триггеры', 'Данные']);
+    } else if (_objectType == 'SQL_STORED_PROCEDURE' ||
+        _objectType.contains('FUNCTION')) {
+      tabs.add('Параметры');
+      tabs.add('Зависимости');
+    } else if (_objectType == 'SQL_TRIGGER') {
+      tabs.add('Зависимости');
+    }
+    tabs.addAll(['Права', 'SQL']);
+    return tabs;
+  }
+
+  Widget _buildObjectWorkspace(String detailQuery) {
+    if (_object == null) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(18),
+          child: Text('Выберите объект в каталоге', textAlign: TextAlign.center),
+        ),
+      );
+    }
+    if (_detailLoading) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
+    final tabs = _objectTabs();
+    return DefaultTabController(
+      key: ValueKey('$_database.$_schema.$_object'),
+      length: tabs.length,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              unselectedLabelStyle: const TextStyle(fontSize: 11),
+              onTap: (index) {
+                final tab = tabs[index];
+                if (tab != 'Обзор' && tab != 'Структура') {
+                  _loadObjectTab(tab);
+                }
+              },
+              tabs: [for (final tab in tabs) Tab(text: tab)],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: TabBarView(
+              children: [
+                for (final tab in tabs) _buildObjectTabBody(tab, detailQuery),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildObjectTabBody(String tab, String detailQuery) {
+    if (tab == 'Обзор') {
+      final objectRow = _objects.where((row) =>
+        _str(row, 'schema_name') == _schema && _str(row, 'object_name') == _object,
+      ).firstOrNull;
+      final properties = _objectAuxiliary['properties']?.firstOrNull ?? {};
+      final values = <String, String>{
+        'Схема': _schema ?? '',
+        'Имя': _object ?? '',
+        'Тип': _objectType,
+        'Создан': _str(objectRow ?? {}, 'create_date'),
+        'Изменён': _str(objectRow ?? {}, 'modify_date'),
+        'ID объекта': _str(properties, 'object_id'),
+        'Встроенный объект': _str(properties, 'is_ms_shipped'),
+        'Схема привязана': _str(properties, 'is_schema_bound'),
+        'Контекст выполнения': _str(properties, 'execute_as_user'),
+      };
+      return ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          Text('$_schema.$_object', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          for (final entry in values.entries.where((e) => e.value.isNotEmpty))
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(entry.key, style: const TextStyle(fontSize: 10)),
+              subtitle: Text(entry.value, style: const TextStyle(fontSize: 12)),
+            ),
+          if (_isTabularType(_objectType))
+            Text('Столбцов: ${_columns.length}', style: const TextStyle(fontSize: 12)),
+          if (_isModuleType(_objectType))
+            const Text('Модуль SQL Server. Исходный текст доступен во вкладке SQL.', style: TextStyle(fontSize: 11)),
+        ],
+      );
+    }
+    if (tab == 'Структура') {
+      final filtered = _columns.where((row) =>
+        _str(row, 'COLUMN_NAME').toLowerCase().contains(detailQuery) ||
+        _str(row, 'DATA_TYPE').toLowerCase().contains(detailQuery),
+      ).toList();
+      if (filtered.isEmpty) return const Center(child: Text('Столбцы не найдены.'));
+      return ListView(
+        children: [
+          for (final row in filtered)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.view_column_outlined, size: 17),
+              title: Text('${_str(row, 'COLUMN_NAME')}  ·  ${_str(row, 'DATA_TYPE')}', style: const TextStyle(fontSize: 12)),
+              subtitle: Text([
+                _str(row, 'IS_NULLABLE') == 'YES' ? 'NULL' : 'NOT NULL',
+                if (_str(row, 'is_identity') == '1' || _str(row, 'is_identity').toLowerCase() == 'true') 'IDENTITY',
+                if (_str(row, 'is_computed') == '1' || _str(row, 'is_computed').toLowerCase() == 'true') 'COMPUTED',
+                if (_str(row, 'max_length').isNotEmpty) 'Длина: ${_str(row, 'max_length')}',
+                if (_str(row, 'precision').isNotEmpty) 'Точность: ${_str(row, 'precision')}',
+                if (_str(row, 'scale').isNotEmpty) 'Scale: ${_str(row, 'scale')}',
+                if (_str(row, 'default_definition').isNotEmpty) 'DEFAULT ${_str(row, 'default_definition')}',
+                if (_str(row, 'computed_definition').isNotEmpty) 'AS ${_str(row, 'computed_definition')}',
+              ].join(' · '), style: const TextStyle(fontSize: 10)),
+            ),
+        ],
+      );
+    }
+    if (tab == 'SQL') {
+      final loading = _auxiliaryLoadingTabs.contains(tab);
+      if (loading) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+      if (!_objectAuxiliary.containsKey(tab)) {
+        return Center(child: OutlinedButton.icon(
+          onPressed: () => _loadObjectTab(tab),
+          icon: const Icon(Icons.download_outlined),
+          label: const Text('Загрузить SQL definition'),
+        ));
+      }
+      final sql = _definition ?? '';
+      if (sql.isEmpty) return const Center(child: Text('SQL definition недоступен. Возможны ограничения прав или объект не является SQL-модулем.'));
+      return Column(
+        children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => widget.onOpenQuery(sql),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('Открыть в SQL Studio'),
+            ),
+          ),
+          Expanded(child: SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: SelectableText(sql, style: const TextStyle(fontFamily: 'Consolas', fontSize: 12)),
+          )),
+        ],
+      );
+    }
+    if (tab == 'Индексы' || tab == 'Ограничения' || tab == 'Связи') {
+      if (!_extendedDetailsLoaded && !_extendedDetailsLoading) {
+        return Center(child: OutlinedButton.icon(
+          onPressed: _loadExtendedDetails,
+          icon: const Icon(Icons.download_outlined),
+          label: const Text('Загрузить метаданные'),
+        ));
+      }
+      if (_extendedDetailsLoading) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+      final rows = tab == 'Индексы' ? _indexes : tab == 'Ограничения' ? _constraints : [..._foreignKeys, ..._dependencies];
+      if (rows.isEmpty) return Center(child: Text('Для объекта нет данных в разделе «$tab».'));
+      return ListView(children: [
+        for (final row in rows)
+          ListTile(
+            dense: true,
+            leading: Icon(tab == 'Индексы' ? Icons.account_tree_outlined : tab == 'Связи' ? Icons.hub_outlined : Icons.rule_outlined, size: 17),
+            title: Text([
+              _str(row, 'index_name'),
+              _str(row, 'constraint_name'),
+              _str(row, 'foreign_key_name'),
+              _str(row, 'referenced_object'),
+            ].firstWhere((value) => value.isNotEmpty, orElse: () => 'Объект метаданных'), style: const TextStyle(fontSize: 11)),
+            subtitle: Text(row.entries.map((e) => '${e.key}: ${e.value ?? ''}').join(' · '), style: const TextStyle(fontSize: 10)),
+          ),
+      ]);
+    }
+    final rows = _objectAuxiliary[tab];
+    if (_auxiliaryLoadingTabs.contains(tab)) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
+    if (rows == null) {
+      return Center(child: OutlinedButton.icon(
+        onPressed: () => _loadObjectTab(tab),
+        icon: const Icon(Icons.download_outlined),
+        label: Text('Загрузить: $tab'),
+      ));
+    }
+    if (rows.isEmpty) return Center(child: Text('Нет данных для раздела «$tab» или недостаточно прав.'));
+    if (tab == 'Данные') {
+      final columns = rows.first.keys.toList();
+      return ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.vertical,
+            child: DataTable(
+              columnSpacing: 18,
+              headingRowHeight: 36,
+              dataRowMinHeight: 32,
+              dataRowMaxHeight: 56,
+              columns: [for (final column in columns) DataColumn(label: Text(column, style: const TextStyle(fontSize: 11)))],
+              rows: [for (final row in rows) DataRow(cells: [for (final column in columns) DataCell(ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 220),
+                child: SelectableText(row[column]?.toString() ?? 'NULL', style: const TextStyle(fontSize: 10), maxLines: 2),
+              ))])],
+            ),
+          ),
+        ],
+      );
+    }
+    return ListView(
+      children: [
+        for (final row in rows)
+          ListTile(
+            dense: true,
+            leading: Icon(tab == 'Параметры' ? Icons.tune : tab == 'Триггеры' ? Icons.bolt_outlined : Icons.security_outlined, size: 17),
+            title: Text([
+              _str(row, 'parameter_name'),
+              _str(row, 'trigger_name'),
+              _str(row, 'permission_name'),
+            ].firstWhere((value) => value.isNotEmpty, orElse: () => 'Метаданные'), style: const TextStyle(fontSize: 11)),
+            subtitle: Text(row.entries.where((e) => e.key != 'definition').map((e) => '${e.key}: ${e.value ?? ''}').join(' · '), style: const TextStyle(fontSize: 10)),
+            trailing: tab == 'Триггеры' && row['definition'] != null
+                ? IconButton(
+                    tooltip: 'Открыть SQL триггера',
+                    onPressed: () => widget.onOpenQuery(row['definition'].toString()),
+                    icon: const Icon(Icons.open_in_new, size: 16),
+                  )
+                : null,
+          ),
+      ],
+    );
   }
 
   List<Map<String, dynamic>> _rowsFromDetails(
@@ -818,198 +1168,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                         searchText: _detailSearch,
                         onSearchChanged: (value) =>
                             setState(() => _detailSearch = value),
-                        child: _detailLoading
-                            ? const Center(
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : _object == null
-                                ? const Center(
-                                    child: Padding(
-                                      padding: EdgeInsets.all(18),
-                                      child: Text(
-                                        'Выберите объект базы данных',
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ),
-                                  )
-                                : ListView(
-                                    children: [
-                                      if (_isTabularType(_objectType)) ...[
-                                        _sectionHeader(
-                                          'Столбцы',
-                                          _columns.length,
-                                        ),
-                                        for (final row in _columns.where(
-                                          (item) =>
-                                              _str(item, 'COLUMN_NAME')
-                                                  .toLowerCase()
-                                                  .contains(detailQuery) ||
-                                              _str(item, 'DATA_TYPE')
-                                                  .toLowerCase()
-                                                  .contains(detailQuery),
-                                        ))
-                                          ListTile(
-                                            dense: true,
-                                            leading: const Icon(
-                                              Icons.view_column_outlined,
-                                              size: 17,
-                                            ),
-                                            title: Text(
-                                              _str(row, 'COLUMN_NAME'),
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                            subtitle: Text(
-                                              '${_str(row, 'DATA_TYPE')} · ${_str(row, 'IS_NULLABLE')}',
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                              ),
-                                            ),
-                                          ),
-                                        ListTile(
-                                          dense: true,
-                                          title: Text(
-                                            _extendedDetailsLoaded
-                                                ? 'Дополнительная структура загружена'
-                                                : 'Индексы, ограничения и связи',
-                                            style: const TextStyle(fontSize: 11),
-                                          ),
-                                          trailing: _extendedDetailsLoading
-                                              ? const SizedBox(
-                                                  width: 18,
-                                                  height: 18,
-                                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                                )
-                                              : IconButton(
-                                                  tooltip: 'Загрузить расширенную структуру',
-                                                  onPressed: _extendedDetailsLoaded
-                                                      ? null
-                                                      : _loadExtendedDetails,
-                                                  icon: const Icon(Icons.download_outlined, size: 17),
-                                                ),
-                                        ),
-                                        if (_extendedDetailsLoaded) ...[
-                                        _sectionHeader(
-                                          'Индексы',
-                                          _indexes.length,
-                                        ),
-                                        for (final row in _indexes)
-                                          ListTile(
-                                            dense: true,
-                                            leading: const Icon(
-                                              Icons.account_tree_outlined,
-                                              size: 16,
-                                            ),
-                                            title: Text(
-                                              _str(row, 'index_name'),
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                              ),
-                                            ),
-                                            subtitle: Text(
-                                              '${_str(row, 'index_type')} · ${_str(row, 'column_name')}',
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                              ),
-                                            ),
-                                          ),
-                                        _sectionHeader(
-                                          'Ограничения',
-                                          _constraints.length,
-                                        ),
-                                        for (final row in _constraints)
-                                          ListTile(
-                                            dense: true,
-                                            leading: const Icon(
-                                              Icons.rule_outlined,
-                                              size: 16,
-                                            ),
-                                            title: Text(
-                                              _str(row, 'constraint_name'),
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                              ),
-                                            ),
-                                            subtitle: Text(
-                                              '${_str(row, 'constraint_type')} · ${_str(row, 'column_name')}',
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                              ),
-                                            ),
-                                          ),
-                                        _sectionHeader(
-                                          'Внешние ключи',
-                                          _foreignKeys.length,
-                                        ),
-                                        for (final row in _foreignKeys)
-                                          ListTile(
-                                            dense: true,
-                                            leading: const Icon(
-                                              Icons.link,
-                                              size: 16,
-                                            ),
-                                            title: Text(
-                                              _str(row, 'foreign_key_name'),
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                              ),
-                                            ),
-                                            subtitle: Text(
-                                              '${_str(row, 'column_name')} → ${_str(row, 'referenced_schema')}.${_str(row, 'referenced_object')}',
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                        _sectionHeader(
-                                          'Зависимости',
-                                          _dependencies.length,
-                                        ),
-                                      for (final row in _dependencies)
-                                        ListTile(
-                                          dense: true,
-                                          leading: const Icon(
-                                            Icons.hub_outlined,
-                                            size: 16,
-                                          ),
-                                          title: Text(
-                                            _str(row, 'referenced_object'),
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                            ),
-                                          ),
-                                          subtitle: Text(
-                                            _str(row, 'referenced_schema'),
-                                            style: const TextStyle(
-                                              fontSize: 10,
-                                            ),
-                                          ),
-                                        ),
-                                        ],
-                                      if (_objectType != 'USER_TABLE')
-                                        ListTile(
-                                          dense: true,
-                                          leading: const Icon(
-                                            Icons.code,
-                                            size: 16,
-                                          ),
-                                          title: const Text(
-                                            'Получить исходный SQL-код',
-                                            style: TextStyle(fontSize: 11),
-                                          ),
-                                          trailing: IconButton(
-                                            tooltip: 'Открыть SQL-код',
-                                            onPressed: _openDefinition,
-                                            icon: const Icon(
-                                              Icons.open_in_new,
-                                              size: 17,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
+                        child: _buildObjectWorkspace(detailQuery),
                       ),
                     ),
                   ],
