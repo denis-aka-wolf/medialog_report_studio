@@ -201,6 +201,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         onSelected: (action) {
           if (action == 'select') {
             widget.onOpenQuery('SELECT TOP (1000) *\\nFROM [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
+          } else if (action == 'execute') {
+            widget.onOpenQuery('EXEC [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
+          } else if (action == 'function') {
+            final qualified = '[${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}]';
+            widget.onOpenQuery(type == 'SQL_SCALAR_FUNCTION' ? 'SELECT $qualified();' : 'SELECT * FROM $qualified;');
           } else if (action == 'insert' || action == 'update' || action == 'delete') {
             _selectObject(row).then((_) { if (mounted) widget.onOpenQuery(_script(action)); });
           } else if (action == 'definition') {
@@ -208,7 +213,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           }
         },
         itemBuilder: (_) => [
-          const PopupMenuItem(value: 'select', child: Text('SELECT TOP (1000)')),
+          if (type == 'USER_TABLE' || type == 'VIEW')
+            const PopupMenuItem(value: 'select', child: Text('SELECT TOP (1000)')),
+          if (type == 'SQL_STORED_PROCEDURE')
+            const PopupMenuItem(value: 'execute', child: Text('Выполнить процедуру')),
+          if (type == 'SQL_SCALAR_FUNCTION' || type == 'SQL_TABLE_VALUED_FUNCTION' || type == 'SQL_INLINE_TABLE_VALUED_FUNCTION')
+            const PopupMenuItem(value: 'function', child: Text('Сформировать SELECT')),
           if (type == 'USER_TABLE') ...[
             const PopupMenuItem(value: 'insert', child: Text('Создать INSERT')),
             const PopupMenuItem(value: 'update', child: Text('Создать UPDATE')),
