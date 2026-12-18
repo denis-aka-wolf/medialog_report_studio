@@ -1077,7 +1077,7 @@ class _DashboardPageState extends State<_DashboardPage> {
     }
     final day = local.day.toString().padLeft(2, '0');
     final month = local.month.toString().padLeft(2, '0');
-    return '$day.$month.\${local.year}';
+    return '$day.$month.' + local.year.toString();
   }
 
   @override
