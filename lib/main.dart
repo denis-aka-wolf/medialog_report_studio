@@ -1109,33 +1109,74 @@ class _DashboardPageState extends State<_DashboardPage> {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 14,
-                    children: [
-                      _DashboardActionCard(
-                        width: compact ? constraints.maxWidth - 40 : 350,
-                        icon: Icons.description_outlined,
-                        title: 'Создать отчёт',
-                        description: 'Перейти к конструктору отчётов.',
-                        onTap: widget.onCreateReport,
-                      ),
-                      _DashboardActionCard(
-                        width: compact ? constraints.maxWidth - 40 : 350,
-                        icon: Icons.code,
-                        title: 'Новый SQL-запрос',
-                        description: 'Открыть редактор и начать с чистого листа.',
-                        onTap: widget.onNewQuery,
-                      ),
-                      _DashboardActionCard(
-                        width: compact ? constraints.maxWidth - 40 : 350,
-                        icon: Icons.account_tree_outlined,
-                        title: 'Обозреватель БД',
-                        description: 'Перейти к базам, таблицам и представлениям.',
-                        onTap: widget.onOpenExplorer,
-                      ),
-                    ],
-                  ),
+                  if (compact)
+                    Column(
+                      children: [
+                        _DashboardActionCard(
+                          width: double.infinity,
+                          height: 124,
+                          icon: Icons.description_outlined,
+                          title: 'Создать отчёт',
+                          description: 'Перейти к конструктору отчётов.',
+                          onTap: widget.onCreateReport,
+                        ),
+                        const SizedBox(height: 14),
+                        _DashboardActionCard(
+                          width: double.infinity,
+                          height: 124,
+                          icon: Icons.code,
+                          title: 'Новый SQL-запрос',
+                          description: 'Открыть редактор и начать с чистого листа.',
+                          onTap: widget.onNewQuery,
+                        ),
+                        const SizedBox(height: 14),
+                        _DashboardActionCard(
+                          width: double.infinity,
+                          height: 124,
+                          icon: Icons.account_tree_outlined,
+                          title: 'Обозреватель БД',
+                          description: 'Перейти к базам, таблицам и представлениям.',
+                          onTap: widget.onOpenExplorer,
+                        ),
+                      ],
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _DashboardActionCard(
+                            width: double.infinity,
+                            height: 124,
+                            icon: Icons.description_outlined,
+                            title: 'Создать отчёт',
+                            description: 'Перейти к конструктору отчётов.',
+                            onTap: widget.onCreateReport,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: _DashboardActionCard(
+                            width: double.infinity,
+                            height: 124,
+                            icon: Icons.code,
+                            title: 'Новый SQL-запрос',
+                            description: 'Открыть редактор и начать с чистого листа.',
+                            onTap: widget.onNewQuery,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: _DashboardActionCard(
+                            width: double.infinity,
+                            height: 124,
+                            icon: Icons.account_tree_outlined,
+                            title: 'Обозреватель БД',
+                            description: 'Перейти к базам, таблицам и представлениям.',
+                            onTap: widget.onOpenExplorer,
+                          ),
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: 34),
                   Row(
                     children: [
@@ -1234,6 +1275,7 @@ class _DashboardPageState extends State<_DashboardPage> {
 class _DashboardActionCard extends StatelessWidget {
   const _DashboardActionCard({
     required this.width,
+    required this.height,
     required this.icon,
     required this.title,
     required this.description,
@@ -1241,6 +1283,7 @@ class _DashboardActionCard extends StatelessWidget {
   });
 
   final double width;
+  final double height;
   final IconData icon;
   final String title;
   final String description;
@@ -1252,6 +1295,7 @@ class _DashboardActionCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     return SizedBox(
       width: width,
+      height: height,
       child: Card(
         margin: EdgeInsets.zero,
         child: InkWell(
