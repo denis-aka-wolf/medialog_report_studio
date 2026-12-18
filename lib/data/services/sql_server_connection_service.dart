@@ -195,6 +195,16 @@ class SqlServerConnectionService {
     if (kDebugMode) debugPrint('[ODBC TRACE] $message');
   }
 
+
+  Future<String> getServerName() {
+    return _runExclusive(() async {
+      final rows = await _executeRaw(
+        'SELECT CAST(SERVERPROPERTY(\'ServerName\') AS nvarchar(256)) AS server_name',
+      );
+      return rows.isEmpty ? '' : _stringValue(rows.first['server_name']);
+    });
+  }
+
   Future<String> getCurrentDatabase() {
     return _runExclusive(() async {
       final rows = await _executeRaw('SELECT DB_NAME() AS database_name');
