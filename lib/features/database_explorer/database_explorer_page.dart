@@ -267,7 +267,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (definition == null || definition.trim().isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Исходный SQL-код недоступен для этого объекта.')));
       } else {
-        widget.onOpenQuery(definition);
+        final editableDefinition = definition.replaceFirst(
+          RegExp(r'^\\s*CREATE(?:\\s+OR\\s+ALTER)?\\s+(VIEW|PROC(?:EDURE)?|FUNCTION|TRIGGER)', caseSensitive: false),
+          'ALTER \\$1',
+        );
+        widget.onOpenQuery(editableDefinition);
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось получить SQL-код: $error')));
