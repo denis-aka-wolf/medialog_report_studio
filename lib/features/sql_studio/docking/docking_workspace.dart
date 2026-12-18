@@ -210,9 +210,35 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
 
     return Column(
       children: [
+        Expanded(child: _buildNode(_layout.root, const [], context)),
+        if (hidden.isNotEmpty)
+          Container(
+            height: 28,
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              border: Border(
+                top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+              ),
+            ),
+            child: Row(
+              children: [
+                for (final id in hidden)
+                  TextButton.icon(
+                    onPressed: () => _restore(id),
+                    icon: const Icon(Icons.keyboard_arrow_up, size: 14),
+                    label: Text(widget.titles[id] ?? id),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         Container(
-          height: 30,
-          alignment: Alignment.centerRight,
+          height: 34,
+          alignment: Alignment.centerLeft,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
@@ -223,8 +249,16 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
             ),
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: MainAxisSize.max,
             children: [
+              Text(
+                'Рабочее пространство',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
               if (widget.onToggleProperties != null)
                 IconButton(
                   tooltip: _layout.panelIds.contains('properties')
@@ -284,32 +318,6 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
             ],
           ),
         ),
-        Expanded(child: _buildNode(_layout.root, const [], context)),
-        if (hidden.isNotEmpty)
-          Container(
-            height: 28,
-            alignment: Alignment.centerLeft,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              border: Border(
-                top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-              ),
-            ),
-            child: Row(
-              children: [
-                for (final id in hidden)
-                  TextButton.icon(
-                    onPressed: () => _restore(id),
-                    icon: const Icon(Icons.keyboard_arrow_up, size: 14),
-                    label: Text(widget.titles[id] ?? id),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-              ],
-            ),
-          ),
       ],
     );
   }
