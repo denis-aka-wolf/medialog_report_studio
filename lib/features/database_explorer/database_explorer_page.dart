@@ -800,14 +800,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     if (_catalogVisible)
                       GestureDetector(
                         behavior: HitTestBehavior.translucent,
-                        onHorizontalDragUpdate: (details) => setState(() { _catalogWidth = (_catalogWidth + details.delta.dx).clamp(220.0, 560.0); }),
+                        onHorizontalDragUpdate: (details) => setState(() { _catalogWidth = (_catalogWidth + details.delta.dx).clamp(220.0, 560.0).toDouble(); }),
                         child: MouseRegion(cursor: SystemMouseCursors.resizeColumn, child: SizedBox(width: 10, child: Center(child: Container(width: 3, margin: const EdgeInsets.symmetric(vertical: 8), decoration: BoxDecoration(color: theme.colorScheme.outlineVariant, borderRadius: BorderRadius.circular(4))))),
                       ),
                     Expanded(
                       flex: 3,
                       child: _ExplorerPanel(
                         title: _object == null
-                            ? 'Структура объекта'
+                            ? 'Рабочая область объекта'
                             : '$_schema.$_object',
                         count: _columns.length +
                             _indexes.length +
