@@ -372,6 +372,27 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               _foreignKeys = _rowsFromDetails(details, 'foreignKeys');
               _dependencies = _rowsFromDetails(details, 'dependencies');
               _definition = details['definition']?.toString();
+              for (final entry in <String, String>{
+                'properties': 'properties',
+                'Индексы': 'indexes',
+                'Ограничения': 'constraints',
+                'Триггеры': 'triggers',
+                'Параметры': 'parameters',
+                'Права': 'permissions',
+                'Данные': 'data',
+                'SQL': 'sql',
+              }.entries) {
+                if (details[entry.value] is List) {
+                  _objectAuxiliary[entry.key] = _rowsFromDetails(details, entry.value);
+                }
+              }
+              if (details['sql'] is List && details['sql'] is List<dynamic>) {
+                final sqlRows = _rowsFromDetails(details, 'sql');
+                if (sqlRows.isNotEmpty) {
+                  _objectAuxiliary['SQL'] = sqlRows;
+                  _definition = sqlRows.first['definition']?.toString() ?? _definition;
+                }
+              }
               _detailLoading = false;
               _extendedDetailsLoaded = details.containsKey('indexes') &&
                   details.containsKey('constraints') &&
@@ -523,7 +544,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     } else if (_objectType == 'SQL_TRIGGER') {
       tabs.add('Зависимости');
     }
-    tabs.addAll(['Права', 'SQL']);
+    if (_objectType != 'SQL_TRIGGER') tabs.add('Права');
+    tabs.add('SQL');
     return tabs;
   }
 
@@ -577,10 +599,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Widget _buildObjectTabBody(String tab, String detailQuery) {
     if (tab == 'Обзор') {
-      final objectRow = _objects.where((row) =>
-        _str(row, 'schema_name') == _schema && _str(row, 'object_name') == _object,
-      ).firstOrNull;
-      final properties = _objectAuxiliary['properties']?.firstOrNull ?? {};
+      final objectRow = _objects.firstWhere(
+        (row) => _str(row, 'schema_name') == _schema &&
+            _str(row, 'object_name') == _object,
+        orElse: () => <String, dynamic>{},
+      );
+      final propertiesRows = _objectAuxiliary['properties'] ?? [];
+      final properties = propertiesRows.isEmpty
+          ? <String, dynamic>{}
+          : propertiesRows.first;
       final values = <String, String>{
         'Схема': _schema ?? '',
         'Имя': _object ?? '',
@@ -676,7 +703,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ));
       }
       if (_extendedDetailsLoading) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-      final rows = tab == 'Индексы' ? _indexes : tab == 'Ограничения' ? _constraints : [..._foreignKeys, ..._dependencies];
+      final rows = tab == 'Индексы' ? _indexes : tab == 'Ограничения' ? _constraints : tab == 'Связи' ? [..._foreignKeys, ..._dependencies] : _dependencies;
       if (rows.isEmpty) return Center(child: Text('Для объекта нет данных в разделе «$tab».'));
       return ListView(children: [
         for (final row in rows)
@@ -800,18 +827,27 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           widget.service.activeDatabaseName.isNotEmpty) {
         try {
           final db = await SqlStudioDatabase.instance;
-          await SqlServerMetadataRepository(db).saveObjectDetails(
+          final repository = SqlServerMetadataRepository(db);
+          final existing = await repository.loadObjectDetails(
             serverName: widget.service.serverName,
             databaseName: widget.service.activeDatabaseName,
             schemaName: schema,
             objectName: objectName,
-            details: {
-              'columns': _columns,
-              'indexes': values[0],
-              'constraints': values[1],
-              'foreignKeys': values[2],
-              'dependencies': values[3],
-            },
+          );
+          final merged = Map<String, dynamic>.from(existing?.details ?? {});
+          merged.addAll({
+            'columns': _columns,
+            'indexes': values[0],
+            'constraints': values[1],
+            'foreignKeys': values[2],
+            'dependencies': values[3],
+          });
+          await repository.saveObjectDetails(
+            serverName: widget.service.serverName,
+            databaseName: widget.service.activeDatabaseName,
+            schemaName: schema,
+            objectName: objectName,
+            details: merged,
           );
         } catch (_) {
           // A cache write failure does not invalidate the loaded metadata.
@@ -907,6 +943,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       'SQL_STORED_PROCEDURE' => Icons.play_circle_outline,
       'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' || 'SQL_INLINE_TABLE_VALUED_FUNCTION' => Icons.functions,
       'SQL_TRIGGER' => Icons.bolt_outlined,
+      'SYNONYM' => Icons.shortcut_outlined,
+      'SEQUENCE_OBJECT' => Icons.format_list_numbered_outlined,
       _ => Icons.code,
     };
     return ListTile(
