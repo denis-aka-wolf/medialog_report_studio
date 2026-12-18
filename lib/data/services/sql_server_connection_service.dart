@@ -557,6 +557,17 @@ class SqlServerConnectionService {
         return <String, dynamic>{'rows': <Map<String, dynamic>>[], 'total': 0, 'columns': columns};
       }
       final selectedSort = columns.contains(sortColumn) ? sortColumn! : columns.first;
+      final primaryKeyColumns = await _getPrimaryKeyColumnsRaw(
+        schema: schema,
+        objectName: objectName,
+      );
+      final orderColumns = <String>[
+        selectedSort,
+        ...primaryKeyColumns.where((column) => column != selectedSort),
+      ];
+      final orderSql = orderColumns
+          .map((column) => '[${column.replaceAll(']', ']]')}]')
+          .join(', ');
       final parameters = <dynamic>[];
       var whereSql = '';
       final needle = filter.trim();
@@ -576,7 +587,8 @@ class SqlServerConnectionService {
       final total = int.tryParse(countRows.isEmpty ? '' : countRows.first['total_rows']?.toString() ?? '') ?? 0;
       final rows = await _executeRaw(
         'SELECT * FROM [$safeSchema].[$safeObject]$whereSql '
-        'ORDER BY [${selectedSort.replaceAll(']', ']]')}] ${descending ? 'DESC' : 'ASC'} '
+        'ORDER BY [${selectedSort.replaceAll(']', ']]')}] ${descending ? 'DESC' : 'ASC'}'
+        ${orderColumns.length > 1 ? ', ${orderColumns.skip(1).map((column) => '[${column.replaceAll(']', ']]')}] ASC').join(', ')}' : ''} '
         'OFFSET $offset ROWS FETCH NEXT $size ROWS ONLY',
         parameters: parameters.isEmpty ? null : parameters,
       );
