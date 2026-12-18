@@ -869,6 +869,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 if (value != null) { _dataPageSize = value; _reloadDataPage(pageIndex: 0); }
               },
             ),
+            if (_isTableType(_objectType)) IconButton(
+              tooltip: 'Добавить строку',
+              onPressed: _dataPageLoading ? null : () => _editDataRow(null),
+              icon: const Icon(Icons.add, size: 18),
+            ),
             IconButton(
               tooltip: 'Обновить данные',
               onPressed: _dataPageLoading ? null : () => _reloadDataPage(),
@@ -887,20 +892,32 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     sortAscending: !_dataSortDescending,
                     columnSpacing: 18, headingRowHeight: 36,
                     dataRowMinHeight: 32, dataRowMaxHeight: 56,
-                    columns: [for (final column in columns) DataColumn(
-                      label: Text(column, style: const TextStyle(fontSize: 11)),
-                      onSort: (_, ascending) {
-                        setState(() { _dataSortColumn = column; _dataSortDescending = !ascending; });
-                        _reloadDataPage(pageIndex: 0);
-                      },
+                    columns: [
+                      for (final column in columns) DataColumn(
+                        label: Text(column, style: const TextStyle(fontSize: 11)),
+                        onSort: (_, ascending) {
+                          setState(() { _dataSortColumn = column; _dataSortDescending = !ascending; });
+                          _reloadDataPage(pageIndex: 0);
+                        },
+                      ),
+                      if (_isTableType(_objectType)) const DataColumn(label: Text('Действия', style: TextStyle(fontSize: 11))),
+                    ],
+                    rows: [for (final row in rows) DataRow(
+                      onSelectChanged: _isTableType(_objectType) ? (selected) { if (selected == true) _editDataRow(row); } : null,
+                      cells: [
+                        for (final column in columns) DataCell(ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 240),
+                          child: SelectableText(row[column]?.toString() ?? 'NULL',
+                            style: const TextStyle(fontSize: 10), maxLines: 2),
+                        )),
+                        if (_isTableType(_objectType)) DataCell(IconButton(
+                          tooltip: 'Удалить строку',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _deleteDataRow(row),
+                          icon: const Icon(Icons.delete_outline, size: 16),
+                        )),
+                      ],
                     )],
-                    rows: [for (final row in rows) DataRow(cells: [
-                      for (final column in columns) DataCell(ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 240),
-                        child: SelectableText(row[column]?.toString() ?? 'NULL',
-                          style: const TextStyle(fontSize: 10), maxLines: 2),
-                      )),
-                    ])],
                   )),
                 )),
         ),
