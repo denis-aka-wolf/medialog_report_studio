@@ -713,9 +713,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 4, children: [
             OutlinedButton.icon(
-              onPressed: () {
+              onPressed: () async {
                 if (_isTableType(_objectType)) {
-                  widget.onOpenQuery(_createTableScript());
+                  await _loadExtendedDetails();
+                  if (mounted) widget.onOpenQuery(_createTableScript());
                 } else {
                   _openDefinition();
                 }
