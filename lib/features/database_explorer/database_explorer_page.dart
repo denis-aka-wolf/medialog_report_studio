@@ -712,7 +712,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 4, children: [
             OutlinedButton.icon(
-              onPressed: () => widget.onOpenQuery(_isTableType(_objectType) ? _createTableScript() : (_definition ?? '/* SQL definition доступен во вкладке SQL. */')),
+              onPressed: () {
+                if (_isTableType(_objectType)) {
+                  widget.onOpenQuery(_createTableScript());
+                } else {
+                  _openDefinition();
+                }
+              },
               icon: const Icon(Icons.code, size: 15), label: const Text('DDL / Изменить SQL'),
             ),
             if (_isTableType(_objectType)) OutlinedButton.icon(
