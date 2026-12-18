@@ -46,10 +46,10 @@ class SqlServerMetadataRepository {
     required String databaseName,
   }) async {
     final key = _cacheKey(serverName, databaseName);
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT * FROM sql_metadata_snapshots WHERE cache_key = ?',
       variables: [Variable.withString(key)],
-    ).get();
+    );
     if (rows.isEmpty) return null;
     final row = rows.first;
     try {
@@ -114,10 +114,10 @@ class SqlServerMetadataRepository {
     required String objectName,
   }) async {
     final key = _objectCacheKey(serverName, databaseName, schemaName, objectName);
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT details_json, synced_at FROM sql_metadata_object_details WHERE cache_key = ?',
       variables: [Variable.withString(key)],
-    ).get();
+    );
     if (rows.isEmpty) return null;
     try {
       return (
@@ -178,10 +178,10 @@ class SqlServerMetadataRepository {
   }
 
   Future<String?> loadSetting(String key) async {
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT value FROM sql_metadata_settings WHERE key = ?',
       variables: [Variable.withString(key)],
-    ).get();
+    );
     return rows.isEmpty ? null : rows.first.read<String>('value');
   }
 
