@@ -1392,6 +1392,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   String _search = '';
   String _queryView = 'all';
   String _historyView = 'all';
+  Timer? _searchDebounce;
+  int _reloadGeneration = 0;
 
   @override
   void initState() {
@@ -1425,6 +1427,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _reloadGeneration++;
     widget.historyRevision.removeListener(_handleHistoryRevisionChanged);
     super.dispose();
   }
@@ -1446,7 +1450,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         _loadError = null;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _reloadGeneration) return;
       setState(() {
         _loadError = error.toString();
         _loading = false;
@@ -1460,6 +1464,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
       return;
     }
     if (widget.section != _StudioSidebarSection.queries) return;
+    final generation = ++_reloadGeneration;
     if (mounted) {
       setState(() {
         _loading = true;
@@ -1473,7 +1478,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         widget.repository.loadFavorites(search: _search),
         widget.repository.loadRecentlyExecutedDocuments(search: _search),
       ]);
-      if (!mounted) return;
+      if (!mounted || generation != _reloadGeneration) return;
       setState(() {
         _documents = results[0] as List<SqlStudioDocument>;
         _folders = results[1] as List<Map<String, dynamic>>;
@@ -1611,7 +1616,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         child: TextField(
           onChanged: (value) {
             _search = value;
-            _reload();
+            _searchDebounce?.cancel();
+            _searchDebounce = Timer(const Duration(milliseconds: 250), _reload);
           },
           decoration: InputDecoration(
             hintText: 'Поиск запросов...',
