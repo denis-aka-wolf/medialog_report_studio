@@ -611,8 +611,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
 
   Widget _tabLabel(String id, bool selected, BuildContext context) {
     final theme = Theme.of(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 190),
+    return SizedBox(
+      width: 170,
       child: Material(
         color: selected ? theme.colorScheme.surface : Colors.transparent,
         child: InkWell(
@@ -622,7 +622,6 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
           },
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            alignment: Alignment.center,
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(
@@ -635,9 +634,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
               ),
             ),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Flexible(
+                Expanded(
                   child: Text(
                     widget.titles[id] ?? id,
                     maxLines: 1,
@@ -670,5 +668,4 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
         ),
       ),
     );
-  }
-}
+  }}
