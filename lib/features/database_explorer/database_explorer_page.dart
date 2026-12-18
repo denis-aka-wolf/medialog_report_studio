@@ -63,6 +63,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   bool _metadataRefreshing = false;
   double _catalogWidth = 320;
   bool _catalogVisible = true;
+  int _dataPageIndex = 0;
+  int _dataPageSize = 50;
+  int _dataTotalRows = 0;
+  String _dataFilter = '';
+  String? _dataSortColumn;
+  bool _dataSortDescending = false;
+  bool _dataPageLoading = false;
 
   @override
   void initState() {
@@ -339,6 +346,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _definition = null;
       _objectAuxiliary.clear();
       _auxiliaryLoadingTabs.clear();
+      _dataPageIndex = 0;
+      _dataTotalRows = 0;
+      _dataFilter = '';
+      _dataSortColumn = null;
+      _dataSortDescending = false;
       _extendedDetailsLoading = false;
       _extendedDetailsLoaded = false;
       _error = null;
@@ -485,10 +497,18 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           );
           break;
         case 'Данные':
-          rows = await widget.service.getObjectDataPreview(
+          final result = await widget.service.getObjectDataPage(
             schema: schema,
             objectName: objectName,
+            pageIndex: _dataPageIndex,
+            pageSize: _dataPageSize,
+            filter: _dataFilter,
+            sortColumn: _dataSortColumn,
+            descending: _dataSortDescending,
           );
+          rows = List<Map<String, dynamic>>.from(result['rows'] as List);
+          _dataTotalRows = result['total'] as int? ?? 0;
+          _dataSortColumn ??= (result['columns'] as List?)?.firstOrNull?.toString();
           break;
         case 'SQL':
           final definition = await widget.service.getObjectDefinition(
@@ -549,6 +569,34 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
+  Future<void> _reloadDataPage({int? pageIndex, String? filter}) async {
+    if (_schema == null || _object == null || _dataPageLoading) return;
+    final schema = _schema!;
+    final objectName = _object!;
+    setState(() {
+      _dataPageLoading = true;
+      if (pageIndex != null) _dataPageIndex = pageIndex;
+      if (filter != null) _dataFilter = filter;
+    });
+    try {
+      final result = await widget.service.getObjectDataPage(
+        schema: schema, objectName: objectName, pageIndex: _dataPageIndex,
+        pageSize: _dataPageSize, filter: _dataFilter, sortColumn: _dataSortColumn,
+        descending: _dataSortDescending,
+      );
+      if (!mounted || _schema != schema || _object != objectName) return;
+      setState(() {
+        _objectAuxiliary['Данные'] = List<Map<String, dynamic>>.from(result['rows'] as List);
+        _dataTotalRows = result['total'] as int? ?? 0;
+        _dataPageLoading = false;
+      });
+    } catch (error) {
+      if (mounted && _schema == schema && _object == objectName) {
+        setState(() => _dataPageLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось загрузить данные: $error')));
+      }
+    }
+  }
   List<String> _objectTabs() {
     final tabs = <String>['Обзор'];
     if (_isTabularType(_objectType)) {
