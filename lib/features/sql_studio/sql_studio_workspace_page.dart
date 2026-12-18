@@ -116,6 +116,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   double _sectionPanelWidth = 224;
   bool _isBusy = false;
   bool _isRestoring = true;
+  bool _restoreStarted = false;
   String? _storageError;
   SqlResultsPlacement _resultsPlacement = SqlResultsPlacement.bottom;
   final Map<int, SqlResultsPlacement> _documentResultsPlacements = {};
@@ -247,8 +248,22 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     _lastExplorerRequestId = widget.queryRequestId;
     widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     _isBusy = widget.service.isBusy;
-    _restoreWorkspace();
+    if (widget.isActive) _startWorkspaceRestore();
     unawaited(_registerFloatingWindowHandler());
+  }
+
+  void _startWorkspaceRestore() {
+    if (_restoreStarted) return;
+    _restoreStarted = true;
+    unawaited(_restoreWorkspace());
+  }
+
+  @override
+  void didUpdateWidget(covariant SqlStudioWorkspacePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      _startWorkspaceRestore();
+    }
   }
 
   Future<void> _registerFloatingWindowHandler() async {
