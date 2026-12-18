@@ -131,7 +131,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   }
 
   void _handleServiceBusyChanged() {
-    if (mounted) setState(() {});
+    // Inactive docked query pages stay mounted, but must not rebuild when the
+    // shared SQL connection starts or finishes work for another document.
+    if (!mounted || !widget.isActive) return;
+    setState(() {});
   }
 
   bool _isApplyingExternalQuery = false;
