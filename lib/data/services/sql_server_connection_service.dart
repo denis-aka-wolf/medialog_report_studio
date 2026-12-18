@@ -584,68 +584,165 @@ class SqlServerConnectionService {
     });
   }
 
+  Future<List<String>> _getPrimaryKeyColumnsRaw({
+    required String schema,
+    required String objectName,
+  }) async {
+    final rows = await _executeRaw(
+      'SELECT c.name AS column_name '
+      'FROM sys.tables t '
+      'INNER JOIN sys.schemas s ON s.schema_id = t.schema_id '
+      'INNER JOIN sys.indexes i ON i.object_id = t.object_id AND i.is_primary_key = 1 '
+      'INNER JOIN sys.index_columns ic ON ic.object_id = i.object_id '
+      'AND ic.index_id = i.index_id AND ic.key_ordinal > 0 '
+      'INNER JOIN sys.columns c ON c.object_id = ic.object_id '
+      'AND c.column_id = ic.column_id '
+      'WHERE s.name = ? AND t.name = ? '
+      'ORDER BY ic.key_ordinal',
+      parameters: [schema, objectName],
+    );
+    return rows
+        .map((row) => (row['column_name'] ?? row['COLUMN_NAME'] ?? '').toString())
+        .where((name) => name.isNotEmpty)
+        .toList();
+  }
+
+  void _validatePrimaryKeyValues(
+    List<String> primaryKeyColumns,
+    Map<String, dynamic> keyValues,
+  ) {
+    if (primaryKeyColumns.isEmpty) {
+      throw StateError('Редактирование и удаление требуют первичного ключа таблицы.');
+    }
+    final suppliedColumns = keyValues.keys.toSet();
+    final expectedColumns = primaryKeyColumns.toSet();
+    if (suppliedColumns.length != expectedColumns.length ||
+        !suppliedColumns.containsAll(expectedColumns)) {
+      throw ArgumentError(
+        'Для изменения строки необходимо передать все и только столбцы первичного ключа.',
+      );
+    }
+    if (keyValues.values.any((value) => value == null)) {
+      throw ArgumentError('Значения первичного ключа не могут быть NULL.');
+    }
+  }
+
   Future<void> updateObjectRow({
-    required String schema, required String objectName,
+    required String schema,
+    required String objectName,
     required Map<String, dynamic> keyValues,
     required Map<String, dynamic> values,
   }) {
-    if (keyValues.isEmpty || values.isEmpty) throw ArgumentError('Для UPDATE нужны ключ и изменяемые значения.');
+    if (keyValues.isEmpty || values.isEmpty) {
+      throw ArgumentError('Для UPDATE нужны ключ и изменяемые значения.');
+    }
     return _runExclusive(() async {
+      final primaryKeyColumns = await _getPrimaryKeyColumnsRaw(
+        schema: schema,
+        objectName: objectName,
+      );
+      _validatePrimaryKeyValues(primaryKeyColumns, keyValues);
+
       final knownRows = await _executeRaw(
-        'SELECT c.name FROM sys.columns c INNER JOIN sys.objects o ON o.object_id = c.object_id '
-        'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id WHERE s.name = ? AND o.name = ?',
+        'SELECT c.name AS column_name FROM sys.columns c '
+        'INNER JOIN sys.tables t ON t.object_id = c.object_id '
+        'INNER JOIN sys.schemas s ON s.schema_id = t.schema_id '
+        'WHERE s.name = ? AND t.name = ?',
         parameters: [schema, objectName],
       );
-      final known = knownRows.map((row) => row['name']?.toString() ?? row['COLUMN_NAME']?.toString() ?? '').toSet();
+      final known = knownRows
+          .map((row) => (row['column_name'] ?? row['COLUMN_NAME'] ?? '').toString())
+          .where((name) => name.isNotEmpty)
+          .toSet();
       if ([...keyValues.keys, ...values.keys].any((name) => !known.contains(name))) {
         throw ArgumentError('В запросе указан неизвестный столбец.');
       }
-      final target = '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
-      final setSql = values.keys.map((name) => '[${name.replaceAll(']', ']]')}] = ?').join(', ');
-      final whereSql = keyValues.keys.map((name) => '[${name.replaceAll(']', ']]')}] = ?').join(' AND ');
-      await _executeRaw('UPDATE $target SET $setSql WHERE $whereSql',
-        parameters: [...values.values, ...keyValues.values]);
+
+      final target =
+          '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
+      final setSql = values.keys
+          .map((name) => '[${name.replaceAll(']', ']]')}] = ?')
+          .join(', ');
+      final whereSql = primaryKeyColumns
+          .map((name) => '[${name.replaceAll(']', ']]')}] = ?')
+          .join(' AND ');
+      await _executeRaw(
+        'UPDATE $target SET $setSql WHERE $whereSql',
+        parameters: [
+          ...values.values,
+          ...primaryKeyColumns.map((name) => keyValues[name]),
+        ],
+      );
     });
   }
 
   Future<void> insertObjectRow({
-    required String schema, required String objectName,
+    required String schema,
+    required String objectName,
     required Map<String, dynamic> values,
   }) {
     return _runExclusive(() async {
       final knownRows = await _executeRaw(
-        'SELECT c.name FROM sys.columns c INNER JOIN sys.objects o ON o.object_id = c.object_id '
-        'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id WHERE s.name = ? AND o.name = ?',
+        'SELECT c.name AS column_name FROM sys.columns c '
+        'INNER JOIN sys.tables t ON t.object_id = c.object_id '
+        'INNER JOIN sys.schemas s ON s.schema_id = t.schema_id '
+        'WHERE s.name = ? AND t.name = ?',
         parameters: [schema, objectName],
       );
-      final known = knownRows.map((row) => row['name']?.toString() ?? row['COLUMN_NAME']?.toString() ?? '').toSet();
-      if (values.keys.any((name) => !known.contains(name))) throw ArgumentError('В запросе указан неизвестный столбец.');
-      final target = '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
-      if (values.isEmpty) { await _executeRaw('INSERT INTO $target DEFAULT VALUES'); return; }
-      final names = values.keys.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ');
+      if (knownRows.isEmpty) {
+        throw StateError('Таблица не найдена или недоступна для изменения.');
+      }
+      final known = knownRows
+          .map((row) => (row['column_name'] ?? row['COLUMN_NAME'] ?? '').toString())
+          .where((name) => name.isNotEmpty)
+          .toSet();
+      if (values.keys.any((name) => !known.contains(name))) {
+        throw ArgumentError('В запросе указан неизвестный столбец.');
+      }
+      final target =
+          '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
+      if (values.isEmpty) {
+        await _executeRaw('INSERT INTO $target DEFAULT VALUES');
+        return;
+      }
+      final names = values.keys
+          .map((name) => '[${name.replaceAll(']', ']]')}]')
+          .join(', ');
       final marks = List.filled(values.length, '?').join(', ');
-      await _executeRaw('INSERT INTO $target ($names) VALUES ($marks)', parameters: values.values.toList());
+      await _executeRaw(
+        'INSERT INTO $target ($names) VALUES ($marks)',
+        parameters: values.values.toList(),
+      );
     });
   }
 
   Future<void> deleteObjectRow({
-    required String schema, required String objectName,
+    required String schema,
+    required String objectName,
     required Map<String, dynamic> keyValues,
   }) {
-    if (keyValues.isEmpty) throw ArgumentError('Для DELETE необходим первичный ключ.');
+    if (keyValues.isEmpty) {
+      throw ArgumentError('Для DELETE необходим первичный ключ.');
+    }
     return _runExclusive(() async {
-      final knownRows = await _executeRaw(
-        'SELECT c.name FROM sys.columns c INNER JOIN sys.objects o ON o.object_id = c.object_id '
-        'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id WHERE s.name = ? AND o.name = ?',
-        parameters: [schema, objectName],
+      final primaryKeyColumns = await _getPrimaryKeyColumnsRaw(
+        schema: schema,
+        objectName: objectName,
       );
-      final known = knownRows.map((row) => row['name']?.toString() ?? row['COLUMN_NAME']?.toString() ?? '').toSet();
-      if (keyValues.keys.any((name) => !known.contains(name))) throw ArgumentError('В ключе указан неизвестный столбец.');
-      final target = '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
-      final whereSql = keyValues.keys.map((name) => '[${name.replaceAll(']', ']]')}] = ?').join(' AND ');
-      await _executeRaw('DELETE FROM $target WHERE $whereSql', parameters: keyValues.values.toList());
+      _validatePrimaryKeyValues(primaryKeyColumns, keyValues);
+
+      final target =
+          '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
+      final whereSql = primaryKeyColumns
+          .map((name) => '[${name.replaceAll(']', ']]')}] = ?')
+          .join(' AND ');
+      await _executeRaw(
+        'DELETE FROM $target WHERE $whereSql',
+        parameters: primaryKeyColumns.map((name) => keyValues[name]).toList(),
+      );
     });
   }
+
   Future<void> executeDdl(String sql) async {
     if (sql.trim().isEmpty) throw ArgumentError.value(sql, 'sql', 'SQL is empty.');
     await _runExclusive(() async {
