@@ -324,7 +324,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
                 overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                '${_s(row, 'category')} · ${_s(row, 'description')}\\n${_s(row, 'sql_text').replaceAll(RegExp(r'\\s+'), ' ')}',
+                '${_s(row, 'category')} · ${_s(row, 'description')}\n${_s(row, 'sql_text').replaceAll(RegExp(r'\s+'), ' ')}',
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
