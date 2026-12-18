@@ -3,9 +3,17 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../database/sql_studio_database.dart';
+import '../database/sqlite_operation_scheduler.dart';
 import '../models/sql_studio_document.dart';
 
 class SqlStudioRepository {
+  Future<T> _write<T>(Future<T> Function() action) {
+    return SqliteWriteCoordinator.instance.run<T>(
+      action: action,
+      priority: SqliteOperationPriority.interactive,
+    );
+  }
+
   SqlStudioRepository(this.database);
 
   final SqlStudioDatabase database;
@@ -84,8 +92,8 @@ class SqlStudioRepository {
   }) async {
     final now = DateTime.now();
     final timestamp = now.millisecondsSinceEpoch;
-    final id = await database.transaction(() async {
-      return database.customInsert(
+    final id = await _write(() => database.transaction(() async {
+      return _write(() => database.customInsert(
         'INSERT INTO sql_documents '
         '(title, sql_text, folder_id, cursor_offset, scroll_offset, created_at, updated_at) '
         'VALUES (?, ?, ?, 0, 0, ?, ?)',
@@ -96,7 +104,7 @@ class SqlStudioRepository {
           Variable.withInt(timestamp),
           Variable.withInt(timestamp),
         ],
-      );
+  )    ));
     });
     return SqlStudioDocument(
       id: id,
@@ -116,8 +124,8 @@ class SqlStudioRepository {
   }) async {
     final now = DateTime.now();
     final timestamp = now.millisecondsSinceEpoch;
-    await database.transaction(() async {
-      await database.customStatement(
+    await _write(() => database.transaction(() async {
+      await _write(() => database.customStatement(
         'UPDATE sql_documents SET title = ?, sql_text = ?, folder_id = ?, '
         'cursor_offset = ?, scroll_offset = ?, updated_at = ? WHERE id = ?',
         [
@@ -129,29 +137,29 @@ class SqlStudioRepository {
           timestamp,
           document.id,
         ],
-      );
+      ));
       if (createVersion) {
-        await database.customStatement(
+        await _write(() => database.customStatement(
           'INSERT INTO sql_document_versions '
           '(document_id, title, sql_text, created_at) VALUES (?, ?, ?, ?)',
-          [document.id, document.title, document.sqlText, timestamp],
-        );
+          [document.id, document.title, document.sqlText, timestamp]),
+        ));
       }
     });
   }
 
   Future<void> renameDocument(int id, String title) async {
-    await database.customStatement(
+    await _write(() => database.customStatement(
       'UPDATE sql_documents SET title = ?, updated_at = ? WHERE id = ?',
       [title, DateTime.now().millisecondsSinceEpoch, id],
-    );
+    ));
   }
 
   Future<void> moveDocument(int id, int? folderId) async {
-    await database.customStatement(
+    await _write(() => database.customStatement(
       'UPDATE sql_documents SET folder_id = ?, updated_at = ? WHERE id = ?',
       [folderId, DateTime.now().millisecondsSinceEpoch, id],
-    );
+    ));
   }
 
   Future<SqlStudioDocument?> duplicateDocument(int id) async {
@@ -170,7 +178,7 @@ class SqlStudioRepository {
 
   Future<int> createFolder(String name, {int? parentId}) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    return database.customInsert(
+    return _write(() => database.customInsert(
       'INSERT INTO sql_folders(name, parent_id, created_at, updated_at) '
       'VALUES (?, ?, ?, ?)',
       variables: [
@@ -179,7 +187,7 @@ class SqlStudioRepository {
         Variable.withInt(timestamp),
         Variable.withInt(timestamp),
       ],
-    );
+    ));
   }
 
   Future<List<Map<String, dynamic>>> loadFolders() async {
@@ -190,18 +198,18 @@ class SqlStudioRepository {
   }
 
   Future<void> renameFolder(int id, String name) {
-    return database.customStatement(
+    return _write(() => database.customStatement(
       'UPDATE sql_folders SET name = ?, updated_at = ? WHERE id = ?',
       [name, DateTime.now().millisecondsSinceEpoch, id],
-    );
+    ));
   }
 
   Future<void> deleteFolder(int id) {
-    return database.customStatement('DELETE FROM sql_folders WHERE id = ?', [id]);
+    return _write(() => database.customStatement('DELETE FROM sql_folders WHERE id = ?', [id]));
   }
 
   Future<void> deleteDocument(int id) async {
-    await database.customStatement('DELETE FROM sql_documents WHERE id = ?', [id]);
+    await _write(() => database.customStatement('DELETE FROM sql_documents WHERE id = ?', [id]));
   }
 
   Future<void> saveSession({
@@ -231,11 +239,11 @@ class SqlStudioRepository {
   }
 
   Future<void> saveSetting(String key, String value) async {
-    await database.customStatement(
+    await _write(() => database.customStatement(
       'INSERT INTO sql_studio_settings(key, value, updated_at) VALUES (?, ?, ?) '
       'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
       [key, value, DateTime.now().millisecondsSinceEpoch],
-    );
+    ));
   }
 
   Future<String?> loadSetting(String key) async {
@@ -258,7 +266,7 @@ class SqlStudioRepository {
     required bool success,
     String? errorText,
   }) async {
-    await database.customStatement(
+    await _write(() => database.customStatement(
       'INSERT INTO sql_query_history '
       '(document_id, title, sql_text, database_name, started_at, duration_ms, '
       'row_count, was_truncated, success, error_text) '
@@ -275,7 +283,7 @@ class SqlStudioRepository {
         success ? 1 : 0,
         errorText,
       ],
-    );
+    ));
   }
 
   Future<List<Map<String, dynamic>>> loadQueryHistory({
@@ -307,7 +315,7 @@ class SqlStudioRepository {
     required String sqlText,
     int? folderId,
   }) async {
-    return database.transaction(() async {
+    return _write(() => database.transaction(() async {
       final existing = await database.customSelect(
         'SELECT id FROM sql_favorites WHERE title = ? AND sql_text = ?',
         variables: [
@@ -316,18 +324,18 @@ class SqlStudioRepository {
         ],
       ).get();
       if (existing.isNotEmpty) {
-        await database.customStatement(
+        await _write(() => database.customStatement(
           'DELETE FROM sql_favorites WHERE title = ? AND sql_text = ?',
           [title, sqlText],
-        );
+        ));
         return false;
       }
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      await database.customStatement(
+      await _write(() => database.customStatement(
         'INSERT INTO sql_favorites(title, sql_text, folder_id, created_at, updated_at) '
         'VALUES (?, ?, ?, ?, ?)',
         [title, sqlText, folderId, timestamp, timestamp],
-      );
+      )));
       return true;
     });
   }
@@ -374,10 +382,10 @@ class SqlStudioRepository {
   }
 
   Future<void> removeFavorite(int id) {
-    return database.customStatement(
+    return _write(() => database.customStatement(
       'DELETE FROM sql_favorites WHERE id = ?',
       [id],
-    );
+    ));
   }
 
   Future<List<Map<String, dynamic>>> loadDocumentVersions(
@@ -403,13 +411,13 @@ class SqlStudioRepository {
   }
 
   Future<void> saveLayout(String name, String layoutJson, {bool isDefault = false}) {
-    return database.customStatement(
+    return _write(() => database.customStatement(
       'INSERT INTO sql_workspace_layouts(name, layout_json, is_default, updated_at) '
       'VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET '
       'layout_json = excluded.layout_json, is_default = excluded.is_default, '
       'updated_at = excluded.updated_at',
       [name, layoutJson, isDefault ? 1 : 0, DateTime.now().millisecondsSinceEpoch],
-    );
+    ));
   }
 
 
@@ -429,26 +437,26 @@ class SqlStudioRepository {
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (id == null) {
-      await database.customStatement(
+      await _write(() => database.customStatement(
         'INSERT INTO sql_studio_views(title, description, category, sql_text, is_favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [title, description, category, sqlText, favorite ? 1 : 0, now, now],
-      );
+      ));
     } else {
-      await database.customStatement(
+      await _write(() => database.customStatement(
         'UPDATE sql_studio_views SET title = ?, description = ?, category = ?, sql_text = ?, is_favorite = ?, updated_at = ? WHERE id = ?',
         [title, description, category, sqlText, favorite ? 1 : 0, now, id],
-      );
+      ));
     }
   }
 
   Future<void> deleteSqlView(int id) =>
-      database.customStatement('DELETE FROM sql_studio_views WHERE id = ?', [id]);
+      _write(() => database.customStatement('DELETE FROM sql_studio_views WHERE id = ?', [id]));
 
   Future<void> toggleSqlViewFavorite(int id, bool favorite) =>
-      database.customStatement(
+      _write(() => database.customStatement(
         'UPDATE sql_studio_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
         [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id],
-      );
+      ));
 
   Future<List<Map<String, dynamic>>> loadVisualViews({String? search}) async {
     final q = search?.trim() ?? '';
@@ -467,28 +475,28 @@ class SqlStudioRepository {
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (id == null) {
-      await database.customStatement(
+      await _write(() => database.customStatement(
         'INSERT INTO sql_studio_visual_views(title, description, category, visualization_type, source_sql, config_json, is_favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [title, description, category, visualizationType, sourceSql, configJson, favorite ? 1 : 0, now, now],
-      );
+      ));
     } else {
-      await database.customStatement(
+      await _write(() => database.customStatement(
         'UPDATE sql_studio_visual_views SET title = ?, description = ?, category = ?, visualization_type = ?, source_sql = ?, config_json = ?, is_favorite = ?, updated_at = ? WHERE id = ?',
         [title, description, category, visualizationType, sourceSql, configJson, favorite ? 1 : 0, now, id],
-      );
+      ));
     }
   }
 
-  Future<void> deleteVisualView(int id) => database.customStatement(
+  Future<void> deleteVisualView(int id) => _write(() => database.customStatement(
     'DELETE FROM sql_studio_visual_views WHERE id = ?',
     [id],
-  );
+  ));
 
   Future<void> toggleVisualViewFavorite(int id, bool favorite) =>
-      database.customStatement(
+      _write(() => database.customStatement(
         'UPDATE sql_studio_visual_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
         [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id],
-      );
+      ));
 
   SqlStudioDocument _documentFromRow(QueryRow row) {
     final createdAt = DateTime.fromMillisecondsSinceEpoch(row.read<int>('created_at'));
