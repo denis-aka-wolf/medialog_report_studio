@@ -430,8 +430,8 @@ class SqlStudioRepository {
       );
     } else {
       await database.customStatement(
-        'UPDATE sql_studio_views SET title = ?, description = ?, category = ?, sql_text = ?, updated_at = ? WHERE id = ?',
-        [title, description, category, sqlText, now, id],
+        'UPDATE sql_studio_views SET title = ?, description = ?, category = ?, sql_text = ?, is_favorite = ?, updated_at = ? WHERE id = ?',
+        [title, description, category, sqlText, favorite ? 1 : 0, now, id],
       );
     }
   }
@@ -466,8 +466,8 @@ class SqlStudioRepository {
       );
     } else {
       await database.customStatement(
-        'UPDATE sql_studio_visual_views SET title = ?, description = ?, category = ?, visualization_type = ?, source_sql = ?, config_json = ?, updated_at = ? WHERE id = ?',
-        [title, description, category, visualizationType, sourceSql, configJson, now, id],
+        'UPDATE sql_studio_visual_views SET title = ?, description = ?, category = ?, visualization_type = ?, source_sql = ?, config_json = ?, is_favorite = ?, updated_at = ? WHERE id = ?',
+        [title, description, category, visualizationType, sourceSql, configJson, favorite ? 1 : 0, now, id],
       );
     }
   }
