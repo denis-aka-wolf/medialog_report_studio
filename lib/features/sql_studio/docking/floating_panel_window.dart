@@ -228,8 +228,11 @@ class _FloatingPanelSnapshot extends StatelessWidget {
         'Подключение',
         snapshot['isConnected'] == true ? 'Активно' : 'Не установлено',
       ),
-      MapEntry('Раздел', snapshot['section']?.toString() ?? 'SQL Studio'),
-      MapEntry('Размер SQL', '${snapshot['sqlLength'] ?? 0} символов'),
+      MapEntry('Активный раздел', snapshot['section']?.toString() ?? 'SQL Studio'),
+      if (panelId == 'queryLibrary')
+        MapEntry('Открыто запросов', '${snapshot['openDocuments'] ?? 0}'),
+      if (panelId == 'properties')
+        MapEntry('Размер SQL', '${snapshot['sqlLength'] ?? 0} символов'),
     ];
     return ListView(
       padding: const EdgeInsets.all(18),
