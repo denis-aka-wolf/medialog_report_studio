@@ -1448,6 +1448,16 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось удалить объект: $error')));
     }
   }
+  void _openNewObjectTemplate(String kind) {
+    final sql = switch (kind) {
+      'view' => 'CREATE VIEW [dbo].[NewView] AS\nSELECT 1 AS [ExampleColumn];',
+      'procedure' => 'CREATE PROCEDURE [dbo].[NewProcedure]\nAS\nBEGIN\n  SET NOCOUNT ON;\n  SELECT 1 AS [ExampleColumn];\nEND;',
+      'function' => 'CREATE FUNCTION [dbo].[NewFunction]()\nRETURNS int\nAS\nBEGIN\n  RETURN 1;\nEND;',
+      'trigger' => 'CREATE TRIGGER [dbo].[NewTrigger] ON [dbo].[TargetTable]\nAFTER INSERT\nAS\nBEGIN\n  SET NOCOUNT ON;\nEND;',
+      _ => 'CREATE TABLE [dbo].[NewTable] (\n  [Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY\n);',
+    };
+    widget.onOpenQuery(sql);
+  }
   String _qualifiedName() {
     final schema = (_schema ?? '').replaceAll(']', ']]');
     final name = (_object ?? '').replaceAll(']', ']]');
@@ -1574,12 +1584,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     icon: Icon(_catalogVisible ? Icons.left_panel_close_outlined : Icons.left_panel_open_outlined),
                   ),
                   const Spacer(),
-                  IconButton(
+                  PopupMenuButton<String>(
                     tooltip: 'Создать SQL-объект',
-                    onPressed: () => widget.onOpenQuery(
-                      'CREATE TABLE [dbo].[NewTable] (\n  [Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY\n);',
-                    ),
+                    onSelected: _openNewObjectTemplate,
                     icon: const Icon(Icons.add_box_outlined),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'table', child: Text('Таблица')),
+                      PopupMenuItem(value: 'view', child: Text('Представление')),
+                      PopupMenuItem(value: 'procedure', child: Text('Хранимая процедура')),
+                      PopupMenuItem(value: 'function', child: Text('Функция')),
+                      PopupMenuItem(value: 'trigger', child: Text('Триггер')),
+                    ],
                   ),
                   IconButton(
                     tooltip: 'Обновить дерево',
@@ -1766,11 +1781,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
+            PopupMenuButton<String>(
               tooltip: 'Создать SQL-объект',
-              onPressed: () => widget.onOpenQuery('CREATE TABLE [dbo].[NewTable] (\\n  [Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY\\n);'),
+              onSelected: _openNewObjectTemplate,
               icon: const Icon(Icons.add_box_outlined, size: 18),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'table', child: Text('Таблица')),
+                PopupMenuItem(value: 'view', child: Text('Представление')),
+                PopupMenuItem(value: 'procedure', child: Text('Хранимая процедура')),
+                PopupMenuItem(value: 'function', child: Text('Функция')),
+                PopupMenuItem(value: 'trigger', child: Text('Триггер')),
+              ],
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
