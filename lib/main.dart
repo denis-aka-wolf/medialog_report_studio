@@ -487,7 +487,6 @@ class _CustomTitleBar extends StatefulWidget {
     required this.isConnecting,
     required this.profiles,
     required this.selectedProfileId,
-    required this.isMaximized,
     required this.onProfileSelected,
     required this.onConnect,
     required this.onSettings,
@@ -501,7 +500,6 @@ class _CustomTitleBar extends StatefulWidget {
   final bool isConnecting;
   final List<SqlServerConnectionProfile> profiles;
   final String? selectedProfileId;
-  final bool isMaximized;
   final ValueChanged<String?> onProfileSelected;
   final VoidCallback onConnect;
   final VoidCallback onSettings;
