@@ -284,7 +284,7 @@ class SqlServerConnectionService {
       'CASE WHEN c.is_nullable = 1 THEN N\'YES\' ELSE N\'NO\' END AS IS_NULLABLE, '
       'c.column_id AS ORDINAL_POSITION, c.is_identity, c.is_computed '
       'FROM sys.columns c '
-      'INNER JOIN sys.objects o ON o.object_id = c.object_id '
+      'INNER JOIN sys.all_objects o ON o.object_id = c.object_id '
       'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
       'INNER JOIN sys.types t ON t.user_type_id = c.user_type_id '
       'WHERE s.name = ? AND o.name = ? '
