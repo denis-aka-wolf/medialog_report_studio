@@ -115,7 +115,9 @@ class SqlServerMetadataRepository {
     settingsVersion.value++;
   }
 
-  Object _encodeFallback(Object? value) => value?.toString() ?? '';\n\n  List<Map<String, dynamic>> _decodeRows(String json) {
+  Object _encodeFallback(Object? value) => value?.toString() ?? '';
+
+  List<Map<String, dynamic>> _decodeRows(String json) {
     final decoded = jsonDecode(json) as List<dynamic>;
     return decoded
         .map((row) => Map<String, dynamic>.from(row as Map))
