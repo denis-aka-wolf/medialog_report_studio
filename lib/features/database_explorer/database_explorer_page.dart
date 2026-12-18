@@ -45,6 +45,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   List<Map<String, dynamic>> _dependencies = [];
   String? _definition;
   bool _detailLoading = false;
+  bool _skipNextDatabaseChangeReload = false;
 
   @override
   void initState() {
@@ -55,9 +56,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   @override
   void didUpdateWidget(covariant DatabaseExplorerPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final databaseRequestChanged =
+        widget.databaseChangeRequestId != oldWidget.databaseChangeRequestId;
+    final skipLocalDatabaseReload =
+        databaseRequestChanged && _skipNextDatabaseChangeReload;
+    if (databaseRequestChanged) _skipNextDatabaseChangeReload = false;
     if (widget.isConnected && widget.isActive &&
         (!oldWidget.isConnected || !oldWidget.isActive ||
-         widget.databaseChangeRequestId != oldWidget.databaseChangeRequestId)) {
+         (databaseRequestChanged && !skipLocalDatabaseReload))) {
       _reload();
     }
     if (!widget.isConnected && oldWidget.isConnected) {
@@ -124,7 +130,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final objects = await widget.service.getDatabaseObjects();
       if (!mounted) return;
       setState(() { _database = active; _objects = objects; });
-      widget.onDatabaseChanged?.call(active);
+      if (widget.onDatabaseChanged != null) {
+        _skipNextDatabaseChangeReload = true;
+        widget.onDatabaseChanged!(active);
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -303,7 +312,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth < 760) {
-        return _buildCompactExplorer(theme, databases, objects, objectQuery, detailQuery);
+        return _buildCompactExplorer(theme, databases, objects, detailQuery);
       }
       return Padding(
       padding: const EdgeInsets.all(16),
@@ -392,7 +401,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     ThemeData theme,
     List<Map<String, dynamic>> databases,
     List<Map<String, dynamic>> objects,
-    String objectQuery,
     String detailQuery,
   ) {
     final activeDatabase = databases.any((row) => _str(row, 'name') == _database)
@@ -410,6 +418,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Создать SQL VIEW',
+              onPressed: () => widget.onOpenQuery('CREATE VIEW [dbo].[NewView]\\nAS\\nSELECT 1 AS ExampleColumn;'),
+              icon: const Icon(Icons.add_box_outlined, size: 18),
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
