@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 /// Priority classes for local SQLite work.
 enum SqliteOperationPriority {
@@ -21,9 +22,14 @@ class SqliteWriteCoordinator {
   final Map<String, Future<Object?>> _coalesced = {};
   bool _running = false;
   int _sequence = 0;
+  File? _processLockFile;
   static final Object _writeZoneKey = Object();
 
   static bool get isInsideWrite => Zone.current[_writeZoneKey] == true;
+
+  void configureProcessLockFile(File file) {
+    _processLockFile = file;
+  }
 
   int get pendingCount => _pending.length;
   bool get isWriting => _running;
@@ -70,10 +76,7 @@ class SqliteWriteCoordinator {
       _pending.sort(_compareByEffectivePriority);
       final operation = _pending.removeAt(0);
       try {
-        final result = await runZoned(
-          operation.action,
-          zoneValues: {_writeZoneKey: true},
-        );
+        final result = await _runWithProcessLock(operation.action);
         operation.completer.complete(result);
       } catch (error, stackTrace) {
         operation.completer.completeError(error, stackTrace);
@@ -88,6 +91,30 @@ class SqliteWriteCoordinator {
     _running = false;
     // A task can be enqueued between the final empty check and this assignment.
     if (_pending.isNotEmpty) _drain();
+  }
+
+  Future<T> _runWithProcessLock<T>(Future<T> Function() action) async {
+    final lockFile = _processLockFile;
+    if (lockFile == null) {
+      return runZoned(action, zoneValues: {_writeZoneKey: true});
+    }
+
+    await lockFile.parent.create(recursive: true);
+    final handle = await lockFile.open(mode: FileMode.append);
+    try {
+      if (await lockFile.length() == 0) {
+        await handle.writeByte(0);
+        await handle.flush();
+      }
+      await handle.lock(FileLock.exclusive, start: 0, end: 1);
+      try {
+        return await runZoned(action, zoneValues: {_writeZoneKey: true});
+      } finally {
+        await handle.unlock(start: 0, end: 1);
+      }
+    } finally {
+      await handle.close();
+    }
   }
 
   int _compareByEffectivePriority(
