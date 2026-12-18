@@ -351,7 +351,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       requestId: requestId,
       sql: sql,
       title: 'Запрос из обозревателя',
-    ));
+    ),
+    );
   }
 
   Future<void> _processPendingQueryRequests() async {
