@@ -301,15 +301,53 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       return;
     }
     try {
-      final columns = await widget.service.getColumns(
-        schema: schema,
-        table: name,
-      );
+      SqlServerMetadataRepository? metadataRepository;
+      if (_metadataMode != 'direct' &&
+          widget.service.serverName.isNotEmpty &&
+          widget.service.activeDatabaseName.isNotEmpty) {
+        final db = await SqlStudioDatabase.instance;
+        metadataRepository = SqlServerMetadataRepository(db);
+        final cached = await metadataRepository.loadObjectDetails(
+          serverName: widget.service.serverName,
+          databaseName: widget.service.activeDatabaseName,
+          schemaName: schema,
+          objectName: name,
+        );
+        if (cached != null && mounted && _object == name && _schema == schema) {
+          final details = cached.details;
+          final cacheIsFresh = DateTime.now().difference(cached.syncedAt).inSeconds <
+              _metadataIntervalSeconds;
+          setState(() {
+            _columns = _rowsFromDetails(details, 'columns');
+            _indexes = _rowsFromDetails(details, 'indexes');
+            _constraints = _rowsFromDetails(details, 'constraints');
+            _foreignKeys = _rowsFromDetails(details, 'foreignKeys');
+            _dependencies = _rowsFromDetails(details, 'dependencies');
+            _definition = details['definition']?.toString();
+            _detailLoading = false;
+            _extendedDetailsLoaded = details.containsKey('indexes') &&
+                details.containsKey('constraints') &&
+                details.containsKey('foreignKeys') &&
+                details.containsKey('dependencies');
+          });
+          if (cacheIsFresh || !_autoMetadataRefresh) return;
+        }
+      }
+      final columns = await widget.service.getColumns(schema: schema, table: name);
       if (!mounted || _object != name || _schema != schema) return;
       setState(() {
         _columns = columns;
         _detailLoading = false;
       });
+      if (metadataRepository != null) {
+        await metadataRepository.saveObjectDetails(
+          serverName: widget.service.serverName,
+          databaseName: widget.service.activeDatabaseName,
+          schemaName: schema,
+          objectName: name,
+          details: {'columns': columns},
+        );
+      }
     } catch (error) {
       if (!mounted || _object != name || _schema != schema) return;
       setState(() {
@@ -319,7 +357,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
-  Future<void> _loadExtendedDetails() async {
+  List<Map<String, dynamic>> _rowsFromDetails(\n    Map<String, dynamic> details,\n    String key,\n  ) {\n    final value = details[key];\n    if (value is! List) return [];\n    return value.map((row) => Map<String, dynamic>.from(row as Map)).toList();\n  }\n\n  Future<void> _loadExtendedDetails() async {
     if (_extendedDetailsLoaded || _extendedDetailsLoading ||
         _schema == null || _object == null) {
       return;
@@ -354,6 +392,24 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _dependencies = values[3];
         _extendedDetailsLoaded = true;
       });
+      if (_metadataMode != 'direct' &&
+          widget.service.serverName.isNotEmpty &&
+          widget.service.activeDatabaseName.isNotEmpty) {
+        final db = await SqlStudioDatabase.instance;
+        await SqlServerMetadataRepository(db).saveObjectDetails(
+          serverName: widget.service.serverName,
+          databaseName: widget.service.activeDatabaseName,
+          schemaName: schema,
+          objectName: objectName,
+          details: {
+            'columns': _columns,
+            'indexes': values[0],
+            'constraints': values[1],
+            'foreignKeys': values[2],
+            'dependencies': values[3],
+          },
+        );
+      }
     } finally {
       if (mounted && _schema == schema && _object == objectName) {
         setState(() => _extendedDetailsLoading = false);
