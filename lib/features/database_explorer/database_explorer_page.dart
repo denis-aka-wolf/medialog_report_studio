@@ -1315,7 +1315,33 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       definitions.add('  CONSTRAINT [$keyName] PRIMARY KEY (${primaryKeyColumns.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ')})');
     }
     final schema = (_schema ?? 'dbo').replaceAll(']', ']]');
-    return 'CREATE TABLE [$schema].[NewTable] (\n${definitions.join(',\n')}\n);';
+    final tableScript = 'CREATE TABLE [$schema].[NewTable] (\n${definitions.join(',\n')}\n);';
+    final groupedIndexes = <String, List<Map<String, dynamic>>>{};
+    for (final index in _indexes) {
+      final indexName = _str(index, 'index_name');
+      final isPrimary = _str(index, 'is_primary_key') == '1' || _str(index, 'is_primary_key').toLowerCase() == 'true';
+      final isConstraint = _str(index, 'is_unique_constraint') == '1' || _str(index, 'is_unique_constraint').toLowerCase() == 'true';
+      if (indexName.isNotEmpty && !isPrimary && !isConstraint && _str(index, 'is_disabled') != '1') {
+        (groupedIndexes[indexName] ??= []).add(index);
+      }
+    }
+    final indexScripts = <String>[];
+    for (final entry in groupedIndexes.entries) {
+      final rows = entry.value;
+      final keyColumns = rows.where((row) => _str(row, 'is_included_column') != '1' && _str(row, 'is_included_column').toLowerCase() != 'true')
+          .map((row) => _str(row, 'column_name')).where((name) => name.isNotEmpty).toSet();
+      final includedColumns = rows.where((row) => _str(row, 'is_included_column') == '1' || _str(row, 'is_included_column').toLowerCase() == 'true')
+          .map((row) => _str(row, 'column_name')).where((name) => name.isNotEmpty).toSet();
+      if (keyColumns.isEmpty) continue;
+      final unique = _str(rows.first, 'is_unique') == '1' || _str(rows.first, 'is_unique').toLowerCase() == 'true';
+      final indexType = _str(rows.first, 'index_type').toUpperCase();
+      final clustered = indexType.contains('CLUSTERED') && !indexType.contains('NONCLUSTERED');
+      final indexName = entry.key.replaceAll(']', ']]');
+      final keys = keyColumns.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ');
+      final includes = includedColumns.isEmpty ? '' : ' INCLUDE (${includedColumns.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ')})';
+      indexScripts.add('CREATE ${unique ? 'UNIQUE ' : ''}${clustered ? 'CLUSTERED' : 'NONCLUSTERED'} INDEX [$indexName] ON [$schema].[NewTable] ($keys)$includes;');
+    }
+    return [tableScript, ...indexScripts].join('\n\n');
   }
 
   Future<void> _confirmDropObject() async {
