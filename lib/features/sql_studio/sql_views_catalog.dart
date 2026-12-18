@@ -344,7 +344,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       ])),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: SegmentedButton<String>(
         segments: const [
-          ButtonSegment(value: 'sql', label: Text('SQL'), icon: Icon(Icons.code)),
+          ButtonSegment(value: 'sql', label: Text('SQL-запросы'), icon: Icon(Icons.code)),
           ButtonSegment(value: 'visual', label: Text('Визуальные'), icon: Icon(Icons.bar_chart)),
         ],
         selected: {_kind},
@@ -356,7 +356,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       )),
       if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       if (_loading) const Expanded(child: Center(child: CircularProgressIndicator()))
-      else if (items.isEmpty) Expanded(child: Center(child: Text(_kind == 'sql' ? 'SQL-представлений пока нет.' : 'Визуальных представлений пока нет.')))
+      else if (items.isEmpty) Expanded(child: Center(child: Text(_kind == 'sql' ? 'Сохранённых SQL-запросов пока нет.' : 'Визуальных представлений пока нет.')))
       else Expanded(child: ListView(
         padding: const EdgeInsets.only(bottom: 12),
         children: [
