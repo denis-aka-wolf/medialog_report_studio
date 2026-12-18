@@ -877,7 +877,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 if (value != null) { _dataPageSize = value; _reloadDataPage(pageIndex: 0); }
               },
             ),
-            if (_isTableType(_objectType)) IconButton(
+            if (_objectType == 'USER_TABLE') IconButton(
               tooltip: 'Добавить строку',
               onPressed: _dataPageLoading ? null : () => _editDataRow(null),
               icon: const Icon(Icons.add, size: 18),
@@ -908,7 +908,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                           _reloadDataPage(pageIndex: 0);
                         },
                       ),
-                      if (_isTableType(_objectType)) const DataColumn(label: Text('Действия', style: TextStyle(fontSize: 11))),
+                      if (_objectType == 'USER_TABLE') const DataColumn(label: Text('Действия', style: TextStyle(fontSize: 11))),
                     ],
                     rows: [for (final row in rows) DataRow(
                       cells: [
@@ -917,7 +917,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                           child: SelectableText(row[column]?.toString() ?? 'NULL',
                             style: const TextStyle(fontSize: 10), maxLines: 2),
                         )),
-                        if (_isTableType(_objectType)) DataCell(Row(
+                        if (_objectType == 'USER_TABLE') DataCell(Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
@@ -1187,7 +1187,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             const PopupMenuItem(value: 'execute', child: Text('Выполнить процедуру')),
           if (type == 'SQL_SCALAR_FUNCTION' || type == 'SQL_TABLE_VALUED_FUNCTION' || type == 'SQL_INLINE_TABLE_VALUED_FUNCTION')
             const PopupMenuItem(value: 'function', child: Text('Сформировать SELECT')),
-          if (type == 'USER_TABLE' || type == 'SYSTEM_TABLE') ...[
+          if (type == 'USER_TABLE') ...[
             const PopupMenuItem(value: 'insert', child: Text('Создать INSERT')),
             const PopupMenuItem(value: 'update', child: Text('Создать UPDATE')),
             const PopupMenuItem(value: 'delete', child: Text('Создать DELETE')),
@@ -1200,7 +1200,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _editDataRow(Map<String, dynamic>? row) async {
-    if (_schema == null || _object == null || !_isTableType(_objectType)) return;
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
     if (row != null) {
       await _loadExtendedDetails();
       final primaryKeys = _indexes.where((item) => item['is_primary_key'] == true || item['is_primary_key']?.toString() == '1')
@@ -1401,7 +1401,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   Future<void> _confirmDropObject() async {
     if (_schema == null || _object == null) return;
     final type = switch (_objectType) {
-      'USER_TABLE' || 'SYSTEM_TABLE' => 'TABLE',
+      'USER_TABLE' => 'TABLE',
       'VIEW' || 'SYSTEM_VIEW' => 'VIEW',
       'SQL_STORED_PROCEDURE' || 'CLR_STORED_PROCEDURE' => 'PROCEDURE',
       'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' || 'SQL_INLINE_TABLE_VALUED_FUNCTION' || 'CLR_SCALAR_FUNCTION' || 'CLR_TABLE_VALUED_FUNCTION' => 'FUNCTION',
