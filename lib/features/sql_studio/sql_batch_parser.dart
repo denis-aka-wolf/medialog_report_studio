@@ -11,7 +11,7 @@ class SqlBatch {
 
 class SqlBatchParser {
   static final RegExp _goDirective = RegExp(
-    r'^GO(?:[ \\t]+([0-9]+))?[ \\t]*(?:(?:--.*)|(?:/\\*.*\\*/[ \\t]*))?$',
+    r'^GO(?:[ \t]+([0-9]+))?[ \t]*(?:(?:--.*)|(?:/\*.*\*/[ \t]*))?$',
     caseSensitive: false,
   );
 
@@ -21,7 +21,7 @@ class SqlBatchParser {
     var state = _LexicalState.normal;
     var blockCommentDepth = 0;
 
-    final lines = source.split(RegExp(r'\\r?\\n'));
+    final lines = source.split(RegExp(r'\r?\n'));
     for (final line in lines) {
       final canRecognizeDirective =
           state == _LexicalState.normal && blockCommentDepth == 0;
@@ -50,7 +50,7 @@ class SqlBatchParser {
 
         switch (state) {
           case _LexicalState.normal:
-            if (char == "'" ) {
+            if (char == "'") {
               state = _LexicalState.singleQuotedString;
             } else if (char == '"') {
               state = _LexicalState.doubleQuotedIdentifier;
