@@ -145,11 +145,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final schema = _str(row, 'schema_name');
     final name = _str(row, 'object_name');
     final type = _str(row, 'object_type_desc');
+    final requestKey = '$schema.$name';
     setState(() {
       _schema = schema;
       _object = name;
       _objectType = type;
-      _detailLoading = true;
+      _detailLoading = type == 'USER_TABLE' || type == 'VIEW';
       _columns = [];
       _indexes = [];
       _constraints = [];
@@ -158,39 +159,32 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _definition = null;
       _error = null;
     });
+
+    // The first response is intentionally limited to the information shown
+    // immediately in the structure pane. ODBC uses one shared connection,
+    // therefore firing six metadata requests in parallel only queues them
+    // serially and makes object selection appear frozen.
+    if (type != 'USER_TABLE' && type != 'VIEW') {
+      return;
+    }
     try {
-      final isTabular = type == 'USER_TABLE' || type == 'VIEW';
-      final futures = <Future<dynamic>>[
-        widget.service.getObjectDefinition(schema: schema, objectName: name),
-        type == 'USER_TABLE' ? Future.value(<Map<String, dynamic>>[]) : widget.service.getDependencies(schema: schema, objectName: name).catchError((_) => <Map<String, dynamic>>[]),
-      ];
-      if (isTabular) {
-        futures.addAll([
-          widget.service.getColumns(schema: schema, table: name),
-          widget.service.getIndexes(schema: schema, objectName: name),
-          widget.service.getConstraints(schema: schema, objectName: name),
-          widget.service.getForeignKeys(schema: schema, objectName: name),
-        ]);
-      }
-      final values = await Future.wait(futures);
+      final columns = await widget.service.getColumns(
+        schema: schema,
+        table: name,
+      );
       if (!mounted || _object != name || _schema != schema) return;
       setState(() {
-        _definition = values[0] as String?;
-        _dependencies = values[1] as List<Map<String, dynamic>>;
-        if (isTabular) {
-          _columns = values[2] as List<Map<String, dynamic>>;
-          _indexes = values[3] as List<Map<String, dynamic>>;
-          _constraints = values[4] as List<Map<String, dynamic>>;
-          _foreignKeys = values[5] as List<Map<String, dynamic>>;
-        }
+        _columns = columns;
+        _detailLoading = false;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _detailLoading = false);
+      if (!mounted || _object != name || _schema != schema) return;
+      setState(() {
+        _error = 'Не удалось загрузить столбцы $requestKey: $error';
+        _detailLoading = false;
+      });
     }
   }
-
 
   Widget _objectTile(Map<String, dynamic> row, ThemeData theme) {
     final schema = _str(row, 'schema_name');
@@ -632,7 +626,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                             ),
                                           ),
                                         ),
-                                      if (_definition != null)
+                                      if (_objectType != 'USER_TABLE')
                                         ListTile(
                                           dense: true,
                                           leading: const Icon(
@@ -640,7 +634,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                             size: 16,
                                           ),
                                           title: const Text(
-                                            'Исходный SQL доступен',
+                                            'Получить исходный SQL-код',
                                             style: TextStyle(fontSize: 11),
                                           ),
                                           trailing: IconButton(
