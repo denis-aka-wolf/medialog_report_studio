@@ -32,7 +32,7 @@ class SqlStudioDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -114,6 +114,34 @@ class SqlStudioDatabase extends GeneratedDatabase {
               updated_at INTEGER NOT NULL
             )
           ''');
+          await customStatement('''
+            CREATE TABLE sql_studio_views (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              title TEXT NOT NULL,
+              description TEXT NOT NULL DEFAULT '',
+              category TEXT NOT NULL DEFAULT 'Общие',
+              sql_text TEXT NOT NULL,
+              is_favorite INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement('''
+            CREATE TABLE sql_studio_visual_views (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              title TEXT NOT NULL,
+              description TEXT NOT NULL DEFAULT '',
+              category TEXT NOT NULL DEFAULT 'Общие',
+              visualization_type TEXT NOT NULL DEFAULT 'table',
+              source_sql TEXT NOT NULL DEFAULT '',
+              config_json TEXT NOT NULL DEFAULT '{}',
+              is_favorite INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement('CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)');
+          await customStatement('CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)');
           await customStatement(
             'CREATE INDEX idx_sql_documents_folder ON sql_documents(folder_id)',
           );
@@ -133,6 +161,38 @@ class SqlStudioDatabase extends GeneratedDatabase {
           await customStatement(
             'CREATE INDEX idx_sql_documents_updated ON sql_documents(updated_at DESC)',
           );
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+          await customStatement('''
+            CREATE TABLE sql_studio_views (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              title TEXT NOT NULL,
+              description TEXT NOT NULL DEFAULT '',
+              category TEXT NOT NULL DEFAULT 'Общие',
+              sql_text TEXT NOT NULL,
+              is_favorite INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement('''
+            CREATE TABLE sql_studio_visual_views (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              title TEXT NOT NULL,
+              description TEXT NOT NULL DEFAULT '',
+              category TEXT NOT NULL DEFAULT 'Общие',
+              visualization_type TEXT NOT NULL DEFAULT 'table',
+              source_sql TEXT NOT NULL DEFAULT '',
+              config_json TEXT NOT NULL DEFAULT '{}',
+              is_favorite INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement('CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)');
+          await customStatement('CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)');
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
