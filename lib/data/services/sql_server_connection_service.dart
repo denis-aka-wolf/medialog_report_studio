@@ -565,9 +565,11 @@ class SqlServerConnectionService {
         selectedSort,
         ...primaryKeyColumns.where((column) => column != selectedSort),
       ];
-      final orderSql = orderColumns
-          .map((column) => '[${column.replaceAll(']', ']]')}]')
-          .join(', ');
+      final orderSql = orderColumns.asMap().entries.map((entry) {
+        final column = entry.value.replaceAll(']', ']]');
+        final direction = entry.key == 0 && descending ? 'DESC' : 'ASC';
+        return '[$column] $direction';
+      }).join(', ');
       final parameters = <dynamic>[];
       var whereSql = '';
       final needle = filter.trim();
@@ -587,8 +589,7 @@ class SqlServerConnectionService {
       final total = int.tryParse(countRows.isEmpty ? '' : countRows.first['total_rows']?.toString() ?? '') ?? 0;
       final rows = await _executeRaw(
         'SELECT * FROM [$safeSchema].[$safeObject]$whereSql '
-        'ORDER BY [${selectedSort.replaceAll(']', ']]')}] ${descending ? 'DESC' : 'ASC'}'
-        ${orderColumns.length > 1 ? ', ${orderColumns.skip(1).map((column) => '[${column.replaceAll(']', ']]')}] ASC').join(', ')}' : ''} '
+        'ORDER BY $orderSql '
         'OFFSET $offset ROWS FETCH NEXT $size ROWS ONLY',
         parameters: parameters.isEmpty ? null : parameters,
       );
