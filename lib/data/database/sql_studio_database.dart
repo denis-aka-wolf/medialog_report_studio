@@ -318,8 +318,13 @@ class SqliteReadPool {
   final List<SqlStudioDatabase> _readers;
   int _nextReader = 0;
 
-  static Future<SqliteReadPool> open(SqlStudioDatabase primary) {
-    return _instanceFuture ??= _create(primary);
+  static Future<SqliteReadPool> open(SqlStudioDatabase primary) async {
+    try {
+      return await (_instanceFuture ??= _create(primary));
+    } catch (_) {
+      _instanceFuture = null;
+      rethrow;
+    }
   }
 
   static Future<SqliteReadPool> _create(SqlStudioDatabase primary) async {
