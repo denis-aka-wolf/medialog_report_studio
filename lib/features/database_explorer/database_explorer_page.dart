@@ -27,7 +27,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   String? _error;
   String _currentDatabase = '';
   List<Map<String, dynamic>> _databases = [];
-  List<Map<String, dynamic>> _tables = [];
+  List<Map<String, dynamic>> _tables = [];\n  List<Map<String, dynamic>> _indexes = [];\n  List<Map<String, dynamic>> _constraints = [];\n  List<Map<String, dynamic>> _foreignKeys = [];
   List<Map<String, dynamic>> _columns = [];
   String? _selectedSchema;
   String? _selectedTable;
@@ -75,7 +75,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     try {
       final currentDatabase = await widget.service.getCurrentDatabase();
       final databases = await widget.service.getDatabases();
-      final tables = await widget.service.getTables();
+      final tables = await widget.service.getDatabaseObjects();
 
       if (!mounted) return;
       setState(() {
@@ -369,9 +369,9 @@ class _ObjectList extends StatelessWidget {
   Widget build(BuildContext context) {
     final query = searchText.trim().toLowerCase();
     final filteredTables = tables.where((row) {
-      final schema = valueOf(row, 'TABLE_SCHEMA')?.toString() ?? '';
-      final table = valueOf(row, 'TABLE_NAME')?.toString() ?? '';
-      final type = valueOf(row, 'TABLE_TYPE')?.toString() ?? '';
+      final schema = valueOf(row, 'schema_name')?.toString() ?? '';
+      final table = valueOf(row, 'object_name')?.toString() ?? '';
+      final type = valueOf(row, 'object_type_desc')?.toString() ?? '';
       return query.isEmpty ||
           table.toLowerCase().contains(query) ||
           schema.toLowerCase().contains(query) ||
@@ -379,7 +379,7 @@ class _ObjectList extends StatelessWidget {
     }).toList();
 
     return _ExplorerPanel(
-      title: 'Таблицы и представления',
+      title: 'Объекты базы данных',
       count: filteredTables.length,
       searchHint: 'Поиск таблицы или представления...',
       searchText: searchText,
@@ -492,7 +492,7 @@ class _ColumnList extends StatelessWidget {
     }).toList();
 
     return _ExplorerPanel(
-      title: table == null ? 'Колонки' : '$schema.$table',
+      title: table == null ? 'Сведения об объекте' : '$schema.$table',
       count: filteredColumns.length,
       searchHint: 'Поиск колонки...',
       searchText: searchText,
