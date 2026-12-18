@@ -15,6 +15,7 @@ class SqlStudioRepository {
     bool onlyUnfiled = false,
     String? search,
     bool recentlyUpdated = false,
+    int? limit,
   }) async {
     final conditions = <String>[];
     final variables = <Variable<Object>>[];
@@ -35,8 +36,12 @@ class SqlStudioRepository {
     final order = recentlyUpdated
         ? 'updated_at DESC, id DESC'
         : 'title COLLATE NOCASE ASC, updated_at DESC';
+    if (limit != null) {
+      variables.add(Variable.withInt(limit));
+    }
     final rows = await database.customSelect(
-      'SELECT * FROM sql_documents $where ORDER BY $order',
+      'SELECT * FROM sql_documents $where ORDER BY $order'
+      '${limit == null ? '' : ' LIMIT ?'}',
       variables: variables,
     ).get();
     return rows.map(_documentFromRow).toList();
