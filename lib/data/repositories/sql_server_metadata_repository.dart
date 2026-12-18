@@ -158,6 +158,17 @@ class SqlServerMetadataRepository {
   ) =>
       '${_cacheKey(server, database)}::${schema.trim().toLowerCase()}::${object.trim().toLowerCase()}';
 
+
+  Future<void> clearObjectDetails({
+    required String serverName,
+    required String databaseName,
+  }) async {
+    await database.customStatement(
+      'DELETE FROM sql_metadata_object_details WHERE server_name = ? AND database_name = ?',
+      [serverName, databaseName],
+    );
+  }
+
   Future<String?> loadSetting(String key) async {
     final rows = await database.customSelect(
       'SELECT value FROM sql_metadata_settings WHERE key = ?',
