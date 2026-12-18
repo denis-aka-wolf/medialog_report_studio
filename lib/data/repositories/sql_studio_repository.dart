@@ -407,6 +407,78 @@ class SqlStudioRepository {
     );
   }
 
+
+  Future<List<Map<String, dynamic>>> loadSqlViews({String? search}) async {
+    final q = search?.trim() ?? '';
+    final rows = await database.customSelect(
+      'SELECT * FROM sql_studio_views WHERE ? = \'\' OR title LIKE ? OR description LIKE ? OR category LIKE ? OR sql_text LIKE ? '
+      'ORDER BY is_favorite DESC, category COLLATE NOCASE, title COLLATE NOCASE',
+      variables: [Variable.withString(q), ...List.filled(4, Variable.withString('%$q%'))],
+    ).get();
+    return rows.map((row) => row.data).toList();
+  }
+
+  Future<void> saveSqlView({
+    int? id, required String title, required String description,
+    required String category, required String sqlText, bool favorite = false,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (id == null) {
+      await database.customStatement(
+        'INSERT INTO sql_studio_views(title, description, category, sql_text, is_favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [title, description, category, sqlText, favorite ? 1 : 0, now, now],
+      );
+    } else {
+      await database.customStatement(
+        'UPDATE sql_studio_views SET title = ?, description = ?, category = ?, sql_text = ?, updated_at = ? WHERE id = ?',
+        [title, description, category, sqlText, now, id],
+      );
+    }
+  }
+
+  Future<void> deleteSqlView(int id) =>
+      database.customStatement('DELETE FROM sql_studio_views WHERE id = ?', [id]);
+
+  Future<void> toggleSqlViewFavorite(int id, bool favorite) =>
+      database.customStatement('UPDATE sql_studio_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
+        [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id]);
+
+  Future<List<Map<String, dynamic>>> loadVisualViews({String? search}) async {
+    final q = search?.trim() ?? '';
+    final rows = await database.customSelect(
+      'SELECT * FROM sql_studio_visual_views WHERE ? = \'\' OR title LIKE ? OR description LIKE ? OR category LIKE ? OR source_sql LIKE ? '
+      'ORDER BY is_favorite DESC, category COLLATE NOCASE, title COLLATE NOCASE',
+      variables: [Variable.withString(q), ...List.filled(4, Variable.withString('%$q%'))],
+    ).get();
+    return rows.map((row) => row.data).toList();
+  }
+
+  Future<void> saveVisualView({
+    int? id, required String title, required String description,
+    required String category, required String visualizationType,
+    required String sourceSql, required String configJson, bool favorite = false,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (id == null) {
+      await database.customStatement(
+        'INSERT INTO sql_studio_visual_views(title, description, category, visualization_type, source_sql, config_json, is_favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [title, description, category, visualizationType, sourceSql, configJson, favorite ? 1 : 0, now, now],
+      );
+    } else {
+      await database.customStatement(
+        'UPDATE sql_studio_visual_views SET title = ?, description = ?, category = ?, visualization_type = ?, source_sql = ?, config_json = ?, updated_at = ? WHERE id = ?',
+        [title, description, category, visualizationType, sourceSql, configJson, now, id],
+      );
+    }
+  }
+
+  Future<void> deleteVisualView(int id) => database.customStatement(
+    'DELETE FROM sql_studio_visual_views WHERE id = ?', [id]);
+
+  Future<void> toggleVisualViewFavorite(int id, bool favorite) =>
+      database.customStatement('UPDATE sql_studio_visual_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
+        [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id]);
+
   SqlStudioDocument _documentFromRow(QueryRow row) {
     final createdAt = DateTime.fromMillisecondsSinceEpoch(row.read<int>('created_at'));
     final updatedAt = DateTime.fromMillisecondsSinceEpoch(row.read<int>('updated_at'));
