@@ -1441,10 +1441,17 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             : null,
       );
       if (!mounted || widget.section != _StudioSidebarSection.history) return;
-      setState(() => _history = history);
+      setState(() {
+        _history = history;
+        _loading = false;
+        _loadError = null;
+      });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _loadError = error.toString());
+      setState(() {
+        _loadError = error.toString();
+        _loading = false;
+      });
     }
   }
 
