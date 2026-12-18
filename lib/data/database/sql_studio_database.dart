@@ -32,7 +32,7 @@ class SqlStudioDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -181,6 +181,18 @@ class SqlStudioDatabase extends GeneratedDatabase {
               updated_at INTEGER NOT NULL
             )
           ''');
+          await customStatement('''
+            CREATE TABLE sql_metadata_object_details (
+              cache_key TEXT PRIMARY KEY,
+              server_name TEXT NOT NULL,
+              database_name TEXT NOT NULL,
+              schema_name TEXT NOT NULL,
+              object_name TEXT NOT NULL,
+              details_json TEXT NOT NULL,
+              synced_at INTEGER NOT NULL
+            )
+          ''');
+          await customStatement('CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)');
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -234,6 +246,20 @@ class SqlStudioDatabase extends GeneratedDatabase {
                 updated_at INTEGER NOT NULL
               )
             ''');
+          }
+          if (from < 4) {
+            await customStatement('''
+              CREATE TABLE sql_metadata_object_details (
+                cache_key TEXT PRIMARY KEY,
+                server_name TEXT NOT NULL,
+                database_name TEXT NOT NULL,
+                schema_name TEXT NOT NULL,
+                object_name TEXT NOT NULL,
+                details_json TEXT NOT NULL,
+                synced_at INTEGER NOT NULL
+              )
+            ''');
+            await customStatement('CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)');
           }
         },
         beforeOpen: (details) async {
