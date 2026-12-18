@@ -193,6 +193,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       type == 'SQL_TABLE_VALUED_FUNCTION' ||
       type == 'SQL_INLINE_TABLE_VALUED_FUNCTION' ||
       type == 'SQL_TRIGGER' ||
+      type == 'CLR_TRIGGER' ||
       type == 'CLR_STORED_PROCEDURE' ||
       type == 'CLR_SCALAR_FUNCTION' ||
       type == 'CLR_TABLE_VALUED_FUNCTION';
@@ -637,7 +638,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _objectType.contains('FUNCTION')) {
       tabs.add('Параметры');
       tabs.add('Зависимости');
-    } else if (_objectType == 'SQL_TRIGGER') {
+    } else if (_objectType == 'SQL_TRIGGER' || _objectType == 'CLR_TRIGGER') {
       tabs.add('Зависимости');
     }
     if (_objectType != 'SQL_TRIGGER') tabs.add('Права');
@@ -1161,7 +1162,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       'VIEW' => Icons.visibility_outlined,
       'SQL_STORED_PROCEDURE' => Icons.play_circle_outline,
       'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' || 'SQL_INLINE_TABLE_VALUED_FUNCTION' => Icons.functions,
-      'SQL_TRIGGER' => Icons.bolt_outlined,
+      'SQL_TRIGGER' || 'CLR_TRIGGER' => Icons.bolt_outlined,
       'SYNONYM' => Icons.shortcut_outlined,
       'SEQUENCE_OBJECT' => Icons.format_list_numbered_outlined,
       'FOREIGN_KEY_CONSTRAINT' || 'PRIMARY_KEY_CONSTRAINT' ||
