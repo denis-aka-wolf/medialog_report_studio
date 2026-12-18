@@ -64,24 +64,28 @@ class SqlBatchParser {
               blockCommentDepth = 1;
               index++;
             }
+            break;
           case _LexicalState.singleQuotedString:
             if (char == "'" && next == "'") {
               index++;
             } else if (char == "'") {
               state = _LexicalState.normal;
             }
+            break;
           case _LexicalState.doubleQuotedIdentifier:
             if (char == '"' && next == '"') {
               index++;
             } else if (char == '"') {
               state = _LexicalState.normal;
             }
+            break;
           case _LexicalState.bracketIdentifier:
             if (char == ']' && next == ']') {
               index++;
             } else if (char == ']') {
               state = _LexicalState.normal;
             }
+            break;
           case _LexicalState.lineComment:
             break;
           case _LexicalState.blockComment:
@@ -95,6 +99,7 @@ class SqlBatchParser {
                 state = _LexicalState.normal;
               }
             }
+            break;
         }
       }
       if (state == _LexicalState.lineComment) {
