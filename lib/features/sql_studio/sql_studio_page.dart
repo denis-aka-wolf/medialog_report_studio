@@ -112,6 +112,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   bool _restoredEditorScroll = false;
   bool _hasLoadedDatabases = false;
   bool _busyRefreshScheduled = false;
+  bool _databaseLoadScheduled = false;
+  bool _forceDatabaseLoadScheduled = false;
   double _resultsPaneRatio = 0.38;
 
   @override
@@ -133,9 +135,15 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   }
 
   void _scheduleDatabaseLoad({bool force = false}) {
+    _forceDatabaseLoadScheduled = _forceDatabaseLoadScheduled || force;
+    if (_databaseLoadScheduled) return;
+    _databaseLoadScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _databaseLoadScheduled = false;
+      final shouldForce = _forceDatabaseLoadScheduled;
+      _forceDatabaseLoadScheduled = false;
       if (mounted && widget.isConnected && widget.isActive) {
-        unawaited(_loadDatabases(force: force));
+        unawaited(_loadDatabases(force: shouldForce));
       }
     });
   }
@@ -238,6 +246,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       _currentDatabase = '';
       _isChangingDatabase = false;
       _hasLoadedDatabases = false;
+    }
+    if (widget.isActive &&
+        widget.databaseChangeRequestId != oldWidget.databaseChangeRequestId) {
+      _scheduleDatabaseLoad(force: true);
     }
     if (widget.queryRequestId != oldWidget.queryRequestId) {
       // The database explorer and SQL Studio share one SQL session. When a
