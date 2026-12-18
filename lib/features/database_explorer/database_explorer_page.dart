@@ -1176,30 +1176,33 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         final row = visibleRows[index];
         if (row.object == null) {
           final expanded = _expandedSchemas.contains(row.schema);
-          return ListTile(
-            dense: true,
-            visualDensity: VisualDensity.compact,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-            leading: Icon(
-              expanded ? Icons.folder_open_outlined : Icons.folder_outlined,
-              size: 18,
-            ),
-            title: Text(
-              row.schema,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-            trailing: Text(
-              '${groups[row.schema]!.length}',
-              style: theme.textTheme.labelSmall,
-            ),
-            onTap: () => setState(() {
-              if (expanded) {
-                _expandedSchemas.remove(row.schema);
-              } else {
-                _expandedSchemas.add(row.schema);
-              }
-            }),
-          );
+          return Material(
+            color: Colors.transparent,
+            child: ListTile(
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                        leading: Icon(
+                          expanded ? Icons.folder_open_outlined : Icons.folder_outlined,
+                          size: 18,
+                        ),
+                        title: Text(
+                          row.schema,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                        trailing: Text(
+                          '${groups[row.schema]!.length}',
+                          style: theme.textTheme.labelSmall,
+                        ),
+                        onTap: () => setState(() {
+                          if (expanded) {
+                            _expandedSchemas.remove(row.schema);
+                          } else {
+                            _expandedSchemas.add(row.schema);
+                          }
+                        }),
+                      )
+          );;
         }
         return _objectTile(row.object!, theme);
       },
@@ -1226,7 +1229,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       'SERVICE_QUEUE' => Icons.list_alt_outlined,
       _ => Icons.code,
     };
-    return ListTile(
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
       dense: true,
       visualDensity: VisualDensity.compact,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1270,6 +1275,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ],
       ),
       onTap: () => _selectObject(row),
+      ),
     );
   }
 
