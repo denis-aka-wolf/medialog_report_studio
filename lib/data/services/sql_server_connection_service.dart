@@ -438,6 +438,21 @@ class SqlServerConnectionService {
   }
 
   /// DML triggers attached to a table or view.
+  Future<List<Map<String, dynamic>>> getTriggerEvents({
+    required String schema, required String triggerName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT tr.name AS trigger_name, tr.is_disabled, tr.is_instead_of_trigger, '
+      'tr.parent_class_desc, OBJECT_SCHEMA_NAME(tr.parent_id) AS parent_schema, '
+      'OBJECT_NAME(tr.parent_id) AS parent_object, te.type_desc AS event_type, '
+      'te.event_group_type_desc '
+      'FROM sys.triggers tr INNER JOIN sys.objects o ON o.object_id = tr.object_id '
+      'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+      'LEFT JOIN sys.trigger_events te ON te.object_id = tr.object_id '
+      'WHERE s.name = ? AND tr.name = ? ORDER BY te.type_desc',
+      parameters: [schema, triggerName],
+    ));
+  }
   Future<List<Map<String, dynamic>>> getObjectTriggers({
     required String schema,
     required String objectName,
