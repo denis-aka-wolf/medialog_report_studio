@@ -392,7 +392,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     );
   }
 
-  Widget _buildTabs(DockTabs tabs, BuildContext context, String pathKey) {\n    final tabScrollController = _tabScrollController(pathKey);
+  Widget _buildTabs(DockTabs tabs, BuildContext context, String pathKey) {
+    final tabScrollController = _tabScrollController(pathKey);
     final theme = Theme.of(context);
     return DragTarget<String>(
       onWillAcceptWithDetails: (details) =>
