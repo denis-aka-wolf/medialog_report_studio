@@ -300,6 +300,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           Chip(avatar: const Icon(Icons.dns_outlined, size: 16), label: Text(_server.isEmpty ? 'SQL Server' : _server), visualDensity: VisualDensity.compact),
           Chip(avatar: const Icon(Icons.storage_outlined, size: 16), label: Text(_database), visualDensity: VisualDensity.compact),
           const Spacer(),
+          IconButton(
+            tooltip: 'Создать SQL VIEW',
+            onPressed: () => widget.onOpenQuery(
+              'CREATE OR ALTER VIEW [dbo].[NewView]\\nAS\\nSELECT 1 AS ExampleColumn;'
+            ),
+            icon: const Icon(Icons.add_box_outlined),
+          ),
           IconButton(tooltip: 'Обновить дерево', onPressed: _loading ? null : _reload, icon: _loading ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh)),
         ]),
         if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: CopyableErrorPanel(message: _error!, compact: true)),
