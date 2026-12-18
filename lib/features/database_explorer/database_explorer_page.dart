@@ -449,6 +449,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
 
+  Map<String, List<Map<String, dynamic>>> _groupObjectsBySchema(
+    List<Map<String, dynamic>> rows,
+  ) {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final row in rows) {
+      final schema = _str(row, 'schema_name');
+      (groups[schema] ??= <Map<String, dynamic>>[]).add(row);
+    }
+    return groups;
+  }
+
   /// Builds schema contents lazily. Large schemas (especially sys) must not
   /// create hundreds or thousands of ListTile widgets during one expansion.
   Widget _schemaTile(
@@ -457,13 +468,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     ThemeData theme, {
     bool compact = false,
   }) {
-    final rowHeight = compact ? 44.0 : 48.0;
+    const rowHeight = 40.0;
     final visibleHeight = schemaObjects.length * rowHeight;
     final listHeight = visibleHeight > 360.0 ? 360.0 : visibleHeight;
 
     return ExpansionTile(
       initiallyExpanded: false,
       tilePadding: compact ? EdgeInsets.zero : null,
+      hoverColor: Colors.transparent,
+      focusColor: Colors.transparent,
       leading: Icon(Icons.folder_outlined, size: compact ? 17 : 18),
       title: Text(
         schema,
@@ -476,9 +489,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             child: ListView.builder(
               primary: false,
               padding: EdgeInsets.zero,
+              itemExtent: rowHeight,
+              cacheExtent: 160,
+              addAutomaticKeepAlives: false,
+              addRepaintBoundaries: true,
               itemCount: schemaObjects.length,
-              itemBuilder: (context, index) =>
-                  _objectTile(schemaObjects[index], theme),
+              itemBuilder: (context, index) => RepaintBoundary(
+                child: _objectTile(schemaObjects[index], theme),
+              ),
             ),
           ),
       ],
@@ -500,6 +518,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     };
     return ListTile(
       dense: true,
+      visualDensity: VisualDensity.compact,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      minLeadingWidth: 24,
+      hoverColor: Colors.transparent,
+      focusColor: Colors.transparent,
+      splashColor: Colors.transparent,
       selected: selected,
       selectedTileColor: theme.colorScheme.primaryContainer,
       leading: Icon(icon, size: 17),
@@ -742,19 +766,22 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                         searchText: _objectSearch,
                         onSearchChanged: (value) =>
                             setState(() => _objectSearch = value),
-                        child: ListView(
-                          children: [
-                            for (final schema in (objects
-                                .map((row) => _str(row, 'schema_name'))
-                                .toSet()
-                                .toList()
-                              ..sort()))
-                              _schemaTile(
-                                schema,
-                                objects.where((item) => _str(item, 'schema_name') == schema).toList(),
-                                theme,
-                              ),
-                          ],
+                        child: Builder(
+                          builder: (context) {
+                            final groups = _groupObjectsBySchema(objects);
+                            final schemas = groups.keys.toList()..sort();
+                            return ListView.builder(
+                              itemCount: schemas.length,
+                              itemBuilder: (context, index) {
+                                final schema = schemas[index];
+                                return _schemaTile(
+                                  schema,
+                                  groups[schema]!,
+                                  theme,
+                                );
+                              },
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -978,6 +1005,23 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     );
   }
 
+  List<Widget> _buildCompactSchemaTiles(
+    List<Map<String, dynamic>> objects,
+    ThemeData theme,
+  ) {
+    final groups = _groupObjectsBySchema(objects);
+    final schemas = groups.keys.toList()..sort();
+    return [
+      for (final schema in schemas)
+        _schemaTile(
+          schema,
+          groups[schema]!,
+          theme,
+          compact: true,
+        ),
+    ];
+  }
+
   Widget _buildCompactExplorer(
     ThemeData theme,
     List<Map<String, dynamic>> databases,
@@ -1067,17 +1111,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     child: Text('В этой базе пока не найдено объектов.', textAlign: TextAlign.center),
                   )
                 else
-                  for (final schema in (objects
-                      .map((row) => _str(row, 'schema_name'))
-                      .toSet()
-                      .toList()
-                    ..sort()))
-                    _schemaTile(
-                      schema,
-                      objects.where((item) => _str(item, 'schema_name') == schema).toList(),
-                      theme,
-                      compact: true,
-                    ),
+                  ..._buildCompactSchemaTiles(objects, theme),
                 if (_object != null) ...[
                   const Divider(height: 1),
                   Padding(
