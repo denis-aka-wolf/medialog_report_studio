@@ -106,11 +106,11 @@ class SqliteWriteCoordinator {
         await handle.writeByte(0);
         await handle.flush();
       }
-      await handle.lock(FileLock.exclusive, start: 0, end: 1);
+      await handle.lock(FileLock.exclusive, 0, 1);
       try {
         return await runZoned(action, zoneValues: {_writeZoneKey: true});
       } finally {
-        await handle.unlock(start: 0, end: 1);
+        await handle.unlock(0, 1);
       }
     } finally {
       await handle.close();
