@@ -313,33 +313,37 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (_metadataMode != 'direct' &&
           widget.service.serverName.isNotEmpty &&
           widget.service.activeDatabaseName.isNotEmpty) {
-        final db = await SqlStudioDatabase.instance;
-        metadataRepository = SqlServerMetadataRepository(db);
-        final cached = await metadataRepository.loadObjectDetails(
-          serverName: widget.service.serverName,
-          databaseName: widget.service.activeDatabaseName,
-          schemaName: schema,
-          objectName: name,
-        );
-        if (cached != null && mounted && _object == name && _schema == schema) {
-          final details = cached.details;
-          final cacheIsFresh = DateTime.now().difference(cached.syncedAt).inSeconds <
-              _metadataIntervalSeconds;
-          setState(() {
-            _columns = _rowsFromDetails(details, 'columns');
-            _indexes = _rowsFromDetails(details, 'indexes');
-            _constraints = _rowsFromDetails(details, 'constraints');
-            _foreignKeys = _rowsFromDetails(details, 'foreignKeys');
-            _dependencies = _rowsFromDetails(details, 'dependencies');
-            _definition = details['definition']?.toString();
-            _detailLoading = false;
-            _extendedDetailsLoaded = details.containsKey('indexes') &&
-                details.containsKey('constraints') &&
-                details.containsKey('foreignKeys') &&
-                details.containsKey('dependencies') &&
-                (cacheIsFresh || !_autoMetadataRefresh);
-          });
-          if (cacheIsFresh || !_autoMetadataRefresh) return;
+        try {
+          final db = await SqlStudioDatabase.instance;
+          metadataRepository = SqlServerMetadataRepository(db);
+          final cached = await metadataRepository.loadObjectDetails(
+            serverName: widget.service.serverName,
+            databaseName: widget.service.activeDatabaseName,
+            schemaName: schema,
+            objectName: name,
+          );
+          if (cached != null && mounted && _object == name && _schema == schema) {
+            final details = cached.details;
+            final cacheIsFresh = DateTime.now().difference(cached.syncedAt).inSeconds <
+                _metadataIntervalSeconds;
+            setState(() {
+              _columns = _rowsFromDetails(details, 'columns');
+              _indexes = _rowsFromDetails(details, 'indexes');
+              _constraints = _rowsFromDetails(details, 'constraints');
+              _foreignKeys = _rowsFromDetails(details, 'foreignKeys');
+              _dependencies = _rowsFromDetails(details, 'dependencies');
+              _definition = details['definition']?.toString();
+              _detailLoading = false;
+              _extendedDetailsLoaded = details.containsKey('indexes') &&
+                  details.containsKey('constraints') &&
+                  details.containsKey('foreignKeys') &&
+                  details.containsKey('dependencies') &&
+                  (cacheIsFresh || !_autoMetadataRefresh);
+            });
+            if (cacheIsFresh || !_autoMetadataRefresh) return;
+          }
+        } catch (_) {
+          metadataRepository = null;
         }
       }
       final columns = await widget.service.getColumns(schema: schema, table: name);
@@ -350,13 +354,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _extendedDetailsLoaded = false;
       });
       if (metadataRepository != null) {
-        await metadataRepository.saveObjectDetails(
-          serverName: widget.service.serverName,
-          databaseName: widget.service.activeDatabaseName,
-          schemaName: schema,
-          objectName: name,
-          details: {'columns': columns},
-        );
+        try {
+          await metadataRepository.saveObjectDetails(
+            serverName: widget.service.serverName,
+            databaseName: widget.service.activeDatabaseName,
+            schemaName: schema,
+            objectName: name,
+            details: {'columns': columns},
+          );
+        } catch (_) {
+          // Local cache failures must not hide successfully loaded SQL metadata.
+        }
       }
     } catch (error) {
       if (!mounted || _object != name || _schema != schema) return;
