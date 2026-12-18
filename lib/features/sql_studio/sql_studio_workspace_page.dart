@@ -1,3 +1,5 @@
+import '../database_explorer/database_explorer_page.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -86,6 +88,8 @@ class SqlStudioWorkspacePage extends StatefulWidget {
   const SqlStudioWorkspacePage({
     required this.service,
     required this.isConnected,
+    required this.isActive,
+    required this.databaseChangeRequestId,
     required this.initialQuery,
     required this.queryRequestId,
     required this.onDatabaseChanged,
@@ -94,6 +98,8 @@ class SqlStudioWorkspacePage extends StatefulWidget {
 
   final SqlServerConnectionService service;
   final bool isConnected;
+  final bool isActive;
+  final int databaseChangeRequestId;
   final String? initialQuery;
   final int queryRequestId;
   final ValueChanged<String> onDatabaseChanged;
@@ -952,6 +958,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
             service: widget.service,
             section: _section,
             isConnected: widget.isConnected,
+            isActive: widget.isActive && _section == _StudioSidebarSection.database,
+            databaseChangeRequestId: widget.databaseChangeRequestId,
+            onDatabaseChanged: widget.onDatabaseChanged,
             showObjectSidebar: showObjectSidebar,
             tabsOnRight: _sectionTabsOnRight,
             textBottomToTop: _sectionTextBottomToTop,
@@ -1005,7 +1014,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 _scheduleWorkspacePreferencesSave();
               },
               showResults: true,
-              isActive: document.id == _activeDocumentId,
+              isActive: widget.isActive && document.id == _activeDocumentId,
               onBusyChanged: (busy) => _handleBusyChanged(document.id, busy),
             ),
 
@@ -1080,6 +1089,9 @@ class _StudioSectionPanel extends StatelessWidget {
     required this.service,
     required this.section,
     required this.isConnected,
+    required this.isActive,
+    required this.databaseChangeRequestId,
+    required this.onDatabaseChanged,
     required this.showObjectSidebar,
     required this.tabsOnRight,
     required this.textBottomToTop,
@@ -1098,6 +1110,9 @@ class _StudioSectionPanel extends StatelessWidget {
   final SqlServerConnectionService service;
   final _StudioSidebarSection section;
   final bool isConnected;
+  final bool isActive;
+  final int databaseChangeRequestId;
+  final ValueChanged<String> onDatabaseChanged;
   final bool showObjectSidebar;
   final bool tabsOnRight;
   final bool textBottomToTop;
@@ -1134,6 +1149,9 @@ class _StudioSectionPanel extends StatelessWidget {
               key: ValueKey(section),
               section: section,
               isConnected: isConnected,
+              isActive: isActive,
+              databaseChangeRequestId: databaseChangeRequestId,
+              onDatabaseChanged: onDatabaseChanged,
               service: service,
               repository: repository,
               activeDocument: activeDocument,
@@ -1337,6 +1355,9 @@ class _StudioObjectSidebar extends StatefulWidget {
   const _StudioObjectSidebar({
     required this.section,
     required this.isConnected,
+    required this.isActive,
+    required this.databaseChangeRequestId,
+    required this.onDatabaseChanged,
     required this.service,
     required this.repository,
     required this.activeDocument,
@@ -1350,6 +1371,9 @@ class _StudioObjectSidebar extends StatefulWidget {
 
   final _StudioSidebarSection section;
   final bool isConnected;
+  final bool isActive;
+  final int databaseChangeRequestId;
+  final ValueChanged<String> onDatabaseChanged;
   final SqlServerConnectionService service;
   final SqlStudioRepository repository;
   final _StudioSqlDocument activeDocument;
@@ -1380,7 +1404,9 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   void initState() {
     super.initState();
     widget.historyRevision.addListener(_handleHistoryRevisionChanged);
-    _reload();
+    if (widget.section == _StudioSidebarSection.queries || widget.section == _StudioSidebarSection.history) {
+      _reload();
+    }
   }
 
   void _handleHistoryRevisionChanged() {
@@ -1396,9 +1422,10 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
       oldWidget.historyRevision.removeListener(_handleHistoryRevisionChanged);
       widget.historyRevision.addListener(_handleHistoryRevisionChanged);
     }
-    if (oldWidget.section != widget.section ||
-        oldWidget.activeDocument.id != widget.activeDocument.id ||
-        oldWidget.activeDocument.title != widget.activeDocument.title) {
+    if ((widget.section == _StudioSidebarSection.queries || widget.section == _StudioSidebarSection.history) &&
+        (oldWidget.section != widget.section ||
+         oldWidget.activeDocument.id != widget.activeDocument.id ||
+         oldWidget.activeDocument.title != widget.activeDocument.title)) {
       _reload();
     }
   }
@@ -1428,6 +1455,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   }
 
   Future<void> _reload() async {
+    if (widget.section == _StudioSidebarSection.history) {
+      await _reloadHistory();
+      return;
+    }
+    if (widget.section != _StudioSidebarSection.queries) return;
     if (mounted) {
       setState(() {
         _loading = true;
@@ -1439,14 +1471,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         widget.repository.loadDocuments(search: _search),
         widget.repository.loadFolders(),
         widget.repository.loadFavorites(search: _search),
-        widget.repository.loadQueryHistory(
-          limit: 500,
-          success: _historyView == 'errors' ? false : null,
-          since: _historyView == 'today'
-              ? DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day)
-                  .millisecondsSinceEpoch
-              : null,
-        ),
         widget.repository.loadRecentlyExecutedDocuments(search: _search),
       ]);
       if (!mounted) return;
@@ -1454,8 +1478,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         _documents = results[0] as List<SqlStudioDocument>;
         _folders = results[1] as List<Map<String, dynamic>>;
         _favorites = results[2] as List<Map<String, dynamic>>;
-        _history = results[3] as List<Map<String, dynamic>>;
-        _recentDocuments = results[4] as List<SqlStudioDocument>;
+        _recentDocuments = results[3] as List<SqlStudioDocument>;
         _loading = false;
       });
     } catch (error) {
@@ -1950,6 +1973,16 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.section == _StudioSidebarSection.database) {
+      return DatabaseExplorerPage(
+        service: widget.service,
+        isConnected: widget.isConnected,
+        isActive: widget.isActive,
+        databaseChangeRequestId: widget.databaseChangeRequestId,
+        onDatabaseChanged: widget.onDatabaseChanged,
+        onOpenQuery: (sql) => unawaited(widget.onOpenSql(sql, 'Запрос из обозревателя')),
+      );
+    }
     if (widget.section == _StudioSidebarSection.views) {
       return SqlViewsCatalog(
         repository: widget.repository,
@@ -2058,11 +2091,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                       _favoritesList(),
                   ] else if (widget.section == _StudioSidebarSection.history) ...[
                     _historyList(),
-                  ] else if (widget.section == _StudioSidebarSection.database) ...[
-                    if (!widget.isConnected)
-                      _emptyState('Нет подключения к SQL Server.')
-                    else
-                      _emptyState('Подключение активно. Обозреватель объектов SQL Server будет подключён следующим этапом.'),
                   ] else ...[
                     _emptyState('Конвейеры пока не реализованы.'),
                   ],
