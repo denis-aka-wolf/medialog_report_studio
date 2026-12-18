@@ -131,30 +131,32 @@ class SqlStudioRepository {
     SqlStudioDocument document, {
     bool createVersion = false,
   }) async {
-    final now = DateTime.now();
-    final timestamp = now.millisecondsSinceEpoch;
-    await _write(() => database.transaction(() async {
-      await _write(() => database.customStatement(
-        'UPDATE sql_documents SET title = ?, sql_text = ?, folder_id = ?, '
-        'cursor_offset = ?, scroll_offset = ?, updated_at = ? WHERE id = ?',
-        [
-          document.title,
-          document.sqlText,
-          document.folderId,
-          document.cursorOffset,
-          document.scrollOffset,
-          timestamp,
-          document.id,
-        ],
-      ));
-      if (createVersion) {
-        await _write(() => database.customStatement(
-          'INSERT INTO sql_document_versions '
-          '(document_id, title, sql_text, created_at) VALUES (?, ?, ?, ?)',
-          [document.id, document.title, document.sqlText, timestamp]),
-        ));
-      }
-    }), priority: SqliteOperationPriority.critical);
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    await _write(
+      () => database.transaction(() async {
+        await database.customStatement(
+          'UPDATE sql_documents SET title = ?, sql_text = ?, folder_id = ?, '
+          'cursor_offset = ?, scroll_offset = ?, updated_at = ? WHERE id = ?',
+          [
+            document.title,
+            document.sqlText,
+            document.folderId,
+            document.cursorOffset,
+            document.scrollOffset,
+            timestamp,
+            document.id,
+          ],
+        );
+        if (createVersion) {
+          await database.customStatement(
+            'INSERT INTO sql_document_versions '
+            '(document_id, title, sql_text, created_at) VALUES (?, ?, ?, ?)',
+            [document.id, document.title, document.sqlText, timestamp],
+          );
+        }
+      }),
+      priority: SqliteOperationPriority.critical,
+    );
   }
 
   Future<void> renameDocument(int id, String title) async {
