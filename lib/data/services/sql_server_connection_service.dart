@@ -354,7 +354,8 @@ class SqlServerConnectionService {
       'WHERE s.name = ? AND o.name = ? '
       'ORDER BY constraint_type, constraint_name',
       parameters: [schema, objectName],
-    ));
+      ),
+    );
   }
 
   Future<List<Map<String, dynamic>>> getForeignKeys({
@@ -375,7 +376,8 @@ class SqlServerConnectionService {
       'INNER JOIN sys.columns rc ON rc.object_id = ro.object_id AND rc.column_id = fkc.referenced_column_id '
       'WHERE ps.name = ? AND pt.name = ? ORDER BY fk.name, fkc.constraint_column_id',
       parameters: [schema, objectName],
-    ));
+      ),
+    );
   }
 
   Future<List<Map<String, dynamic>>> getDependencies({
