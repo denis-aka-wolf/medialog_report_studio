@@ -737,29 +737,33 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               value: SqlResultsPlacement.bottom,
               child: Text('Снизу', style: TextStyle(
                 fontWeight: widget.resultsPlacement == SqlResultsPlacement.bottom
-                    ? FontWeight.w700 : FontWeight.normal,
-              )),
+                    ? FontWeight.w700
+                    : FontWeight.normal,
+              ),),
             ),
             PopupMenuItem(
               value: SqlResultsPlacement.top,
               child: Text('Сверху', style: TextStyle(
                 fontWeight: widget.resultsPlacement == SqlResultsPlacement.top
-                    ? FontWeight.w700 : FontWeight.normal,
-              )),
+                    ? FontWeight.w700
+                    : FontWeight.normal,
+              ),),
             ),
             PopupMenuItem(
               value: SqlResultsPlacement.left,
               child: Text('Слева', style: TextStyle(
                 fontWeight: widget.resultsPlacement == SqlResultsPlacement.left
-                    ? FontWeight.w700 : FontWeight.normal,
-              )),
+                    ? FontWeight.w700
+                    : FontWeight.normal,
+              ),),
             ),
             PopupMenuItem(
               value: SqlResultsPlacement.right,
               child: Text('Справа', style: TextStyle(
                 fontWeight: widget.resultsPlacement == SqlResultsPlacement.right
-                    ? FontWeight.w700 : FontWeight.normal,
-              )),
+                    ? FontWeight.w700
+                    : FontWeight.normal,
+              ),),
             ),
           ],
         ),
