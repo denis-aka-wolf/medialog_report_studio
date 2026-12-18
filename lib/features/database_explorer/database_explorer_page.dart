@@ -1530,7 +1530,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final indexName = _str(index, 'index_name');
       final isPrimary = _str(index, 'is_primary_key') == '1' || _str(index, 'is_primary_key').toLowerCase() == 'true';
       final isConstraint = _str(index, 'is_unique_constraint') == '1' || _str(index, 'is_unique_constraint').toLowerCase() == 'true';
-      if (indexName.isNotEmpty && !isPrimary && !isConstraint && _str(index, 'is_disabled') != '1' && !_str(index, 'index_type').toUpperCase().contains('COLUMNSTORE')) {
+      if (indexName.isNotEmpty && !isPrimary && !isConstraint && _str(index, 'is_disabled') != '1' && _str(index, 'is_disabled').toLowerCase() != 'true' && !_str(index, 'index_type').toUpperCase().contains('COLUMNSTORE')) {
         (groupedIndexes[indexName] ??= []).add(index);
       }
     }
