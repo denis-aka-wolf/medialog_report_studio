@@ -258,14 +258,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     unawaited(_restoreWorkspace());
   }
 
-  @override
-  void didUpdateWidget(covariant SqlStudioWorkspacePage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!oldWidget.isActive && widget.isActive) {
-      _startWorkspaceRestore();
-    }
-  }
-
   Future<void> _registerFloatingWindowHandler() async {
     try {
       final controller = await WindowController.fromCurrentEngine();
@@ -908,6 +900,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   @override
   void didUpdateWidget(covariant SqlStudioWorkspacePage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      _startWorkspaceRestore();
+    }
     if (oldWidget.service != widget.service) {
       oldWidget.service.busyListenable.removeListener(_handleServiceBusyChanged);
       widget.service.busyListenable.addListener(_handleServiceBusyChanged);
