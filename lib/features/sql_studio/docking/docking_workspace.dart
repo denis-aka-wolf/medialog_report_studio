@@ -243,7 +243,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             border: Border(
-              bottom: BorderSide(
+              top: BorderSide(
                 color: Theme.of(context).colorScheme.outlineVariant,
               ),
             ),
