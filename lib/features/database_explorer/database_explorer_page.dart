@@ -280,19 +280,27 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     });
     try {
       final active = await widget.service.switchDatabase(name);
-      if (mounted) setState(() => _loading = false);
-      // Render a cached snapshot immediately; refresh only if it is stale or absent.
-      await _reload();
       if (!mounted) return;
-      setState(() { _database = active; });
+      setState(() {
+        _database = active;
+        _loading = false;
+      });
+
+      // Do not make the user wait for a full metadata refresh. _reload first
+      // paints the cached snapshot, then refreshes it asynchronously if stale.
+      unawaited(_reload());
+
       if (widget.onDatabaseChanged != null) {
         _skipNextDatabaseChangeReload = true;
         widget.onDatabaseChanged!(active);
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _error = error.toString();
+          _loading = false;
+        });
+      }
     }
   }
 
