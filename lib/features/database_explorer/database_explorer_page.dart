@@ -237,6 +237,42 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
 
+  /// Builds schema contents lazily. Large schemas (especially sys) must not
+  /// create hundreds or thousands of ListTile widgets during one expansion.
+  Widget _schemaTile(
+    String schema,
+    List<Map<String, dynamic>> schemaObjects,
+    ThemeData theme, {
+    bool compact = false,
+  }) {
+    final rowHeight = compact ? 44.0 : 48.0;
+    final visibleHeight = schemaObjects.length * rowHeight;
+    final listHeight = visibleHeight > 360.0 ? 360.0 : visibleHeight;
+
+    return ExpansionTile(
+      initiallyExpanded: false,
+      tilePadding: compact ? EdgeInsets.zero : null,
+      leading: Icon(Icons.folder_outlined, size: compact ? 17 : 18),
+      title: Text(
+        schema,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+      children: [
+        if (schemaObjects.isNotEmpty)
+          SizedBox(
+            height: listHeight,
+            child: ListView.builder(
+              primary: false,
+              padding: EdgeInsets.zero,
+              itemCount: schemaObjects.length,
+              itemBuilder: (context, index) =>
+                  _objectTile(schemaObjects[index], theme),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _objectTile(Map<String, dynamic> row, ThemeData theme) {
     final schema = _str(row, 'schema_name');
     final name = _str(row, 'object_name');
@@ -489,26 +525,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                 .toSet()
                                 .toList()
                               ..sort()))
-                              ExpansionTile(
-                                initiallyExpanded: false,
-                                leading: const Icon(
-                                  Icons.folder_outlined,
-                                  size: 18,
-                                ),
-                                title: Text(
-                                  schema,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                children: [
-                                  for (final row in objects.where(
-                                    (item) =>
-                                        _str(item, 'schema_name') == schema,
-                                  ))
-                                    _objectTile(row, theme),
-                                ],
+                              _schemaTile(
+                                schema,
+                                objects.where((item) => _str(item, 'schema_name') == schema).toList(),
+                                theme,
                               ),
                           ],
                         ),
@@ -828,15 +848,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                       .toSet()
                       .toList()
                     ..sort()))
-                    ExpansionTile(
-                      initiallyExpanded: false,
-                      tilePadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.folder_outlined, size: 17),
-                      title: Text(schema, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      children: [
-                        for (final row in objects.where((item) => _str(item, 'schema_name') == schema))
-                          _objectTile(row, theme),
-                      ],
+                    _schemaTile(
+                      schema,
+                      objects.where((item) => _str(item, 'schema_name') == schema).toList(),
+                      theme,
+                      compact: true,
                     ),
                 if (_object != null) ...[
                   const Divider(height: 1),
