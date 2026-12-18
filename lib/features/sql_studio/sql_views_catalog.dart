@@ -249,14 +249,17 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
   }
 
   Future<void> _delete(Map<String, dynamic> row, bool visual) async {
-    final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Удалить представление?'),
-      content: Text('«${_s(row, 'title')}» будет удалено из локального каталога.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Удалить')),
-      ],
-    ));
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Удалить представление?'),
+        content: Text('«${_s(row, 'title')}» будет удалено из локального каталога.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Удалить')),
+        ],
+      ),
+    );
     if (yes == true) {
       if (visual) {
         await widget.repository.deleteVisualView(_id(row));
