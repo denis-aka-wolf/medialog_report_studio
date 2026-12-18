@@ -789,7 +789,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     if (_str(row, 'default_definition').isNotEmpty) 'DEFAULT ${_str(row, 'default_definition')}',
                     if (_str(row, 'computed_definition').isNotEmpty) 'AS ${_str(row, 'computed_definition')}',
                   ].join(' · '), style: const TextStyle(fontSize: 10)),
-                  trailing: _objectType == 'USER_TABLE' && _str(row, 'is_identity') != '1' && _str(row, 'is_computed') != '1'
+                  trailing: _objectType == 'USER_TABLE' && _str(row, 'is_identity') != '1' && _str(row, 'is_identity').toLowerCase() != 'true' && _str(row, 'is_computed') != '1' && _str(row, 'is_computed').toLowerCase() != 'true'
                       ? IconButton(
                           tooltip: 'Удалить столбец',
                           onPressed: () => _confirmDropColumn(_str(row, 'COLUMN_NAME')),
@@ -1318,8 +1318,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
   Future<void> _editDataRow(Map<String, dynamic>? row) async {
     if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
+    final selectedSchema = _schema!;
+    final selectedObject = _object!;
     if (row != null) {
       await _loadExtendedDetails();
+      if (!mounted || _schema != selectedSchema || _object != selectedObject) return;
       final primaryKeys = _indexes.where((item) => item['is_primary_key'] == true || _str(item, 'is_primary_key') == '1' || _str(item, 'is_primary_key').toLowerCase() == 'true')
           .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet().toList();
       if (primaryKeys.isEmpty) {
@@ -1363,14 +1366,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         else if (value != (row[entry.key]?.toString() ?? '')) { values[entry.key] = value.isEmpty ? null : value; }
       }
       if (row == null) {
-        await widget.service.insertObjectRow(schema: _schema!, objectName: _object!, values: values);
+        await widget.service.insertObjectRow(schema: selectedSchema, objectName: selectedObject, values: values);
       } else if (values.isNotEmpty) {
         final keyColumns = _indexes.where((item) => item['is_primary_key'] == true || _str(item, 'is_primary_key') == '1' || _str(item, 'is_primary_key').toLowerCase() == 'true')
             .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet();
         final keyValues = <String, dynamic>{for (final key in keyColumns) key: row[key]};
-        await widget.service.updateObjectRow(schema: _schema!, objectName: _object!, keyValues: keyValues, values: values);
+        await widget.service.updateObjectRow(schema: selectedSchema, objectName: selectedObject, keyValues: keyValues, values: values);
       }
-      if (mounted) await _reloadDataPage();
+      if (mounted && _schema == selectedSchema && _object == selectedObject) await _reloadDataPage();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось сохранить строку: $error')));
     } finally {
@@ -1379,7 +1382,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _deleteDataRow(Map<String, dynamic> row) async {
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
+    final selectedSchema = _schema!;
+    final selectedObject = _object!;
     await _loadExtendedDetails();
+    if (!mounted || _schema != selectedSchema || _object != selectedObject) return;
     final keyColumns = _indexes.where((item) => item['is_primary_key'] == true || _str(item, 'is_primary_key') == '1' || _str(item, 'is_primary_key').toLowerCase() == 'true')
         .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet();
     if (keyColumns.isEmpty) {
@@ -1399,10 +1406,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted || _schema != selectedSchema || _object != selectedObject) return;
     try {
-      await widget.service.deleteObjectRow(schema: _schema!, objectName: _object!, keyValues: keyValues);
-      if (mounted) await _reloadDataPage();
+      await widget.service.deleteObjectRow(schema: selectedSchema, objectName: selectedObject, keyValues: keyValues);
+      if (mounted && _schema == selectedSchema && _object == selectedObject) await _reloadDataPage();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось удалить строку: $error')));
     }
