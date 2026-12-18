@@ -200,7 +200,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         tooltip: 'Действия',
         onSelected: (action) {
           if (action == 'select') {
-            widget.onOpenQuery('SELECT TOP (1000) *\\nFROM [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
+            widget.onOpenQuery('SELECT TOP (1000) *\nFROM [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
           } else if (action == 'execute') {
             widget.onOpenQuery('EXEC [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
           } else if (action == 'function') {
