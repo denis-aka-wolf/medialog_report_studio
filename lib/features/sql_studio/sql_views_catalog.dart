@@ -205,7 +205,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.code),
           title: Text(_s(row, 'title'), maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('${_s(row, 'category')} · ${_s(row, 'description')}\\n${_s(row, 'sql_text').replaceAll(RegExp(r'\\s+'), ' ')}', maxLines: 3, overflow: TextOverflow.ellipsis),
+          subtitle: Text('${_s(row, 'category')} · ${_s(row, 'description')}\n${_s(row, 'sql_text').replaceAll(RegExp(r'\s+'), ' ')}', maxLines: 3, overflow: TextOverflow.ellipsis),
           isThreeLine: true,
           trailing: PopupMenuButton<String>(
             onSelected: (action) {
