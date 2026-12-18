@@ -114,7 +114,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _tables = [];
       });
 
-      final tables = await widget.service.getTables();
+      final tables = await widget.service.getDatabaseObjects();
       if (!mounted) return;
       setState(() => _tables = tables);
     } catch (error) {
@@ -511,31 +511,24 @@ class _ColumnList extends StatelessWidget {
                 ),
               ),
             )
-          : ListView.separated(
-              itemCount: filteredColumns.length,
-              separatorBuilder: (_, __) =>
-                  const Divider(height: 1, indent: 12, endIndent: 12),
-              itemBuilder: (context, index) {
-                final row = filteredColumns[index];
-                final name = valueOf(row, 'COLUMN_NAME')?.toString() ?? '';
-                final type = valueOf(row, 'DATA_TYPE')?.toString() ?? '';
-                final nullable =
-                    valueOf(row, 'IS_NULLABLE')?.toString() == 'YES';
-
-                return ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.view_column_outlined, size: 18),
-                  title: Text(
-                    name,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  subtitle: Text(
-                    '$type · ${nullable ? 'NULL' : 'NOT NULL'}',
-                    style: const TextStyle(fontSize: 10),
-                  ),
-                );
-              },
+          : ListView(
+              children: [
+                if (indexes.isNotEmpty)
+                  ListTile(dense: true, leading: const Icon(Icons.account_tree_outlined, size: 17), title: Text('Индексы (${indexes.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+                for (final item in indexes)
+                  ListTile(dense: true, title: Text(valueOf(item, 'index_name')?.toString() ?? '', style: const TextStyle(fontSize: 11)), subtitle: Text('${valueOf(item, 'index_type')} · ${valueOf(item, 'column_name')}', style: const TextStyle(fontSize: 10))),
+                if (constraints.isNotEmpty)
+                  ListTile(dense: true, leading: const Icon(Icons.rule_outlined, size: 17), title: Text('Ограничения (${constraints.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+                for (final item in constraints)
+                  ListTile(dense: true, title: Text(valueOf(item, 'constraint_name')?.toString() ?? '', style: const TextStyle(fontSize: 11)), subtitle: Text('${valueOf(item, 'constraint_type')} · ${valueOf(item, 'column_name') ?? ''}', style: const TextStyle(fontSize: 10))),
+                if (foreignKeys.isNotEmpty)
+                  ListTile(dense: true, leading: const Icon(Icons.link, size: 17), title: Text('Внешние ключи (${foreignKeys.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+                for (final item in foreignKeys)
+                  ListTile(dense: true, title: Text(valueOf(item, 'foreign_key_name')?.toString() ?? '', style: const TextStyle(fontSize: 11)), subtitle: Text('${valueOf(item, 'column_name')} → ${valueOf(item, 'referenced_schema')}.${valueOf(item, 'referenced_object')}', style: const TextStyle(fontSize: 10))),
+                const Divider(),
+                for (final row in filteredColumns)
+                  ListTile(dense: true, leading: const Icon(Icons.view_column_outlined, size: 17), title: Text(valueOf(row, 'COLUMN_NAME')?.toString() ?? '', style: const TextStyle(fontSize: 12)), subtitle: Text('${valueOf(row, 'DATA_TYPE')} · ${valueOf(row, 'IS_NULLABLE')}', style: const TextStyle(fontSize: 10))),
+              ],
             ),
     );
   }
