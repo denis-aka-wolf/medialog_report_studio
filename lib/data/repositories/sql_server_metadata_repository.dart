@@ -28,10 +28,13 @@ class SqlMetadataSnapshot {
 /// A complete snapshot is replaced in one SQLite transaction, so a failed
 /// refresh never destroys the last known-good tree.
 class SqlServerMetadataRepository {
-  Future<T> _write<T>(Future<T> Function() action) {
+  Future<T> _write<T>(
+    Future<T> Function() action, {
+    SqliteOperationPriority priority = SqliteOperationPriority.background,
+  }) {
     return SqliteWriteCoordinator.instance.run<T>(
       action: action,
-      priority: SqliteOperationPriority.background,
+      priority: priority,
     );
   }
 
@@ -188,11 +191,14 @@ class SqlServerMetadataRepository {
   }
 
   Future<void> saveSetting(String key, String value) async {
-    await _write(() => database.customStatement(
-      'INSERT INTO sql_metadata_settings(key, value, updated_at) VALUES (?, ?, ?) '
-      'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
-      [key, value, DateTime.now().millisecondsSinceEpoch],
-    ));
+    await _write(
+      () => database.customStatement(
+        'INSERT INTO sql_metadata_settings(key, value, updated_at) VALUES (?, ?, ?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+        [key, value, DateTime.now().millisecondsSinceEpoch],
+      ),
+      priority: SqliteOperationPriority.interactive,
+    );
     settingsVersion.value++;
   }
 
