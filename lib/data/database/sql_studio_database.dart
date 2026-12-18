@@ -11,7 +11,10 @@ import 'package:path_provider/path_provider.dart';
 /// can evolve without generated table code. All access still goes through
 /// Drift's query executor, transactions and migration lifecycle.
 class SqlStudioDatabase extends GeneratedDatabase {
-  SqlStudioDatabase(super.executor);
+  SqlStudioDatabase(super.executor, {bool isReader = false})
+      : _isReader = isReader;
+
+  final bool _isReader;
 
   static Future<SqlStudioDatabase>? _instanceFuture;
 
@@ -47,6 +50,17 @@ class SqlStudioDatabase extends GeneratedDatabase {
 
   @override
   int get schemaVersion => 4;
+
+  /// Executes a read query on a pooled independent SQLite connection.
+  /// This keeps dashboard/explorer reads from queuing behind the writer
+  /// connection while WAL is active.
+  Future<List<QueryRow>> readSelect(
+    String query, {
+    List<Variable<Object>> variables = const [],
+  }) async {
+    final pool = await SqliteReadPool.open(this);
+    return pool.select(query, variables: variables);
+  }
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
@@ -279,8 +293,70 @@ class SqlStudioDatabase extends GeneratedDatabase {
         beforeOpen: (details) async {
           await customStatement('PRAGMA busy_timeout = 10000');
           await customStatement('PRAGMA foreign_keys = ON');
-          await customStatement('PRAGMA journal_mode = WAL');
+          if (!_isReader) {
+            await customStatement('PRAGMA journal_mode = WAL');
+          }
           await customStatement('PRAGMA synchronous = NORMAL');
         },
       );
+}
+
+
+/// Small round-robin pool of independent read connections.
+///
+/// The primary database is opened first so schema creation/migrations finish
+/// before reader connections are initialized.
+class SqliteReadPool {
+  SqliteReadPool._(this._readers);
+
+  static Future<SqliteReadPool>? _instanceFuture;
+  final List<SqlStudioDatabase> _readers;
+  int _nextReader = 0;
+
+  static Future<SqliteReadPool> open(SqlStudioDatabase primary) {
+    return _instanceFuture ??= _create(primary);
+  }
+
+  static Future<SqliteReadPool> _create(SqlStudioDatabase primary) async {
+    // Force the primary connection through Drift's migration lifecycle.
+    await primary.customSelect('PRAGMA user_version').get();
+
+    final supportDirectory = await getApplicationSupportDirectory();
+    final file = File(
+      p.join(supportDirectory.path, 'data', 'sql_studio.sqlite'),
+    );
+    final readers = List<SqlStudioDatabase>.generate(
+      3,
+      (_) => SqlStudioDatabase(
+        NativeDatabase.createInBackground(
+          file,
+          setup: (database) {
+            database.execute('PRAGMA busy_timeout = 10000');
+          },
+        ),
+        isReader: true,
+      ),
+      growable: false,
+    );
+
+    // Open all connections now, so the first UI read does not pay the setup cost.
+    await Future.wait(
+      readers.map((reader) => reader.customSelect('PRAGMA user_version').get()),
+    );
+    return SqliteReadPool._(readers);
+  }
+
+  Future<List<QueryRow>> select(
+    String query, {
+    List<Variable<Object>> variables = const [],
+  }) async {
+    final reader = _readers[_nextReader];
+    _nextReader = (_nextReader + 1) % _readers.length;
+    return reader.customSelect(query, variables: variables).get();
+  }
+
+  Future<void> close() async {
+    await Future.wait(_readers.map((reader) => reader.close()));
+    _instanceFuture = null;
+  }
 }
