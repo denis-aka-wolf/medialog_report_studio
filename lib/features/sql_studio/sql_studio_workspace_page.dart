@@ -1450,7 +1450,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         _loadError = null;
       });
     } catch (error) {
-      if (!mounted || generation != _reloadGeneration) return;
+      if (!mounted) return;
       setState(() {
         _loadError = error.toString();
         _loading = false;
@@ -1487,7 +1487,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _reloadGeneration) return;
       setState(() {
         _loadError = error.toString();
         _loading = false;
