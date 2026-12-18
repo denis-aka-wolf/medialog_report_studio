@@ -63,14 +63,22 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   @override
   void initState() {
     super.initState();
+    SqlServerMetadataRepository.settingsVersion.addListener(_onMetadataSettingsChanged);
     _loadMetadataSettings();
     if (widget.isConnected && widget.isActive) _reload();
   }
 
   @override
   void dispose() {
+    SqlServerMetadataRepository.settingsVersion.removeListener(_onMetadataSettingsChanged);
     _metadataRefreshTimer?.cancel();
     super.dispose();
+  }
+
+  void _onMetadataSettingsChanged() {
+    _loadMetadataSettings().then((_) {
+      if (mounted && widget.isConnected && widget.isActive) _reload(force: true);
+    });
   }
 
   Future<void> _loadMetadataSettings() async {
