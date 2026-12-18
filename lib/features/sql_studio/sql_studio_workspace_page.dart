@@ -125,6 +125,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   int _nextRequestId = 1;
   int _activeDocumentId = 0;
   int _lastExplorerRequestId = 0;
+  final List<({int requestId, String sql, String title})> _pendingQueryRequests = [];
   final ValueNotifier<int> _historyRevision = ValueNotifier<int>(0);
   SqlStudioRepository? _repository;
   Timer? _saveDebounce;
@@ -327,7 +328,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   @override
   void initState() {
     super.initState();
-    _lastExplorerRequestId = widget.queryRequestId;
+    if (widget.queryRequestId > 0 && widget.initialQuery != null) {
+      _queueQueryRequest(widget.queryRequestId, widget.initialQuery!);
+    }
     widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     _isBusy = widget.service.isBusy;
     if (widget.isActive) _startWorkspaceRestore();
@@ -338,6 +341,24 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     if (_restoreStarted) return;
     _restoreStarted = true;
     unawaited(_restoreWorkspace());
+  }
+
+  void _queueQueryRequest(int requestId, String sql) {
+    if (requestId <= _lastExplorerRequestId) return;
+    _lastExplorerRequestId = requestId;
+    _pendingQueryRequests.add((
+      requestId: requestId,
+      sql: sql,
+      title: 'Запрос из обозревателя',
+    ));
+  }
+
+  Future<void> _processPendingQueryRequests() async {
+    if (!mounted || _isRestoring || _repository == null || _isBusy) return;
+    while (_pendingQueryRequests.isNotEmpty && mounted && !_isBusy) {
+      final request = _pendingQueryRequests.removeAt(0);
+      await _addDocument(sql: request.sql, title: request.title);
+    }
   }
 
   Future<void> _registerFloatingWindowHandler() async {
@@ -579,7 +600,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           // Keep the safe defaults if a previous preference payload is invalid.
         }
       }
-      final hasIncomingQuery = widget.initialQuery != null;
       final storedDocuments =
           initialData[1] as List<SqlStudioDocument>;
       final storedFavorites =
@@ -608,15 +628,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         restored = [storedDocuments.first];
       }
 
-      if (widget.initialQuery != null) {
-        final created = await repository.createDocument(
-          title: 'Запрос из обозревателя',
-          sqlText: widget.initialQuery!,
-        );
-        restored.insert(0, created);
-        _lastExplorerRequestId = widget.queryRequestId;
-      }
-
       if (restored.isEmpty) {
         restored = [
           await repository.createDocument(
@@ -633,15 +644,14 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         ..addAll(restored.map(_fromStoredDocument));
       _nextRequestId = _documents.length + 1;
       final requestedActive = session?.activeDocumentId;
-      _activeDocumentId = hasIncomingQuery
-          ? _documents.first.id
-          : _documents.any((doc) => doc.id == requestedActive)
-              ? requestedActive!
-              : _documents.first.id;
+      _activeDocumentId = _documents.any((doc) => doc.id == requestedActive)
+          ? requestedActive!
+          : _documents.first.id;
       _migrateDocumentPanels();
       setState(() => _isRestoring = false);
       await _persistSession();
       await _persistWorkspacePreferences();
+      await _processPendingQueryRequests();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -827,6 +837,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     });
     await _persistSession();
     _scheduleWorkspacePreferencesSave();
+    // A request can arrive while SQL Studio is still restoring. Drain any
+    // requests queued during this asynchronous document creation as well.
+    await _processPendingQueryRequests();
   }
 
   Future<void> _favoriteDocument(int id) async {
@@ -1004,17 +1017,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     if (oldWidget.isConnected != widget.isConnected) {
       _refreshFloatingPanelSnapshot();
     }
-    if (!_isRestoring &&
-        widget.queryRequestId != oldWidget.queryRequestId &&
-        widget.queryRequestId != _lastExplorerRequestId &&
+    if (widget.queryRequestId != oldWidget.queryRequestId &&
         widget.initialQuery != null) {
-      _lastExplorerRequestId = widget.queryRequestId;
-      unawaited(
-        _addDocument(
-          sql: widget.initialQuery,
-          title: 'Запрос из обозревателя',
-        ),
-      );
+      _queueQueryRequest(widget.queryRequestId, widget.initialQuery!);
+      unawaited(_processPendingQueryRequests());
     }
   }
 
