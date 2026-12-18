@@ -183,6 +183,16 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         _selectedEditorPanelId(split.second);
   }
 
+  String? _preferredEditorForNewDocument() {
+    final selected = _selectedEditorPanelId(_dockLayout.root);
+    if (selected != null) return selected;
+    if (_activeDocumentId > 0 &&
+        _documents.any((document) => document.id == _activeDocumentId)) {
+      return _editorPanelId(_activeDocumentId);
+    }
+    return null;
+  }
+
   DockNode? _appendEditorToGroup(
     DockNode node,
     String editorId, {
@@ -796,7 +806,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   Future<void> _addDocument({String? sql, String? title}) async {
     if (_isBusy || _repository == null) return;
     await _flushPendingSaves();
-    final preferredEditorId = _editorPanelId(_activeDocumentId);
+    final preferredEditorId = _preferredEditorForNewDocument();
     final nextTitle = title ?? 'Запрос ${_documents.length + 1}';
     final stored = await _repository!.createDocument(
       title: nextTitle,
@@ -870,7 +880,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     if (_isBusy) return;
     await _flushPendingSaves();
     final existing = _documents.indexWhere((item) => item.id == stored.id);
-    final preferredEditorId = _editorPanelId(_activeDocumentId);
+    final preferredEditorId = _preferredEditorForNewDocument();
     if (!mounted) return;
     setState(() {
       if (existing >= 0) {
@@ -898,7 +908,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     await _flushPendingSaves();
     final duplicate = await _repository!.duplicateDocument(source.id);
     if (duplicate == null || !mounted) return;
-    final preferredEditorId = _editorPanelId(_activeDocumentId);
+    final preferredEditorId = _preferredEditorForNewDocument();
     setState(() {
       final document = _fromStoredDocument(duplicate);
       _documents.add(document);
