@@ -37,7 +37,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   String? _schema;
   String? _object;
   String _objectType = '';
-  String _databaseSearch = '';
+  final String _databaseSearch = '';
   String _objectSearch = '';
   String _detailSearch = '';
   List<Map<String, dynamic>> _databases = [];
@@ -468,7 +468,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     } catch (error) {
       if (!mounted || _object != name || _schema != schema) return;
       setState(() {
-        _error = 'Не удалось загрузить столбцы $requestKey: $error';
+        _error = 'Не удалось загрузить столбцы $name: $error';
         _detailLoading = false;
       });
     }
@@ -478,7 +478,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   Future<void> _loadObjectTab(String tab) async {
     if (_schema == null || _object == null ||
         _objectAuxiliary.containsKey(tab) ||
-        _auxiliaryLoadingTabs.contains(tab)) return;
+        _auxiliaryLoadingTabs.contains(tab)) {
+      return;
+    }
     final schema = _schema!;
     final objectName = _object!;
     final objectType = _objectType;
@@ -758,8 +760,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         'Схема': _schema ?? '',
         'Имя': _object ?? '',
         'Тип': _objectType,
-        'Создан': _str(objectRow ?? {}, 'create_date'),
-        'Изменён': _str(objectRow ?? {}, 'modify_date'),
+        'Создан': _str(objectRow, 'create_date'),
+        'Изменён': _str(objectRow, 'modify_date'),
         'ID объекта': _str(properties, 'object_id'),
         'Встроенный объект': _str(properties, 'is_ms_shipped'),
         'Схема привязана': _str(properties, 'is_schema_bound'),
@@ -1316,6 +1318,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
     final escapedName = name.replaceAll(']', ']]');
     final sql = 'ALTER TABLE $selectedTarget ADD [$escapedName] $dataType ${nullable ? 'NULL' : 'NOT NULL'}${defaultExpression.isEmpty ? '' : ' CONSTRAINT [DF_${escapedName}_Default] DEFAULT $defaultExpression'};';
+    if (!mounted) return;
     final apply = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1762,7 +1765,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   IconButton(
                     tooltip: _catalogVisible ? 'Свернуть каталог объектов' : 'Показать каталог объектов',
                     onPressed: () => setState(() => _catalogVisible = !_catalogVisible),
-                    icon: Icon(_catalogVisible ? Icons.left_panel_close_outlined : Icons.left_panel_open_outlined),
+                    icon: Icon(_catalogVisible ? Icons.chevron_left : Icons.chevron_right),
                   ),
                   const Spacer(),
                   PopupMenuButton<String>(
@@ -1869,7 +1872,22 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                       GestureDetector(
                         behavior: HitTestBehavior.translucent,
                         onHorizontalDragUpdate: (details) => setState(() { _catalogWidth = (_catalogWidth + details.delta.dx).clamp(220.0, 560.0).toDouble(); }),
-                        child: MouseRegion(cursor: SystemMouseCursors.resizeColumn, child: SizedBox(width: 10, child: Center(child: Container(width: 3, margin: const EdgeInsets.symmetric(vertical: 8), decoration: BoxDecoration(color: theme.colorScheme.outlineVariant, borderRadius: BorderRadius.circular(4))))),
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.resizeColumn,
+                          child: SizedBox(
+                            width: 10,
+                            child: Center(
+                              child: Container(
+                                width: 3,
+                                margin: const EdgeInsets.symmetric(vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.outlineVariant,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     Expanded(
                       flex: 3,
@@ -2148,12 +2166,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       ),
     );
   }
-
-
-  Widget _sectionHeader(String title, int count) => Padding(
-    padding: const EdgeInsets.fromLTRB(10, 12, 8, 4),
-    child: Text('$title ($count)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-  );
 }
 
 class _ExplorerPanel extends StatelessWidget {
