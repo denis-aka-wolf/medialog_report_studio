@@ -314,7 +314,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           _str(r, 'object_type_desc').toLowerCase().contains(objectQuery),
     ).toList();
 
-    return LayoutBuilder(builder: (context, constraints) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
       if (constraints.maxWidth < 760) {
         return _buildCompactExplorer(theme, databases, objects, detailQuery);
       }
@@ -424,7 +425,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       ],
       ),
     );
-    });
+      },
+    );
   }
 
 
@@ -626,9 +628,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
 class _ExplorerPanel extends StatelessWidget {
   const _ExplorerPanel({
-    required this.title, required this.count, required this.searchHint,
-    required this.searchText, required this.onSearchChanged, required this.child,
+    required this.title,
+    required this.count,
+    required this.searchHint,
+    required this.searchText,
+    required this.onSearchChanged,
+    required this.child,
   });
+
   final String title;
   final int count;
   final String searchHint;
@@ -640,22 +647,58 @@ class _ExplorerPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      decoration: BoxDecoration(border: Border.all(color: scheme.outlineVariant), borderRadius: BorderRadius.circular(8)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 6), child: Row(children: [
-          Expanded(child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
-          Text('$count', style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+      decoration: BoxDecoration(
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: TextFormField(
+              key: ValueKey(searchHint),
+              initialValue: searchText,
+              onChanged: onSearchChanged,
+              style: const TextStyle(fontSize: 11),
+              decoration: InputDecoration(
+                hintText: searchHint,
+                isDense: true,
+                prefixIcon: const Icon(Icons.search, size: 16),
+                border: const OutlineInputBorder(),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
+                ),
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(child: child),
         ],
-        )),
-        Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: TextFormField(
-          key: ValueKey(searchHint), initialValue: searchText,
-          onChanged: onSearchChanged, style: const TextStyle(fontSize: 11),
-          decoration: InputDecoration(hintText: searchHint, isDense: true, prefixIcon: const Icon(Icons.search, size: 16), border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
-        ),
-        ),
-        const Divider(height: 1),
-        Expanded(child: child),
-      ],
       ),
     );
   }
