@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:drift/drift.dart';
 
 import '../database/sql_studio_database.dart';
@@ -27,6 +28,8 @@ class SqlMetadataSnapshot {
 /// refresh never destroys the last known-good tree.
 class SqlServerMetadataRepository {
   SqlServerMetadataRepository(this.database);
+
+  static final ValueNotifier<int> settingsVersion = ValueNotifier(0);
 
   final SqlStudioDatabase database;
 
@@ -109,6 +112,7 @@ class SqlServerMetadataRepository {
       'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
       [key, value, DateTime.now().millisecondsSinceEpoch],
     );
+    settingsVersion.value++;
   }
 
   List<Map<String, dynamic>> _decodeRows(String json) {
