@@ -331,7 +331,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               children: [
                 for (final schema in (objects.map((row) => _str(row, 'schema_name')).toSet().toList()..sort()))
                   ExpansionTile(
-                    dense: true,
                     initiallyExpanded: true,
                     leading: const Icon(Icons.folder_outlined, size: 18),
                     title: Text(schema, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
