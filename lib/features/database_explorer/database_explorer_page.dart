@@ -1471,7 +1471,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final computed = _str(row, 'is_computed') == '1' || _str(row, 'is_computed').toLowerCase() == 'true';
       final computedDefinition = _str(row, 'computed_definition');
       if (computed && computedDefinition.isNotEmpty) {
-        definitions.add('  [$name] AS $computedDefinition');
+        final persisted = _str(row, 'is_persisted') == '1' || _str(row, 'is_persisted').toLowerCase() == 'true';
+        definitions.add('  [$name] AS $computedDefinition${persisted ? ' PERSISTED' : ''}');
         continue;
       }
       final maxLength = int.tryParse(_str(row, 'max_length')) ?? 0;
@@ -1488,9 +1489,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         typeSql += '(${scale.isEmpty ? '7' : scale})';
       }
       final identity = _str(row, 'is_identity') == '1' || _str(row, 'is_identity').toLowerCase() == 'true';
+      final identitySeed = _str(row, 'identity_seed').isEmpty ? '1' : _str(row, 'identity_seed');
+      final identityIncrement = _str(row, 'identity_increment').isEmpty ? '1' : _str(row, 'identity_increment');
       final nullable = _str(row, 'IS_NULLABLE') == 'YES';
       final defaultValue = _str(row, 'default_definition');
-      definitions.add('  [$name] $typeSql${identity ? ' IDENTITY(1,1)' : ''}${nullable ? ' NULL' : ' NOT NULL'}${defaultValue.isEmpty ? '' : ' DEFAULT $defaultValue'}');
+      definitions.add('  [$name] $typeSql${identity ? ' IDENTITY($identitySeed,$identityIncrement)' : ''}${nullable ? ' NULL' : ' NOT NULL'}${defaultValue.isEmpty ? '' : ' DEFAULT $defaultValue'}');
     }
     if (definitions.isEmpty) return 'CREATE TABLE [dbo].[NewTable] ([Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY);';
     final constraintGroups = <String, List<Map<String, dynamic>>>{};
