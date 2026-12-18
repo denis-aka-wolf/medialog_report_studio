@@ -558,6 +558,18 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     label: Text(_database),
                     visualDensity: VisualDensity.compact,
                   ),
+                  if (_lastMetadataSync != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Text(
+                        _metadataRefreshing
+                            ? 'Синхронизация…'
+                            : 'Обновлено: ${_lastMetadataSync!.toLocal().toString().substring(0, 16)}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   const Spacer(),
                   IconButton(
                     tooltip: 'Создать SQL VIEW',
@@ -909,7 +921,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             IconButton(
               visualDensity: VisualDensity.compact,
               tooltip: 'Обновить дерево',
-              onPressed: _loading ? null : _reload,
+              onPressed: _loading || _metadataRefreshing ? null : () => _reload(force: true),
               icon: _loading
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.refresh, size: 18),
