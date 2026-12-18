@@ -272,7 +272,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     try {
       final active = await widget.service.switchDatabase(name);
       if (mounted) setState(() => _loading = false);
-      await _reload(force: true);
+      // Render a cached snapshot immediately; refresh only if it is stale or absent.
+      await _reload();
       if (!mounted) return;
       setState(() { _database = active; });
       if (widget.onDatabaseChanged != null) {
@@ -466,48 +467,63 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     return groups;
   }
 
-  /// Builds schema contents lazily. Large schemas (especially sys) must not
-  /// create hundreds or thousands of ListTile widgets during one expansion.
-  Widget _schemaTile(
-    String schema,
-    List<Map<String, dynamic>> schemaObjects,
-    ThemeData theme, {
-    bool compact = false,
-  }) {
-    const rowHeight = 40.0;
+  final Set<String> _expandedSchemas = <String>{};
 
-    return ExpansionTile(
-      initiallyExpanded: false,
-      tilePadding: compact ? EdgeInsets.zero : null,
-      leading: Icon(Icons.folder_outlined, size: compact ? 17 : 18),
-      title: Text(
-        schema,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-      ),
-      children: [
-        if (schemaObjects.isNotEmpty)
-          ScrollConfiguration(
-            // The schema contents belong to the outer objects list. Disable
-            // the platform's automatic scrollbar for this nested, non-scrollable
-            // list so only one scrollbar is shown for the whole tree.
-            behavior: ScrollConfiguration.of(context).copyWith(
-              scrollbars: false,
+  /// A single virtualized list for schema headers and visible objects.
+  /// Expanding a large schema adds rows to the item model without laying
+  /// out every child at once or creating a nested shrink-wrapped ListView.
+  Widget _buildSchemaTree(
+    List<Map<String, dynamic>> objects,
+    ThemeData theme,
+  ) {
+    final groups = _groupObjectsBySchema(objects);
+    final schemas = groups.keys.toList()..sort();
+    final visibleRows = <({String schema, Map<String, dynamic>? object})>[];
+
+    for (final schema in schemas) {
+      visibleRows.add((schema: schema, object: null));
+      if (_expandedSchemas.contains(schema)) {
+        for (final object in groups[schema]!) {
+          visibleRows.add((schema: schema, object: object));
+        }
+      }
+    }
+
+    return ListView.builder(
+      itemCount: visibleRows.length,
+      itemExtent: 40,
+      addAutomaticKeepAlives: false,
+      itemBuilder: (context, index) {
+        final row = visibleRows[index];
+        if (row.object == null) {
+          final expanded = _expandedSchemas.contains(row.schema);
+          return ListTile(
+            dense: true,
+            visualDensity: VisualDensity.compact,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            leading: Icon(
+              expanded ? Icons.folder_open_outlined : Icons.folder_outlined,
+              size: 18,
             ),
-            child: ListView.builder(
-              primary: false,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              itemExtent: rowHeight,
-              addAutomaticKeepAlives: false,
-              addRepaintBoundaries: true,
-              itemCount: schemaObjects.length,
-              itemBuilder: (context, index) => RepaintBoundary(
-                child: _objectTile(schemaObjects[index], theme),
-              ),
+            title: Text(
+              row.schema,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
-          ),
-      ],
+            trailing: Text(
+              '${groups[row.schema]!.length}',
+              style: theme.textTheme.labelSmall,
+            ),
+            onTap: () => setState(() {
+              if (expanded) {
+                _expandedSchemas.remove(row.schema);
+              } else {
+                _expandedSchemas.add(row.schema);
+              }
+            }),
+          );
+        }
+        return _objectTile(row.object!, theme);
+      },
     );
   }
 
@@ -774,23 +790,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                         searchText: _objectSearch,
                         onSearchChanged: (value) =>
                             setState(() => _objectSearch = value),
-                        child: Builder(
-                          builder: (context) {
-                            final groups = _groupObjectsBySchema(objects);
-                            final schemas = groups.keys.toList()..sort();
-                            return ListView.builder(
-                              itemCount: schemas.length,
-                              itemBuilder: (context, index) {
-                                final schema = schemas[index];
-                                return _schemaTile(
-                                  schema,
-                                  groups[schema]!,
-                                  theme,
-                                );
-                              },
-                            );
-                          },
-                        ),
+                        child: _buildSchemaTree(objects, theme),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -1019,15 +1019,37 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   ) {
     final groups = _groupObjectsBySchema(objects);
     final schemas = groups.keys.toList()..sort();
-    return [
-      for (final schema in schemas)
-        _schemaTile(
-          schema,
-          groups[schema]!,
-          theme,
-          compact: true,
+    final rows = <Widget>[];
+    for (final schema in schemas) {
+      final expanded = _expandedSchemas.contains(schema);
+      rows.add(ListTile(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(
+          expanded ? Icons.folder_open_outlined : Icons.folder_outlined,
+          size: 17,
         ),
-    ];
+        title: Text(
+          schema,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+        trailing: Text('${groups[schema]!.length}', style: theme.textTheme.labelSmall),
+        onTap: () => setState(() {
+          if (expanded) {
+            _expandedSchemas.remove(schema);
+          } else {
+            _expandedSchemas.add(schema);
+          }
+        }),
+      ));
+      if (expanded) {
+        for (final row in groups[schema]!) {
+          rows.add(_objectTile(row, theme));
+        }
+      }
+    }
+    return rows;
   }
 
   Widget _buildCompactExplorer(
