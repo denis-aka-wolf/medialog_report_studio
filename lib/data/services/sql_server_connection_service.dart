@@ -296,8 +296,8 @@ class SqlServerConnectionService {
         'SELECT s.name AS schema_name, o.name AS object_name, '
         'o.type AS object_type, o.type_desc AS object_type_desc, '
         'o.create_date, o.modify_date '
-        'FROM sys.objects o INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
-        "WHERE o.is_ms_shipped = 0 AND o.type IN ('U','V','P','FN','IF','TF','TR') "
+        'FROM sys.all_objects o INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+        "WHERE o.type IN ('U','V','P','PC','FN','IF','TF','TR','FS','FT') "
         'AND (? = N\'\' OR o.name LIKE ? OR s.name LIKE ?) '
         'ORDER BY s.name, o.type_desc, o.name',
         parameters: [filter, '%$filter%', '%$filter%'],
@@ -353,7 +353,7 @@ class SqlServerConnectionService {
       'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
       'WHERE s.name = ? AND o.name = ? '
       'ORDER BY constraint_type, constraint_name',
-      parameters: [schema, objectName],
+      parameters: [schema, objectName, schema, objectName],
       ),
     );
   }
