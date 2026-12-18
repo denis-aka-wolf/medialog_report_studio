@@ -201,14 +201,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (!force && (!_autoMetadataRefresh || cacheIsFresh)) return;
     }
 
-    if (force && repository != null && _metadataMode != 'direct' &&
-        server.isNotEmpty && databaseName.isNotEmpty) {
-      await repository.clearObjectDetails(
-        serverName: server,
-        databaseName: databaseName,
-      );
-    }
-
     if (mounted) {
       setState(() {
         _loading = cached == null;
@@ -231,6 +223,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (repository != null && _metadataMode != 'direct') {
         await repository.saveSnapshot(snapshot);
         if (_metadataMode == 'ram') _ramMetadata[snapshot.cacheKey] = snapshot;
+      }
+      if (force && repository != null && _metadataMode != 'direct') {
+        await repository.clearObjectDetails(
+          serverName: currentServer,
+          databaseName: currentDatabase,
+        );
       }
       if (!mounted) return;
       setState(() {
