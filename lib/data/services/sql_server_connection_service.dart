@@ -262,21 +262,18 @@ class SqlServerConnectionService {
     required String schema,
     required String table,
   }) {
-    return _runExclusive(() async {
-      final schemaLiteral = _sqlStringLiteral(schema);
-      final tableLiteral = _sqlStringLiteral(table);
-      return _executeRaw(
-        'SELECT '
-        'CAST(COLUMN_NAME AS nvarchar(128)) AS COLUMN_NAME, '
-        'CAST(DATA_TYPE AS nvarchar(128)) AS DATA_TYPE, '
-        'CAST(IS_NULLABLE AS nvarchar(3)) AS IS_NULLABLE, '
-        'CAST(ORDINAL_POSITION AS nvarchar(20)) AS ORDINAL_POSITION '
-        'FROM INFORMATION_SCHEMA.COLUMNS '
-        'WHERE TABLE_SCHEMA = $schemaLiteral '
-        'AND TABLE_NAME = $tableLiteral '
-        'ORDER BY ORDINAL_POSITION',
-      );
-    });
+    return _runExclusive(() => _executeRaw(
+      'SELECT c.name AS COLUMN_NAME, t.name AS DATA_TYPE, '
+      'CASE WHEN c.is_nullable = 1 THEN N\'YES\' ELSE N\'NO\' END AS IS_NULLABLE, '
+      'c.column_id AS ORDINAL_POSITION, c.is_identity, c.is_computed '
+      'FROM sys.columns c '
+      'INNER JOIN sys.objects o ON o.object_id = c.object_id '
+      'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+      'INNER JOIN sys.types t ON t.user_type_id = c.user_type_id '
+      'WHERE s.name = ? AND o.name = ? '
+      'ORDER BY c.column_id',
+      parameters: [schema, table],
+    ));
   }
 
 
@@ -343,7 +340,7 @@ class SqlServerConnectionService {
       'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
       'WHERE s.name = ? AND o.name = ? '
       'ORDER BY constraint_type, constraint_name',
-      parameters: [schema, objectName, schema, objectName],
+      parameters: [schema, objectName],
     ));
   }
 
