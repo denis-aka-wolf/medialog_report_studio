@@ -797,26 +797,83 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
     if (rows.isEmpty) return Center(child: Text('Нет данных для раздела «$tab» или недостаточно прав.'));
     if (tab == 'Данные') {
-      final columns = rows.first.keys.toList();
-      return ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: DataTable(
-              columnSpacing: 18,
-              headingRowHeight: 36,
-              dataRowMinHeight: 32,
-              dataRowMaxHeight: 56,
-              columns: [for (final column in columns) DataColumn(label: Text(column, style: const TextStyle(fontSize: 11)))],
-              rows: [for (final row in rows) DataRow(cells: [for (final column in columns) DataCell(ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: SelectableText(row[column]?.toString() ?? 'NULL', style: const TextStyle(fontSize: 10), maxLines: 2),
-              ))])],
+      final columns = rows.isEmpty
+          ? _columns.map((row) => _str(row, 'COLUMN_NAME')).where((v) => v.isNotEmpty).toList()
+          : rows.first.keys.toList();
+      final pageCount = (_dataTotalRows / _dataPageSize).ceil();
+      return Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+          child: Row(children: [
+            Expanded(child: TextFormField(
+              key: ValueKey('data-filter-$_schema-$_object'),
+              initialValue: _dataFilter,
+              onFieldSubmitted: (value) => _reloadDataPage(pageIndex: 0, filter: value),
+              decoration: const InputDecoration(
+                hintText: 'Фильтр по всем столбцам',
+                prefixIcon: Icon(Icons.search, size: 17),
+                isDense: true, border: OutlineInputBorder(),
+              ),
+            )),
+            const SizedBox(width: 8),
+            DropdownButton<int>(
+              value: _dataPageSize,
+              items: const [25, 50, 100, 200].map((value) => DropdownMenuItem(
+                value: value, child: Text('$value / стр.'),
+              )).toList(),
+              onChanged: _dataPageLoading ? null : (value) {
+                if (value != null) { _dataPageSize = value; _reloadDataPage(pageIndex: 0); }
+              },
             ),
-          ),
-        ],
-      );
+            IconButton(
+              tooltip: 'Обновить данные',
+              onPressed: _dataPageLoading ? null : () => _reloadDataPage(),
+              icon: const Icon(Icons.refresh, size: 17),
+            ),
+          ]),
+        ),
+        Expanded(child: _dataPageLoading
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+          : rows.isEmpty
+              ? const Center(child: Text('Нет строк, соответствующих фильтру.'))
+              : Scrollbar(child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SingleChildScrollView(child: DataTable(
+                    sortColumnIndex: _dataSortColumn == null ? null : columns.indexOf(_dataSortColumn!),
+                    sortAscending: !_dataSortDescending,
+                    columnSpacing: 18, headingRowHeight: 36,
+                    dataRowMinHeight: 32, dataRowMaxHeight: 56,
+                    columns: [for (final column in columns) DataColumn(
+                      label: Text(column, style: const TextStyle(fontSize: 11)),
+                      onSort: (_, ascending) {
+                        setState(() { _dataSortColumn = column; _dataSortDescending = !ascending; });
+                        _reloadDataPage(pageIndex: 0);
+                      },
+                    )],
+                    rows: [for (final row in rows) DataRow(cells: [
+                      for (final column in columns) DataCell(ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 240),
+                        child: SelectableText(row[column]?.toString() ?? 'NULL',
+                          style: const TextStyle(fontSize: 10), maxLines: 2),
+                      )),
+                    ])],
+                  )),
+                )),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          child: Row(children: [
+            Text('Строк: $_dataTotalRows · Страница ${_dataTotalRows == 0 ? 0 : _dataPageIndex + 1} из $pageCount', style: const TextStyle(fontSize: 10)),
+            const Spacer(),
+            IconButton(visualDensity: VisualDensity.compact, tooltip: 'Предыдущая страница',
+              onPressed: _dataPageLoading || _dataPageIndex <= 0 ? null : () => _reloadDataPage(pageIndex: _dataPageIndex - 1),
+              icon: const Icon(Icons.chevron_left, size: 18)),
+            IconButton(visualDensity: VisualDensity.compact, tooltip: 'Следующая страница',
+              onPressed: _dataPageLoading || _dataPageIndex + 1 >= pageCount ? null : () => _reloadDataPage(pageIndex: _dataPageIndex + 1),
+              icon: const Icon(Icons.chevron_right, size: 18)),
+          ]),
+        ),
+      ]);
     }
     return ListView(
       children: [
