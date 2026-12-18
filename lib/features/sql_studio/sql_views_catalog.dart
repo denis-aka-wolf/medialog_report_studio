@@ -94,7 +94,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
             TextField(controller: description, decoration: const InputDecoration(labelText: 'Описание')),
             TextField(controller: category, decoration: const InputDecoration(labelText: 'Категория')),
             if (visual) DropdownButtonFormField<String>(
-              value: type,
+              initialValue: type,
               decoration: const InputDecoration(labelText: 'Тип визуализации'),
               items: const [
                 DropdownMenuItem(value: 'table', child: Text('Таблица')),
@@ -109,12 +109,12 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
             if (visual) TextField(controller: config, minLines: 2, maxLines: 5, style: const TextStyle(fontFamily: 'monospace'), decoration: const InputDecoration(labelText: 'Конфигурация JSON', helperText: 'Для графиков: x, y, aggregate. Для таблицы и сводной: параметры отображения.')),
             CheckboxListTile(value: favorite, contentPadding: EdgeInsets.zero, title: const Text('Избранное'), onChanged: (value) => refresh(() => favorite = value ?? false)),
           ],
-        ))),
+        )),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Сохранить')),
         ],
-      )),
+      ),
     );
     if (saved == true && title.text.trim().isNotEmpty && sql.text.trim().isNotEmpty) {
       try {
@@ -176,8 +176,11 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       ],
     ));
     if (yes == true) {
-      if (visual) await widget.repository.deleteVisualView(_id(row));
-      else await widget.repository.deleteSqlView(_id(row));
+      if (visual) {
+        await widget.repository.deleteVisualView(_id(row));
+      } else {
+        await widget.repository.deleteSqlView(_id(row));
+      }
       await _reload();
     }
   }
@@ -204,7 +207,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
     return SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(
       columns: columns.map((c) => DataColumn(label: Text(c))).toList(),
       rows: rows.take(100).map((r) => DataRow(cells: columns.map((c) => DataCell(SelectableText('${r[c] ?? 'NULL'}'))).toList())).toList(),
-    ));
+    ),
+    );
   }
 
   Widget _sqlCard(Map<String, dynamic> row) {
@@ -240,10 +244,11 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
           ),
           const SizedBox(width: 8),
           TextButton.icon(onPressed: () => widget.onOpenSql(_s(row, 'sql_text')), icon: const Icon(Icons.open_in_new), label: const Text('Открыть в редакторе')),
-        ]),
+        ],
         if (preview != null) _rowsTable(preview),
       ],
-    )));
+    ),
+    );
   }
 
   Widget _visualCard(Map<String, dynamic> row) {
@@ -274,10 +279,11 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
           FilledButton.tonalIcon(onPressed: widget.isConnected && !_running.contains(id) ? () => _runVisual(row) : null, icon: _running.contains(id) ? const SizedBox(width: 14,height: 14,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow), label: const Text('Построить')),
           const SizedBox(width: 8),
           TextButton.icon(onPressed: () => widget.onOpenSql(_s(row, 'source_sql')), icon: const Icon(Icons.open_in_new), label: const Text('Открыть SQL')),
-        ]),
+        ],
         if (rows != null) _visualResult(row, rows),
       ],
-    )));
+    ),
+    );
   }
 
   Widget _visualResult(Map<String, dynamic> view, List<Map<String, dynamic>> rows) {
@@ -315,7 +321,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
         rows: orderedRows.map((r) => DataRow(cells: [
           DataCell(Text(r)),
           ...orderedColumns.map((col) => DataCell(Text(result(values[r]?[col] ?? []).toStringAsFixed(2)))),
-        ])).toList(),
+        ],
+        )).toList(),
       ));
     }
     if (type == 'table') {
@@ -324,7 +331,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       return SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(
         columns: columns.map((c) => DataColumn(label: Text(c))).toList(),
         rows: visible.map((r) => DataRow(cells: columns.map((c) => DataCell(SelectableText('${r[c] ?? 'NULL'}'))).toList())).toList(),
-      ));
+      ),
+      );
     }
     final yKey = config['y']?.toString() ?? rows.first.keys.last;
     final xKey = config['x']?.toString() ?? rows.first.keys.first;
@@ -334,7 +342,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       return SizedBox(height: 190, child: CustomPaint(
         painter: _SqlLineChartPainter(numeric, Theme.of(context).colorScheme.primary),
         child: const SizedBox.expand(),
-      ));
+      ),
+      );
     }
     return SizedBox(height: 190, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       for (var i = 0; i < numeric.length && i < 30; i++)
@@ -342,7 +351,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Container(height: maxValue <= 0 ? 2 : 150 * numeric[i] / maxValue, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: const BorderRadius.vertical(top: Radius.circular(3)))),
         ))),
-    ]));
+    ],
+    ));
   }
 
   @override
@@ -353,7 +363,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
         const Expanded(child: Text('Представления', style: TextStyle(fontWeight: FontWeight.w700))),
         IconButton(tooltip: 'Обновить', onPressed: _reload, icon: const Icon(Icons.refresh, size: 18)),
         IconButton(tooltip: 'Создать', onPressed: () => _edit(visual: _kind == 'visual'), icon: const Icon(Icons.add, size: 18)),
-      ])),
+      ],
+      )),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: SegmentedButton<String>(
         segments: const [
           ButtonSegment(value: 'sql', label: Text('SQL-запросы'), icon: Icon(Icons.code)),
@@ -361,6 +372,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
         ],
         selected: {_kind},
         onSelectionChanged: (value) => setState(() => _kind = value.first),
+      ),
       )),
       Padding(padding: const EdgeInsets.all(10), child: TextField(
         decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Поиск по названию, категории и SQL', isDense: true),
@@ -369,6 +381,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
           _searchDebounce?.cancel();
           _searchDebounce = Timer(const Duration(milliseconds: 300), _reload);
         },
+      ),
       )),
       if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       if (_loading) const Expanded(child: Center(child: CircularProgressIndicator()))
@@ -387,6 +400,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
               ],
             ),
         ],
+      ),
       )),
     ]);
   }
