@@ -1667,7 +1667,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Исходный SQL-код недоступен для этого объекта.')));
       } else {
         final editableDefinition = definition.replaceFirstMapped(
-          RegExp(r'^\\s*CREATE(?:\\s+OR\\s+ALTER)?\\s+(VIEW|PROC(?:EDURE)?|FUNCTION|TRIGGER)', caseSensitive: false),
+          RegExp(r'^\s*CREATE(?:\s+OR\s+ALTER)?\s+(VIEW|PROC(?:EDURE)?|FUNCTION|TRIGGER)', caseSensitive: false),
           (match) => 'ALTER ${match.group(1)}',
         );
         widget.onOpenQuery(editableDefinition);
