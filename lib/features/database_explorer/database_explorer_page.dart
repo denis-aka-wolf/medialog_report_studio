@@ -1164,6 +1164,97 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     );
   }
 
+  Future<void> _editDataRow(Map<String, dynamic>? row) async {
+    if (_schema == null || _object == null || !_isTableType(_objectType)) return;
+    if (row != null) {
+      await _loadExtendedDetails();
+      final primaryKeys = _indexes.where((item) => item['is_primary_key'] == true || item['is_primary_key']?.toString() == '1')
+          .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet().toList();
+      if (primaryKeys.isEmpty) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Редактирование и удаление требуют первичного ключа.')));
+        return;
+      }
+    }
+    final controllers = <String, TextEditingController>{};
+    for (final column in _columns) {
+      final name = _str(column, 'COLUMN_NAME');
+      final identity = _str(column, 'is_identity') == '1' || _str(column, 'is_identity').toLowerCase() == 'true';
+      final computed = _str(column, 'is_computed') == '1' || _str(column, 'is_computed').toLowerCase() == 'true';
+      if (name.isNotEmpty && !identity && !computed) {
+        controllers[name] = TextEditingController(text: row?[name]?.toString() ?? '');
+      }
+    }
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(row == null ? 'Добавить строку' : 'Изменить строку'),
+          content: SizedBox(width: 560, height: 480, child: ListView(
+            children: [for (final entry in controllers.entries)
+              Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(
+                controller: entry.value,
+                decoration: InputDecoration(labelText: entry.key, isDense: true, border: const OutlineInputBorder()),
+              )),
+            ],
+          )),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Сохранить')),
+          ],
+        ),
+      );
+      if (saved != true || !mounted) return;
+      final values = <String, dynamic>{};
+      for (final entry in controllers.entries) {
+        final value = entry.value.text;
+        if (row == null) { if (value.isNotEmpty) values[entry.key] = value; }
+        else if (value != (row[entry.key]?.toString() ?? '')) { values[entry.key] = value.isEmpty ? null : value; }
+      }
+      if (row == null) {
+        await widget.service.insertObjectRow(schema: _schema!, objectName: _object!, values: values);
+      } else if (values.isNotEmpty) {
+        final keyColumns = _indexes.where((item) => item['is_primary_key'] == true || item['is_primary_key']?.toString() == '1')
+            .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet();
+        final keyValues = <String, dynamic>{for (final key in keyColumns) key: row[key]};
+        await widget.service.updateObjectRow(schema: _schema!, objectName: _object!, keyValues: keyValues, values: values);
+      }
+      if (mounted) await _reloadDataPage();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось сохранить строку: $error')));
+    } finally {
+      for (final controller in controllers.values) { controller.dispose(); }
+    }
+  }
+
+  Future<void> _deleteDataRow(Map<String, dynamic> row) async {
+    await _loadExtendedDetails();
+    final keyColumns = _indexes.where((item) => item['is_primary_key'] == true || item['is_primary_key']?.toString() == '1')
+        .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet();
+    if (keyColumns.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Удаление требует первичного ключа.')));
+      return;
+    }
+    final keyValues = <String, dynamic>{for (final key in keyColumns) key: row[key]};
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить строку?'),
+        content: Text('Будет удалена одна строка по первичному ключу: ${keyValues.entries.map((e) => '${e.key} = ${e.value}').join(', ')}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+            onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.service.deleteObjectRow(schema: _schema!, objectName: _object!, keyValues: keyValues);
+      if (mounted) await _reloadDataPage();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось удалить строку: $error')));
+    }
+  }
   String _createTableScript() {
     final definitions = <String>[];
     for (final row in _columns) {
