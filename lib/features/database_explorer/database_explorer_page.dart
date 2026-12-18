@@ -1307,11 +1307,25 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       definitions.add('  [$name] $typeSql${identity ? ' IDENTITY(1,1)' : ''}${nullable ? ' NULL' : ' NOT NULL'}${defaultValue.isEmpty ? '' : ' DEFAULT $defaultValue'}');
     }
     if (definitions.isEmpty) return 'CREATE TABLE [dbo].[NewTable] ([Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY);';
-    final primaryKeyColumns = _indexes.where((row) => row['is_primary_key'] == true || row['is_primary_key']?.toString() == '1')
-        .map((row) => _str(row, 'column_name')).where((value) => value.isNotEmpty).toSet();
-    if (primaryKeyColumns.isNotEmpty) {
-      final keyName = 'PK_${_object ?? 'NewTable'}'.replaceAll(']', ']]');
-      definitions.add('  CONSTRAINT [$keyName] PRIMARY KEY (${primaryKeyColumns.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ')})');
+    final constraintGroups = <String, List<Map<String, dynamic>>>{};
+    for (final constraint in _constraints) {
+      final name = _str(constraint, 'constraint_name');
+      if (name.isNotEmpty) (constraintGroups[name] ??= []).add(constraint);
+    }
+    for (final entry in constraintGroups.entries) {
+      final rows = entry.value;
+      final kind = _str(rows.first, 'constraint_type').toUpperCase();
+      final name = entry.key.replaceAll(']', ']]');
+      final columns = rows.map((row) => _str(row, 'column_name'))
+          .where((value) => value.isNotEmpty).toSet();
+      if (kind == 'PRIMARY_KEY_CONSTRAINT' && columns.isNotEmpty) {
+        definitions.add('  CONSTRAINT [$name] PRIMARY KEY (${columns.map((value) => '[${value.replaceAll(']', ']]')}]').join(', ')})');
+      } else if (kind == 'UNIQUE_CONSTRAINT' && columns.isNotEmpty) {
+        definitions.add('  CONSTRAINT [$name] UNIQUE (${columns.map((value) => '[${value.replaceAll(']', ']]')}]').join(', ')})');
+      } else if (kind == 'CHECK_CONSTRAINT') {
+        final expression = _str(rows.first, 'definition');
+        if (expression.isNotEmpty) definitions.add('  CONSTRAINT [$name] CHECK $expression');
+      }
     }
     final schema = (_schema ?? 'dbo').replaceAll(']', ']]');
     final tableScript = 'CREATE TABLE [$schema].[NewTable] (\n${definitions.join(',\n')}\n);';
@@ -1320,7 +1334,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final indexName = _str(index, 'index_name');
       final isPrimary = _str(index, 'is_primary_key') == '1' || _str(index, 'is_primary_key').toLowerCase() == 'true';
       final isConstraint = _str(index, 'is_unique_constraint') == '1' || _str(index, 'is_unique_constraint').toLowerCase() == 'true';
-      if (indexName.isNotEmpty && !isPrimary && !isConstraint && _str(index, 'is_disabled') != '1') {
+      if (indexName.isNotEmpty && !isPrimary && !isConstraint && _str(index, 'is_disabled') != '1' && !_str(index, 'index_type').toUpperCase().contains('COLUMNSTORE')) {
         (groupedIndexes[indexName] ??= []).add(index);
       }
     }
@@ -1338,9 +1352,35 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final indexName = entry.key.replaceAll(']', ']]');
       final keys = keyColumns.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ');
       final includes = includedColumns.isEmpty ? '' : ' INCLUDE (${includedColumns.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ')})';
-      indexScripts.add('CREATE ${unique ? 'UNIQUE ' : ''}${clustered ? 'CLUSTERED' : 'NONCLUSTERED'} INDEX [$indexName] ON [$schema].[NewTable] ($keys)$includes;');
+      final filter = _str(rows.first, 'filter_definition');
+      final filterSql = filter.isEmpty ? '' : ' WHERE $filter';
+      indexScripts.add('CREATE ${unique ? 'UNIQUE ' : ''}${clustered ? 'CLUSTERED' : 'NONCLUSTERED'} INDEX [$indexName] ON [$schema].[NewTable] ($keys)$includes$filterSql;');
     }
-    return [tableScript, ...indexScripts].join('\n\n');
+    final foreignKeyGroups = <String, List<Map<String, dynamic>>>{};
+    for (final foreignKey in _foreignKeys) {
+      final name = _str(foreignKey, 'foreign_key_name');
+      if (name.isNotEmpty) (foreignKeyGroups[name] ??= []).add(foreignKey);
+    }
+    final foreignKeyScripts = <String>[];
+    for (final entry in foreignKeyGroups.entries) {
+      final rows = entry.value..sort((a, b) =>
+        (int.tryParse(_str(a, 'constraint_column_id')) ?? 0)
+            .compareTo(int.tryParse(_str(b, 'constraint_column_id')) ?? 0));
+      final localColumns = rows.map((row) => _str(row, 'column_name'))
+          .where((value) => value.isNotEmpty).map((value) => '[${value.replaceAll(']', ']]')}]').join(', ');
+      final remoteColumns = rows.map((row) => _str(row, 'referenced_column'))
+          .where((value) => value.isNotEmpty).map((value) => '[${value.replaceAll(']', ']]')}]').join(', ');
+      if (localColumns.isEmpty || remoteColumns.isEmpty) continue;
+      final remoteSchema = _str(rows.first, 'referenced_schema').replaceAll(']', ']]');
+      final remoteObject = _str(rows.first, 'referenced_object').replaceAll(']', ']]');
+      final name = entry.key.replaceAll(']', ']]');
+      final deleteAction = _str(rows.first, 'delete_referential_action_desc');
+      final updateAction = _str(rows.first, 'update_referential_action_desc');
+      final onDelete = deleteAction.isEmpty || deleteAction == 'NO_ACTION' ? '' : ' ON DELETE ${deleteAction.replaceAll('_', ' ')}';
+      final onUpdate = updateAction.isEmpty || updateAction == 'NO_ACTION' ? '' : ' ON UPDATE ${updateAction.replaceAll('_', ' ')}';
+      foreignKeyScripts.add('ALTER TABLE [$schema].[NewTable] ADD CONSTRAINT [$name] FOREIGN KEY ($localColumns) REFERENCES [$remoteSchema].[$remoteObject] ($remoteColumns)$onDelete$onUpdate;');
+    }
+    return [tableScript, ...indexScripts, ...foreignKeyScripts].join('\n\n');
   }
 
   Future<void> _confirmDropObject() async {
