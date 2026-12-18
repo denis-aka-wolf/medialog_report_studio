@@ -1206,7 +1206,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
     if (row != null) {
       await _loadExtendedDetails();
-      final primaryKeys = _indexes.where((item) => item['is_primary_key'] == true || item['is_primary_key']?.toString() == '1')
+      final primaryKeys = _indexes.where((item) => item['is_primary_key'] == true || _str(item, 'is_primary_key') == '1' || _str(item, 'is_primary_key').toLowerCase() == 'true')
           .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet().toList();
       if (primaryKeys.isEmpty) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Редактирование и удаление требуют первичного ключа.')));
@@ -1251,7 +1251,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (row == null) {
         await widget.service.insertObjectRow(schema: _schema!, objectName: _object!, values: values);
       } else if (values.isNotEmpty) {
-        final keyColumns = _indexes.where((item) => item['is_primary_key'] == true || item['is_primary_key']?.toString() == '1')
+        final keyColumns = _indexes.where((item) => item['is_primary_key'] == true || _str(item, 'is_primary_key') == '1' || _str(item, 'is_primary_key').toLowerCase() == 'true')
             .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet();
         final keyValues = <String, dynamic>{for (final key in keyColumns) key: row[key]};
         await widget.service.updateObjectRow(schema: _schema!, objectName: _object!, keyValues: keyValues, values: values);
@@ -1266,7 +1266,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Future<void> _deleteDataRow(Map<String, dynamic> row) async {
     await _loadExtendedDetails();
-    final keyColumns = _indexes.where((item) => item['is_primary_key'] == true || item['is_primary_key']?.toString() == '1')
+    final keyColumns = _indexes.where((item) => item['is_primary_key'] == true || _str(item, 'is_primary_key') == '1' || _str(item, 'is_primary_key').toLowerCase() == 'true')
         .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet();
     if (keyColumns.isEmpty) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Удаление требует первичного ключа.')));
