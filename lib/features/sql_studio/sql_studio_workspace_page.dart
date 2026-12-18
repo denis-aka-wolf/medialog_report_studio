@@ -126,6 +126,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   int _activeDocumentId = 0;
   int _lastExplorerRequestId = 0;
   final List<({int requestId, String sql, String title})> _pendingQueryRequests = [];
+  bool _processingPendingQueryRequests = false;
   final ValueNotifier<int> _historyRevision = ValueNotifier<int>(0);
   SqlStudioRepository? _repository;
   Timer? _saveDebounce;
@@ -354,10 +355,21 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   }
 
   Future<void> _processPendingQueryRequests() async {
-    if (!mounted || _isRestoring || _repository == null || _isBusy) return;
-    while (_pendingQueryRequests.isNotEmpty && mounted && !_isBusy) {
-      final request = _pendingQueryRequests.removeAt(0);
-      await _addDocument(sql: request.sql, title: request.title);
+    if (!mounted ||
+        _isRestoring ||
+        _repository == null ||
+        _isBusy ||
+        _processingPendingQueryRequests) {
+      return;
+    }
+    _processingPendingQueryRequests = true;
+    try {
+      while (_pendingQueryRequests.isNotEmpty && mounted && !_isBusy) {
+        final request = _pendingQueryRequests.removeAt(0);
+        await _addDocument(sql: request.sql, title: request.title);
+      }
+    } finally {
+      _processingPendingQueryRequests = false;
     }
   }
 
@@ -837,9 +849,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     });
     await _persistSession();
     _scheduleWorkspacePreferencesSave();
-    // A request can arrive while SQL Studio is still restoring. Drain any
-    // requests queued during this asynchronous document creation as well.
-    await _processPendingQueryRequests();
   }
 
   Future<void> _favoriteDocument(int id) async {
