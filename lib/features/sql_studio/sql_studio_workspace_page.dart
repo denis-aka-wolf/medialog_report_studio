@@ -541,6 +541,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     _isBusy = widget.service.isBusy ||
         _documents.any((document) => document.isExecuting);
     _refreshFloatingPanelSnapshot();
+    if (!_isBusy) unawaited(_processPendingQueryRequests());
   }
 
   Future<void> _restoreWorkspace() async {
@@ -640,7 +641,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         restored = [storedDocuments.first];
       }
 
-      if (restored.isEmpty) {
+      if (restored.isEmpty &&
+          _pendingQueryRequests.isEmpty &&
+          widget.initialQuery == null) {
         restored = [
           await repository.createDocument(
             title: 'Запрос 1',
