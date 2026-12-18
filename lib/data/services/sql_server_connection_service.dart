@@ -196,6 +196,14 @@ class SqlServerConnectionService {
   }
 
 
+  Future<List<Map<String, dynamic>>> getExplorerOverview() {
+    return _runExclusive(() => _executeRaw(
+      'SELECT CAST(SERVERPROPERTY(\\'ServerName\\') AS nvarchar(256)) AS server_name, '
+      'DB_NAME() AS database_name, d.name, d.state_desc '
+      'FROM sys.databases d ORDER BY d.name',
+    ));
+  }
+
   Future<String> getServerName() {
     return _runExclusive(() async {
       final rows = await _executeRaw(
@@ -233,8 +241,7 @@ class SqlServerConnectionService {
       }
       final escapedName = name.replaceAll(']', ']]');
       await _executeRaw('USE [$escapedName]');
-      final rows = await _executeRaw('SELECT DB_NAME() AS database_name');
-      return rows.isEmpty ? '' : _stringValue(rows.first['database_name']);
+      return name;
     });
   }
 
@@ -297,7 +304,7 @@ class SqlServerConnectionService {
         'o.type AS object_type, o.type_desc AS object_type_desc, '
         'o.create_date, o.modify_date '
         'FROM sys.all_objects o INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
-        "WHERE o.type IN ('U','V','P','PC','FN','IF','TF','TR','FS','FT') "
+        "WHERE o.type IN ('U','S','V','P','PC','FN','IF','TF','TR','FS','FT') "
         'AND (? = N\'\' OR o.name LIKE ? OR s.name LIKE ?) '
         'ORDER BY s.name, o.type_desc, o.name',
         parameters: [filter, '%$filter%', '%$filter%'],
