@@ -152,7 +152,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _schema = schema;
       _object = name;
       _objectType = type;
-      _detailLoading = type == 'USER_TABLE' || type == 'VIEW';
+      _detailLoading = _isTabularType(type);
       _columns = [];
       _indexes = [];
       _constraints = [];
@@ -166,7 +166,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     // immediately in the structure pane. ODBC uses one shared connection,
     // therefore firing six metadata requests in parallel only queues them
     // serially and makes object selection appear frozen.
-    if (type != 'USER_TABLE' && type != 'VIEW') {
+    if (!_isTabularType(type)) {
       return;
     }
     try {
