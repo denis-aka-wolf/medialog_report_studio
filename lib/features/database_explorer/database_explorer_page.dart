@@ -181,7 +181,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   String _script(String action) {
     final target = _qualifiedName();
-    final columns = _columns.map((row) => _str(row, 'COLUMN_NAME')).where((s) => s.isNotEmpty).toList();
+    final columns = _columns.where((row) => row['is_identity']?.toString() != '1' && row['is_computed']?.toString() != '1' && row['is_identity'] != true && row['is_computed'] != true).map((row) => _str(row, 'COLUMN_NAME')).where((s) => s.isNotEmpty).toList();
     final keys = _indexes.where((row) => row['is_primary_key'] == true || row['is_primary_key']?.toString() == '1')
         .map((row) => _str(row, 'column_name')).where((s) => s.isNotEmpty).toSet().toList();
     switch (action) {
