@@ -361,13 +361,18 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     if (controller == null) return;
     final matches = _documents.where((item) => item.id == _activeDocumentId);
     final document = matches.isEmpty ? null : matches.first;
-    unawaited(_sendFloatingPanelSnapshot(controller, {
-      'panelTitle': 'Свойства',
-      'documentTitle': document?.title ?? 'Не выбран',
-      'isConnected': widget.isConnected,
-      'section': _section.title,
-      'sqlLength': document?.initialQuery?.length ?? 0,
-    }));
+    unawaited(
+      _sendFloatingPanelSnapshot(
+        controller,
+        {
+          'panelTitle': 'Свойства',
+          'documentTitle': document?.title ?? 'Не выбран',
+          'isConnected': widget.isConnected,
+          'section': _section.title,
+          'sqlLength': document?.initialQuery?.length ?? 0,
+        },
+      ),
+    );
   }
 
   Future<void> _sendFloatingPanelSnapshot(
@@ -482,10 +487,14 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       final storedFavorites = await repository.loadFavorites();
       _favoriteKeys
         ..clear()
-        ..addAll(storedFavorites.map((favorite) => _favoriteKey(
-          favorite['title']?.toString() ?? '',
-          favorite['sql_text']?.toString() ?? '',
-        )));
+        ..addAll(
+          storedFavorites.map(
+            (favorite) => _favoriteKey(
+              favorite['title']?.toString() ?? '',
+              favorite['sql_text']?.toString() ?? '',
+            ),
+          ),
+        );
       final session = await repository.loadSession();
       final byId = {for (final document in storedDocuments) document.id: document};
 
@@ -1551,9 +1560,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   }
 
   bool _isFavorite(SqlStudioDocument document) {
-    return _favorites.any((favorite) =>
-        _stringValue(favorite, 'title') == document.title &&
-        _stringValue(favorite, 'sql_text') == document.sqlText);
+    return _favorites.any(
+      (favorite) =>
+          _stringValue(favorite, 'title') == document.title &&
+          _stringValue(favorite, 'sql_text') == document.sqlText,
+    );
   }
 
   Future<void> _favoriteDocument(SqlStudioDocument document) async {
@@ -1683,9 +1694,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
           const PopupMenuItem(value: 'rename', child: Text('Переименовать')),
           PopupMenuItem(
             value: 'favorite',
-            child: Text(_isFavorite(document)
-                ? 'Убрать из избранного'
-                : 'Добавить в избранное'),
+            child: Text(
+              _isFavorite(document)
+                  ? 'Убрать из избранного'
+                  : 'Добавить в избранное',
+            ),
           ),
           const PopupMenuDivider(),
           const PopupMenuItem(value: 'unfiled', child: Text('Переместить в корень')),
