@@ -69,29 +69,31 @@ class SqlServerMetadataRepository {
 
   Future<void> saveSnapshot(SqlMetadataSnapshot snapshot) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    await _write(() => database.transaction(() async {
-      await _write(() => database.customStatement(
-        'INSERT INTO sql_metadata_snapshots '
-        '(cache_key, server_name, database_name, overview_json, objects_json, '
-        'synced_at, sync_status, error_text) VALUES (?, ?, ?, ?, ?, ?, ?, NULL) '
-        'ON CONFLICT(cache_key) DO UPDATE SET '
-        'server_name = excluded.server_name, '
-        'database_name = excluded.database_name, '
-        'overview_json = excluded.overview_json, '
-        'objects_json = excluded.objects_json, '
-        'synced_at = excluded.synced_at, '
-        'sync_status = excluded.sync_status, error_text = NULL',
-        [
-          snapshot.cacheKey,
-          snapshot.serverName,
-          snapshot.databaseName,
-          jsonEncode(snapshot.overview, toEncodable: _encodeFallback),
-          jsonEncode(snapshot.objects, toEncodable: _encodeFallback),
-          now,
-          'success',
-        ],
-  )    ));
-    });
+    await _write(
+      () => database.transaction(() async {
+        await database.customStatement(
+          'INSERT INTO sql_metadata_snapshots '
+          '(cache_key, server_name, database_name, overview_json, objects_json, '
+          'synced_at, sync_status, error_text) VALUES (?, ?, ?, ?, ?, ?, ?, NULL) '
+          'ON CONFLICT(cache_key) DO UPDATE SET '
+          'server_name = excluded.server_name, '
+          'database_name = excluded.database_name, '
+          'overview_json = excluded.overview_json, '
+          'objects_json = excluded.objects_json, '
+          'synced_at = excluded.synced_at, '
+          'sync_status = excluded.sync_status, error_text = NULL',
+          [
+            snapshot.cacheKey,
+            snapshot.serverName,
+            snapshot.databaseName,
+            jsonEncode(snapshot.overview, toEncodable: _encodeFallback),
+            jsonEncode(snapshot.objects, toEncodable: _encodeFallback),
+            now,
+            'success',
+          ],
+        );
+      }),
+    );
   }
 
   Future<void> recordFailure({
