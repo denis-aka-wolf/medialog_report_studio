@@ -162,10 +162,14 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     if (!_autoHidden.remove(panelId)) return;
     final root = _layout.root;
     if (root is DockTabs) {
-      _commit(DockLayout(root.copyWith(
-        panels: [...root.panels, panelId],
-        activePanel: panelId,
-      )));
+      _commit(
+        DockLayout(
+          root.copyWith(
+            panels: [...root.panels, panelId],
+            activePanel: panelId,
+          ),
+        ),
+      );
     } else {
       _commit(
         DockLayout(
@@ -520,14 +524,30 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                           ),
                         ),
                       ),
-                    _edgeDropZone(selected, DockSide.left, Alignment.centerLeft,
-                        const Size(26, double.infinity),),
-                    _edgeDropZone(selected, DockSide.right, Alignment.centerRight,
-                        const Size(26, double.infinity),),
-                    _edgeDropZone(selected, DockSide.top, Alignment.topCenter,
-                        const Size(double.infinity, 26),),
-                    _edgeDropZone(selected, DockSide.bottom, Alignment.bottomCenter,
-                        const Size(double.infinity, 26),),
+                    _edgeDropZone(
+                      selected,
+                      DockSide.left,
+                      Alignment.centerLeft,
+                      const Size(26, double.infinity),
+                    ),
+                    _edgeDropZone(
+                      selected,
+                      DockSide.right,
+                      Alignment.centerRight,
+                      const Size(26, double.infinity),
+                    ),
+                    _edgeDropZone(
+                      selected,
+                      DockSide.top,
+                      Alignment.topCenter,
+                      const Size(double.infinity, 26),
+                    ),
+                    _edgeDropZone(
+                      selected,
+                      DockSide.bottom,
+                      Alignment.bottomCenter,
+                      const Size(double.infinity, 26),
+                    ),
                   ],
                 ),
               ),
