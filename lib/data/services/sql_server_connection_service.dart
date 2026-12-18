@@ -318,7 +318,7 @@ class SqlServerConnectionService {
         'o.type AS object_type, o.type_desc AS object_type_desc, '
         'o.create_date, o.modify_date '
         'FROM sys.all_objects o INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
-        "WHERE o.type IN ('U','S','V','P','PC','FN','IF','TF','TR','FS','FT','SN','SO','AF','C','D','F','PK','UQ','IT','TT','SQ') "
+        "WHERE o.type IN ('U','S','V','P','PC','FN','IF','TF','TR','TA','FS','FT','SN','SO','AF','C','D','F','PK','UQ','IT','TT','SQ','R','RF','X','PG') "
         'AND (? = N\'\' OR o.name LIKE ? OR s.name LIKE ?) '
         'ORDER BY s.name, o.type_desc, o.name',
         parameters: [filter, '%$filter%', '%$filter%'],
