@@ -328,7 +328,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             _extendedDetailsLoaded = details.containsKey('indexes') &&
                 details.containsKey('constraints') &&
                 details.containsKey('foreignKeys') &&
-                details.containsKey('dependencies');
+                details.containsKey('dependencies') &&
+                (cacheIsFresh || !_autoMetadataRefresh);
           });
           if (cacheIsFresh || !_autoMetadataRefresh) return;
         }
@@ -338,6 +339,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       setState(() {
         _columns = columns;
         _detailLoading = false;
+        _extendedDetailsLoaded = false;
       });
       if (metadataRepository != null) {
         await metadataRepository.saveObjectDetails(
@@ -357,7 +359,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
-  List<Map<String, dynamic>> _rowsFromDetails(\n    Map<String, dynamic> details,\n    String key,\n  ) {\n    final value = details[key];\n    if (value is! List) return [];\n    return value.map((row) => Map<String, dynamic>.from(row as Map)).toList();\n  }\n\n  Future<void> _loadExtendedDetails() async {
+  List<Map<String, dynamic>> _rowsFromDetails(
+    Map<String, dynamic> details,
+    String key,
+  ) {\n    final value = details[key];\n    if (value is! List) return [];\n    return value.map((row) => Map<String, dynamic>.from(row as Map)).toList();\n  }\n\n  Future<void> _loadExtendedDetails() async {
     if (_extendedDetailsLoaded || _extendedDetailsLoading ||
         _schema == null || _object == null) {
       return;
