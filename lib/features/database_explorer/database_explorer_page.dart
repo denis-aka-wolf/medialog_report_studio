@@ -244,7 +244,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     } catch (error) {
       if (repository != null && server.isNotEmpty && databaseName.isNotEmpty) {
         try {
-          await repository.recordFailure(serverName: server, databaseName: databaseName, error: error.toString());
+          await repository.recordFailure(
+            serverName: server,
+            databaseName: databaseName,
+            error: error.toString(),
+          );
         } catch (_) {}
       }
       if (mounted) {
@@ -253,10 +257,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             : 'Не удалось обновить метаданные. Показана последняя сохранённая копия. $error');
       }
     } finally {
-      if (mounted) setState(() {
-        _loading = false;
-        _metadataRefreshing = false;
-      });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _metadataRefreshing = false;
+        });
+      }
     }
   }
 
@@ -475,8 +481,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     return ExpansionTile(
       initiallyExpanded: false,
       tilePadding: compact ? EdgeInsets.zero : null,
-      hoverColor: Colors.transparent,
-      focusColor: Colors.transparent,
       leading: Icon(Icons.folder_outlined, size: compact ? 17 : 18),
       title: Text(
         schema,
@@ -490,7 +494,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               primary: false,
               padding: EdgeInsets.zero,
               itemExtent: rowHeight,
-              cacheExtent: 160,
+              scrollCacheExtent: 160,
               addAutomaticKeepAlives: false,
               addRepaintBoundaries: true,
               itemCount: schemaObjects.length,
