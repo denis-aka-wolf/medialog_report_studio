@@ -88,6 +88,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _definition = null;
   }
 
+  bool _isTabularType(String type) =>
+      type == 'USER_TABLE' ||
+      type == 'SYSTEM_TABLE' ||
+      type == 'VIEW' ||
+      type == 'SYSTEM_VIEW';
+
   String _str(Map<String, dynamic> row, String key) {
     for (final entry in row.entries) {
       if (entry.key.toLowerCase() == key.toLowerCase()) {
@@ -101,18 +107,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (!widget.isConnected || !widget.isActive || _loading) return;
     setState(() { _loading = true; _error = null; });
     try {
-      final result = await Future.wait([
-        widget.service.getServerName(),
-        widget.service.getCurrentDatabase(),
-        widget.service.getDatabases(),
-        widget.service.getDatabaseObjects(),
-      ]);
+      final overview = await widget.service.getExplorerOverview();
+      final objects = await widget.service.getDatabaseObjects();
       if (!mounted) return;
       setState(() {
-        _server = result[0] as String;
-        _database = result[1] as String;
-        _databases = result[2] as List<Map<String, dynamic>>;
-        _objects = result[3] as List<Map<String, dynamic>>;
+        _server = overview.isEmpty ? '' : _str(overview.first, 'server_name');
+        _database = overview.isEmpty ? '' : _str(overview.first, 'database_name');
+        _databases = overview;
+        _objects = objects;
         _clearSelection();
       });
     } catch (error) {
@@ -495,8 +497,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                   )
                                 : ListView(
                                     children: [
-                                      if (_objectType == 'USER_TABLE' ||
-                                          _objectType == 'VIEW') ...[
+                                      if (_isTabularType(_objectType)) ...[
                                         _sectionHeader(
                                           'Столбцы',
                                           _columns.length,
@@ -788,7 +789,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                       child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                     )
                   else ...[
-                    if (_objectType == 'USER_TABLE' || _objectType == 'VIEW')
+                    if (_isTabularType(_objectType))
                       ExpansionTile(
                         initiallyExpanded: true,
                         tilePadding: EdgeInsets.zero,
