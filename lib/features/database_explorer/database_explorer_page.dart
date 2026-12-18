@@ -358,7 +358,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   IconButton(
                     tooltip: 'Создать SQL VIEW',
                     onPressed: () => widget.onOpenQuery(
-                      'CREATE VIEW [dbo].[NewView]\\nAS\\nSELECT 1 AS ExampleColumn;',
+                      'CREATE VIEW [dbo].[NewView]\nAS\nSELECT 1 AS ExampleColumn;',
                     ),
                     icon: const Icon(Icons.add_box_outlined),
                   ),
