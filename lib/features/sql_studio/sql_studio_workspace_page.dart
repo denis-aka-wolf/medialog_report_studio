@@ -996,6 +996,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
               initialQuery: document.initialQuery,
               documentTitle: document.title,
               queryRequestId: document.queryRequestId,
+              databaseChangeRequestId: widget.databaseChangeRequestId,
               initialCursorOffset: document.cursorOffset,
               initialScrollOffset: document.scrollOffset,
               onDocumentChanged: (edit) => _handleDocumentChanged(document.id, edit),
