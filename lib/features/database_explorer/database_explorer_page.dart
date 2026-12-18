@@ -1355,9 +1355,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   ),
                   const Spacer(),
                   IconButton(
-                    tooltip: 'Создать SQL VIEW',
+                    tooltip: 'Создать SQL-объект',
                     onPressed: () => widget.onOpenQuery(
-                      'CREATE VIEW [dbo].[NewView]\nAS\nSELECT 1 AS ExampleColumn;',
+                      'CREATE TABLE [dbo].[NewTable] (\n  [Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY\n);',
                     ),
                     icon: const Icon(Icons.add_box_outlined),
                   ),
@@ -1548,8 +1548,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
-              tooltip: 'Создать SQL VIEW',
-              onPressed: () => widget.onOpenQuery('CREATE VIEW [dbo].[NewView]\\nAS\\nSELECT 1 AS ExampleColumn;'),
+              tooltip: 'Создать SQL-объект',
+              onPressed: () => widget.onOpenQuery('CREATE TABLE [dbo].[NewTable] (\\n  [Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY\\n);'),
               icon: const Icon(Icons.add_box_outlined, size: 18),
             ),
             IconButton(
