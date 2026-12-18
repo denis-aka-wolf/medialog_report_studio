@@ -440,8 +440,13 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     try {
       final database = await SqlStudioDatabase.instance;
       final repository = SqlStudioRepository(database);
-      final preferencesJson =
-          await repository.loadSetting('workspace.preferences');
+      final initialData = await Future.wait([
+        repository.loadSetting('workspace.preferences'),
+        repository.loadDocuments(),
+        repository.loadFavorites(),
+        repository.loadSession(),
+      ]);
+      final preferencesJson = initialData[0] as String?;
       if (preferencesJson != null) {
         try {
           final preferences = jsonDecode(preferencesJson) as Map<String, dynamic>;
@@ -501,8 +506,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         }
       }
       final hasIncomingQuery = widget.initialQuery != null;
-      final storedDocuments = await repository.loadDocuments();
-      final storedFavorites = await repository.loadFavorites();
+      final storedDocuments =
+          initialData[1] as List<SqlStudioDocument>;
+      final storedFavorites =
+          initialData[2] as List<Map<String, dynamic>>;
       _favoriteKeys
         ..clear()
         ..addAll(
@@ -513,7 +520,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
             ),
           ),
         );
-      final session = await repository.loadSession();
+      final session = initialData[3] as ({List<int> openDocumentIds, int activeDocumentId})?;
       final byId = {for (final document in storedDocuments) document.id: document};
 
       var restored = <SqlStudioDocument>[];
