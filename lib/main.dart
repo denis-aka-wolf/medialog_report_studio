@@ -1,23 +1,74 @@
+import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'data/models/sql_server_connection_profile.dart';
+import 'data/models/sql_studio_document.dart';
+import 'data/database/sql_studio_database.dart';
+import 'data/repositories/sql_studio_repository.dart';
+import 'data/repositories/sql_server_metadata_repository.dart';
 import 'data/services/sql_server_connection_service.dart';
 import 'features/connections/sql_server_connection_page.dart';
 import 'features/database_explorer/database_explorer_page.dart';
-import 'features/sql_studio/sql_studio_page.dart';
+import 'features/sql_studio/sql_studio_workspace_page.dart';
+import 'features/sql_studio/docking/floating_panel_window.dart';
 
 const _appTitle = 'Medialog Report Studio';
 const _themePreferenceKey = 'appearance.theme_mode';
 
-Future<void> main() async {
+Future<Offset> _resolveFloatingWindowPosition({
+  required double left,
+  required double top,
+  required double width,
+  required double height,
+}) async {
+  final savedBounds = Rect.fromLTWH(left, top, width, height);
+  try {
+    final displays = await screenRetriever.getAllDisplays();
+    for (final display in displays) {
+      final origin = display.visiblePosition ?? Offset.zero;
+      final size = display.visibleSize ?? display.size;
+      final workArea = Rect.fromLTWH(
+        origin.dx,
+        origin.dy,
+        size.width,
+        size.height,
+      );
+      final visiblePart = savedBounds.intersect(workArea);
+      if (visiblePart.width >= 160 && visiblePart.height >= 80) {
+        return Offset(left, top);
+      }
+    }
+
+    final primary = await screenRetriever.getPrimaryDisplay();
+    final origin = primary.visiblePosition ?? Offset.zero;
+    final size = primary.visibleSize ?? primary.size;
+    final maxLeft = origin.dx + (size.width - width).clamp(0, size.width);
+    final maxTop = origin.dy + (size.height - height).clamp(0, size.height);
+    return Offset(
+      (origin.dx + (size.width - width) / 2)
+          .clamp(origin.dx, maxLeft)
+          .toDouble(),
+      (origin.dy + (size.height - height) / 2)
+          .clamp(origin.dy, maxTop)
+          .toDouble(),
+    );
+  } catch (_) {
+    return const Offset(80, 80);
+  }
+}
+
+Future<void> main(List<String> args) async {
   if (kDebugMode) {
     Logger.root.level = Level.ALL;
     Logger.root.onRecord.listen((record) {
-      debugPrint('[${record.level.name}] ${record.loggerName}: ${record.message}');
+      debugPrint(
+        '[${record.level.name}] ${record.loggerName}: ${record.message}',
+      );
       if (record.error != null) debugPrint('${record.error}');
       if (record.stackTrace != null) debugPrint('${record.stackTrace}');
     });
@@ -25,6 +76,40 @@ Future<void> main() async {
 
   WidgetsFlutterBinding.ensureInitialized();
   await windowManager.ensureInitialized();
+  final currentWindow = await WindowController.fromCurrentEngine();
+  final floatingArguments =
+      FloatingPanelWindowService.decodeArguments(currentWindow.arguments);
+  if (floatingArguments != null) {
+    final width = (floatingArguments['width'] as num?)?.toDouble() ?? 520;
+    final floatingTitle = floatingArguments['title'] as String? ?? 'Панель SQL Studio';
+    final height = (floatingArguments['height'] as num?)?.toDouble() ?? 620;
+    windowManager.waitUntilReadyToShow(
+      WindowOptions(
+        size: Size(width, height),
+        minimumSize: const Size(360, 280),
+        center: floatingArguments['left'] == null ||
+            floatingArguments['top'] == null,
+      ),
+      () async {
+        final left = floatingArguments['left'];
+        final top = floatingArguments['top'];
+        if (left is num && top is num) {
+          final position = await _resolveFloatingWindowPosition(
+            left: left.toDouble(),
+            top: top.toDouble(),
+            width: width,
+            height: height,
+          );
+          await windowManager.setPosition(position);
+        }
+        await windowManager.setTitle(floatingTitle);
+        await windowManager.show();
+        await windowManager.focus();
+      },
+    );
+    runApp(FloatingPanelWindowApp(arguments: floatingArguments));
+    return;
+  }
 
   const windowOptions = WindowOptions(
     size: Size(1440, 900),
@@ -163,6 +248,10 @@ class _ReportStudioAppState extends State<ReportStudioApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      builder: (context, child) {
+        // ignore: deprecated_member_use
+        return MaterialUiCompatibilityBridge(child: child!);
+      },
       title: _appTitle,
       debugShowCheckedModeBanner: false,
       theme: _buildTheme(Brightness.light),
@@ -177,6 +266,7 @@ class _ReportStudioAppState extends State<ReportStudioApp> {
 }
 
 enum StudioSection {
+  home('Главная', Icons.home_outlined),
   database('Обозреватель БД', Icons.account_tree_outlined),
   query('SQL Studio', Icons.code),
   reports('Отчёты', Icons.description_outlined),
@@ -203,7 +293,7 @@ class StudioHomePage extends StatefulWidget {
 }
 
 class _StudioHomePageState extends State<StudioHomePage> {
-  StudioSection _section = StudioSection.database;
+  StudioSection _section = StudioSection.home;
   final SqlServerConnectionService _connectionService =
       SqlServerConnectionService();
   final GlobalKey<SqlServerConnectionPageState> _connectionPageKey =
@@ -311,9 +401,32 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   child: IndexedStack(
                     index: StudioSection.values.indexOf(_section),
                     children: [
+                      _DashboardPage(
+                        onNewQuery: () {
+                          setState(() {
+                            _sqlStudioInitialQuery = '';
+                            _sqlStudioQueryRequestId++;
+                            _section = StudioSection.query;
+                          });
+                        },
+                        onCreateReport: () {
+                          setState(() => _section = StudioSection.reports);
+                        },
+                        onOpenExplorer: () {
+                          setState(() => _section = StudioSection.database);
+                        },
+                        onOpenQuery: (document) {
+                          setState(() {
+                            _sqlStudioInitialQuery = document.sqlText;
+                            _sqlStudioQueryRequestId++;
+                            _section = StudioSection.query;
+                          });
+                        },
+                      ),
                       DatabaseExplorerPage(
                         service: _connectionService,
                         isConnected: _isConnected,
+                        isActive: _section == StudioSection.database,
                         onOpenQuery: (query) {
                           setState(() {
                             _sqlStudioInitialQuery = query;
@@ -323,9 +436,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         },
                         databaseChangeRequestId: _databaseChangeRequestId,
                       ),
-                      SqlStudioPage(
+                      SqlStudioWorkspacePage(
                         service: _connectionService,
                         isConnected: _isConnected,
+                        isActive: _section == StudioSection.query,
+                        databaseChangeRequestId: _databaseChangeRequestId,
                         initialQuery: _sqlStudioInitialQuery,
                         queryRequestId: _sqlStudioQueryRequestId,
                         onDatabaseChanged: (database) {
@@ -352,6 +467,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                             themeMode: widget.themeMode,
                             onChanged: widget.onThemeModeChanged,
                           ),
+                          const _MetadataCacheSettings(),
                           Expanded(
                             child: SqlServerConnectionPage(
                               key: _connectionPageKey,
@@ -898,3 +1014,520 @@ class _PlaceholderPage extends StatelessWidget {
     );
   }
 }
+
+
+class _DashboardPage extends StatefulWidget {
+  const _DashboardPage({
+    required this.onNewQuery,
+    required this.onCreateReport,
+    required this.onOpenExplorer,
+    required this.onOpenQuery,
+  });
+
+  final VoidCallback onNewQuery;
+  final VoidCallback onCreateReport;
+  final VoidCallback onOpenExplorer;
+  final ValueChanged<SqlStudioDocument> onOpenQuery;
+
+  @override
+  State<_DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<_DashboardPage> {
+  List<SqlStudioDocument> _recentQueries = const [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRecentQueries();
+  }
+
+  Future<void> _loadRecentQueries() async {
+    try {
+      final database = await SqlStudioDatabase.instance;
+      final repository = SqlStudioRepository(database);
+      final documents = await repository.loadDocuments(
+        recentlyUpdated: true,
+        limit: 8,
+      );
+      if (!mounted) return;
+      setState(() {
+        _recentQueries = documents;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  String _formatDate(DateTime value) {
+    final local = value.toLocal();
+    final now = DateTime.now();
+    final sameDay = local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+    if (sameDay) {
+      final hour = local.hour.toString().padLeft(2, '0');
+      final minute = local.minute.toString().padLeft(2, '0');
+      return 'Сегодня, $hour:$minute';
+    }
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    return '$day.$month.${local.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 850;
+        return SingleChildScrollView(
+          padding: EdgeInsets.all(compact ? 20 : 32),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1180),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Рабочее пространство',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Создавайте отчёты и запросы, продолжайте работу с недавними документами.',
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  if (compact)
+                    Column(
+                      children: [
+                        _DashboardActionCard(
+                          width: double.infinity,
+                          height: 124,
+                          icon: Icons.description_outlined,
+                          title: 'Создать отчёт',
+                          description: 'Перейти к конструктору отчётов.',
+                          onTap: widget.onCreateReport,
+                        ),
+                        const SizedBox(height: 14),
+                        _DashboardActionCard(
+                          width: double.infinity,
+                          height: 124,
+                          icon: Icons.code,
+                          title: 'Новый SQL-запрос',
+                          description: 'Открыть редактор и начать с чистого листа.',
+                          onTap: widget.onNewQuery,
+                        ),
+                        const SizedBox(height: 14),
+                        _DashboardActionCard(
+                          width: double.infinity,
+                          height: 124,
+                          icon: Icons.account_tree_outlined,
+                          title: 'Обозреватель БД',
+                          description: 'Перейти к базам, таблицам и представлениям.',
+                          onTap: widget.onOpenExplorer,
+                        ),
+                      ],
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _DashboardActionCard(
+                            width: double.infinity,
+                            height: 124,
+                            icon: Icons.description_outlined,
+                            title: 'Создать отчёт',
+                            description: 'Перейти к конструктору отчётов.',
+                            onTap: widget.onCreateReport,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: _DashboardActionCard(
+                            width: double.infinity,
+                            height: 124,
+                            icon: Icons.code,
+                            title: 'Новый SQL-запрос',
+                            description: 'Открыть редактор и начать с чистого листа.',
+                            onTap: widget.onNewQuery,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: _DashboardActionCard(
+                            width: double.infinity,
+                            height: 124,
+                            icon: Icons.account_tree_outlined,
+                            title: 'Обозреватель БД',
+                            description: 'Перейти к базам, таблицам и представлениям.',
+                            onTap: widget.onOpenExplorer,
+                          ),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 34),
+                  Row(
+                    children: [
+                      Text(
+                        'Недавние запросы',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Spacer(),
+                      TextButton.icon(
+                        onPressed: _loading ? null : _loadRecentQueries,
+                        icon: const Icon(Icons.refresh, size: 17),
+                        label: const Text('Обновить'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (_loading)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    )
+                  else if (_error != null)
+                    Text('Не удалось загрузить недавние запросы: $_error')
+                  else if (_recentQueries.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        border: Border.all(color: scheme.outlineVariant),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Здесь появятся SQL-запросы, с которыми вы недавно работали.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  else
+                    Container(
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        border: Border.all(color: scheme.outlineVariant),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        children: [
+                          for (var index = 0; index < _recentQueries.length; index++) ...[
+                            if (index > 0)
+                              Divider(height: 1, color: scheme.outlineVariant),
+                            ListTile(
+                              leading: const Icon(Icons.code),
+                              title: Text(
+                                _recentQueries[index].title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                _recentQueries[index].sqlText
+                                    .replaceAll(RegExp(r'\s+'), ' ')
+                                    .trim(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: Text(
+                                _formatDate(_recentQueries[index].updatedAt),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              onTap: () => widget.onOpenQuery(_recentQueries[index]),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DashboardActionCard extends StatelessWidget {
+  const _DashboardActionCard({
+    required this.width,
+    required this.height,
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.onTap,
+  });
+
+  final double width;
+  final double height;
+  final IconData icon;
+  final String title;
+  final String description;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: scheme.onPrimaryContainer),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        description,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _MetadataCacheSettings extends StatefulWidget {
+  const _MetadataCacheSettings();
+
+  @override
+  State<_MetadataCacheSettings> createState() => _MetadataCacheSettingsState();
+}
+
+class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
+  final TextEditingController _intervalController =
+      TextEditingController(text: '5');
+  bool _enabled = true;
+  String _unit = 'minutes';
+  String _mode = 'ram';
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _intervalController.dispose();
+    super.dispose();
+  }
+
+  Future<SqlServerMetadataRepository> _repository() async {
+    return SqlServerMetadataRepository(await SqlStudioDatabase.instance);
+  }
+
+  Future<void> _load() async {
+    try {
+      final repository = await _repository();
+      final enabled = await repository.loadSetting('auto_refresh_enabled');
+      final interval = int.tryParse(
+            await repository.loadSetting('refresh_interval_seconds') ?? '',
+          ) ??
+          300;
+      final mode = await repository.loadSetting('cache_mode') ?? 'ram';
+      if (!mounted) return;
+      setState(() {
+        _enabled = enabled != 'false';
+        _mode = mode;
+        if (interval % 60 == 0) {
+          _unit = 'minutes';
+          _intervalController.text = (interval ~/ 60).toString();
+        } else {
+          _unit = 'seconds';
+          _intervalController.text = interval.toString();
+        }
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _save() async {
+    final value = int.tryParse(_intervalController.text.trim()) ?? 5;
+    final seconds = (value * (_unit == 'minutes' ? 60 : 1)).clamp(1, 86400);
+    try {
+      final repository = await _repository();
+      await repository.saveSetting('auto_refresh_enabled', _enabled.toString());
+      await repository.saveSetting('refresh_interval_seconds', seconds.toString());
+      await repository.saveSetting('cache_mode', _mode);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось сохранить настройки метаданных: $error')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: _loading
+              ? const LinearProgressIndicator()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Метаданные обозревателя БД',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Локальная копия структуры ускоряет открытие дерева. Принудительное обновление доступно кнопкой «Обновить дерево».',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: _enabled,
+                      title: const Text('Автоматически обновлять метаданные'),
+                      subtitle: const Text('Не выполнять синхронизацию чаще заданного интервала'),
+                      onChanged: (value) {
+                        setState(() => _enabled = value ?? false);
+                        _save();
+                      },
+                    ),
+                    Row(
+                      children: [
+                        const Text('Интервал:'),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 90,
+                          child: TextField(
+                            controller: _intervalController,
+                            enabled: _enabled,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            onSubmitted: (_) => _save(),
+                            onEditingComplete: _save,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 130,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _unit,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            items: const [
+                              DropdownMenuItem(value: 'seconds', child: Text('Секунд')),
+                              DropdownMenuItem(value: 'minutes', child: Text('Минут')),
+                            ],
+                            onChanged: _enabled
+                                ? (value) {
+                                    if (value == null) return;
+                                    setState(() => _unit = value);
+                                    _save();
+                                  }
+                                : null,
+                          ),
+                        ),
+                        const Spacer(),
+                        SizedBox(
+                          width: 230,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _mode,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              labelText: 'Источник данных',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: const [
+                              DropdownMenuItem(value: 'ram', child: Text('Быстрый кэш (RAM)')),
+                              DropdownMenuItem(value: 'sqlite', child: Text('Локальная SQLite')),
+                              DropdownMenuItem(value: 'direct', child: Text('Напрямую из SQL Server')),
+                            ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() => _mode = value);
+                              _save();
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
