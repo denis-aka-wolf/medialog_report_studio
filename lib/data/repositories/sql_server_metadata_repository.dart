@@ -77,8 +77,8 @@ class SqlServerMetadataRepository {
           snapshot.cacheKey,
           snapshot.serverName,
           snapshot.databaseName,
-          jsonEncode(snapshot.overview),
-          jsonEncode(snapshot.objects),
+          jsonEncode(snapshot.overview, toEncodable: _encodeFallback),
+          jsonEncode(snapshot.objects, toEncodable: _encodeFallback),
           now,
           'success',
         ],
@@ -115,7 +115,7 @@ class SqlServerMetadataRepository {
     settingsVersion.value++;
   }
 
-  List<Map<String, dynamic>> _decodeRows(String json) {
+  Object _encodeFallback(Object? value) => value?.toString() ?? '';\n\n  List<Map<String, dynamic>> _decodeRows(String json) {
     final decoded = jsonDecode(json) as List<dynamic>;
     return decoded
         .map((row) => Map<String, dynamic>.from(row as Map))
