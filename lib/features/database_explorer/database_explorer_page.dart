@@ -381,12 +381,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 'Права': 'permissions',
                 'Данные': 'data',
                 'SQL': 'sql',
+                'Зависимости': 'dependencies',
               }.entries) {
                 if (details[entry.value] is List) {
                   _objectAuxiliary[entry.key] = _rowsFromDetails(details, entry.value);
                 }
               }
-              if (details['sql'] is List && details['sql'] is List<dynamic>) {
+              if (details['sql'] is List) {
                 final sqlRows = _rowsFromDetails(details, 'sql');
                 if (sqlRows.isNotEmpty) {
                   _objectAuxiliary['SQL'] = sqlRows;
@@ -400,7 +401,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   details.containsKey('dependencies') &&
                   (cacheIsFresh || !_autoMetadataRefresh);
             });
-            if (cacheIsFresh || !_autoMetadataRefresh) return;
+            if ((cacheIsFresh || !_autoMetadataRefresh) && details.containsKey('properties')) return;
           }
         } catch (_) {
           metadataRepository = null;
@@ -459,6 +460,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         case 'Связи':
           await _loadExtendedDetails();
           return;
+        case 'Зависимости':
+          rows = await widget.service.getDependencies(
+            schema: schema,
+            objectName: objectName,
+          );
+          break;
         case 'Триггеры':
           rows = await widget.service.getObjectTriggers(
             schema: schema,
@@ -509,7 +516,16 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             objectName: objectName,
           );
           final merged = Map<String, dynamic>.from(existing?.details ?? {});
-          merged[tab] = rows;
+          final cacheKey = switch (tab) {
+            'Триггеры' => 'triggers',
+            'Параметры' => 'parameters',
+            'Права' => 'permissions',
+            'Данные' => 'data',
+            'SQL' => 'sql',
+            'Зависимости' => 'dependencies',
+            _ => tab,
+          };
+          merged[cacheKey] = rows;
           if (tab == 'SQL') merged['definition'] = _definition ?? '';
           await repository.saveObjectDetails(
             serverName: widget.service.serverName,
