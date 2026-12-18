@@ -293,27 +293,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
       GlobalKey<SqlServerConnectionPageState>();
   bool _isConnected = false;
   bool _isConnecting = false;
-  bool _isMaximized = false;
   String? _sqlStudioInitialQuery;
   int _sqlStudioQueryRequestId = 0;
   int _databaseChangeRequestId = 0;
   List<SqlServerConnectionProfile> _profiles = const [];
   String? _selectedProfileId;
-
-  @override
-  void initState() {
-    super.initState();
-    _refreshWindowState();
-  }
-
-  Future<void> _refreshWindowState() async {
-    try {
-      final maximized = await windowManager.isMaximized();
-      if (mounted) setState(() => _isMaximized = maximized);
-    } catch (_) {
-      // Window state is unavailable in widget tests.
-    }
-  }
 
   void _openSettings() => setState(() => _section = StudioSection.settings);
 
@@ -330,7 +314,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
             isConnecting: _isConnecting,
             profiles: _profiles,
             selectedProfileId: _selectedProfileId,
-            isMaximized: _isMaximized,
             onConnect: () async {
               final connectionPage = _connectionPageKey.currentState;
               if (connectionPage == null || _selectedProfileId == null) {
@@ -353,7 +336,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
               } else {
                 await windowManager.maximize();
               }
-              await _refreshWindowState();
             },
             onClose: () => windowManager.close(),
           ),
@@ -498,7 +480,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
   }
 }
 
-class _CustomTitleBar extends StatelessWidget {
+class _CustomTitleBar extends StatefulWidget {
   const _CustomTitleBar({
     required this.section,
     required this.isConnected,
@@ -528,7 +510,60 @@ class _CustomTitleBar extends StatelessWidget {
   final VoidCallback onClose;
 
   @override
+  State<_CustomTitleBar> createState() => _CustomTitleBarState();
+}
+
+class _CustomTitleBarState extends State<_CustomTitleBar> with WindowListener {
+  bool _isMaximized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+    _syncMaximizedState();
+  }
+
+  Future<void> _syncMaximizedState() async {
+    try {
+      final maximized = await windowManager.isMaximized();
+      if (mounted && maximized != _isMaximized) {
+        setState(() => _isMaximized = maximized);
+      }
+    } catch (_) {
+      // Window state is unavailable in widget tests.
+    }
+  }
+
+  @override
+  void onWindowMaximize() {
+    if (mounted) setState(() => _isMaximized = true);
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    if (mounted) setState(() => _isMaximized = false);
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final section = widget.section;
+    final isConnected = widget.isConnected;
+    final isConnecting = widget.isConnecting;
+    final profiles = widget.profiles;
+    final selectedProfileId = widget.selectedProfileId;
+    final isMaximized = _isMaximized;
+    final onProfileSelected = widget.onProfileSelected;
+    final onConnect = widget.onConnect;
+    final onSettings = widget.onSettings;
+    final onMinimize = widget.onMinimize;
+    final onMaximize = widget.onMaximize;
+    final onClose = widget.onClose;
     final theme = Theme.of(context);
     final border = theme.colorScheme.outlineVariant;
 
