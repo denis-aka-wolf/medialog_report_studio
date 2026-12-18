@@ -292,11 +292,15 @@ class SqlServerConnectionService {
     return _runExclusive(() => _executeRaw(
       'SELECT c.name AS COLUMN_NAME, t.name AS DATA_TYPE, '
       'CASE WHEN c.is_nullable = 1 THEN N\'YES\' ELSE N\'NO\' END AS IS_NULLABLE, '
-      'c.column_id AS ORDINAL_POSITION, c.is_identity, c.is_computed '
+      'c.column_id AS ORDINAL_POSITION, c.is_identity, c.is_computed, '
+      'c.max_length, c.precision, c.scale, c.collation_name, '
+      dc.definition AS default_definition, cc.definition AS computed_definition '
       'FROM sys.columns c '
       'INNER JOIN sys.all_objects o ON o.object_id = c.object_id '
       'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
       'INNER JOIN sys.types t ON t.user_type_id = c.user_type_id '
+      'LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id '
+      'LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id '
       'WHERE s.name = ? AND o.name = ? '
       'ORDER BY c.column_id',
       parameters: [schema, table],
@@ -410,6 +414,98 @@ class SqlServerConnectionService {
       parameters: [schema, objectName, schema, objectName],
       ),
     );
+  }
+
+
+  /// Parameters declared by a stored procedure or function.
+  Future<List<Map<String, dynamic>>> getObjectParameters({
+    required String schema,
+    required String objectName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT p.parameter_id, p.name AS parameter_name, '
+      'TYPE_NAME(p.user_type_id) AS data_type, p.max_length, p.precision, '
+      'p.scale, p.is_output, p.has_default_value, p.default_value '
+      'FROM sys.parameters p '
+      'INNER JOIN sys.objects o ON o.object_id = p.object_id '
+      'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+      'WHERE s.name = ? AND o.name = ? '
+      'ORDER BY p.parameter_id',
+      parameters: [schema, objectName],
+    ));
+  }
+
+  /// DML triggers attached to a table or view.
+  Future<List<Map<String, dynamic>>> getObjectTriggers({
+    required String schema,
+    required String objectName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT tr.name AS trigger_name, tr.is_disabled, tr.is_instead_of_trigger, '
+      'tr.create_date, tr.modify_date, OBJECTPROPERTY(tr.object_id, N\'ExecIsFirstInsertTrigger\') AS first_insert, '
+      'OBJECTPROPERTY(tr.object_id, N\'ExecIsLastInsertTrigger\') AS last_insert, '
+      'sm.definition '
+      'FROM sys.triggers tr '
+      'INNER JOIN sys.objects parent ON parent.object_id = tr.parent_id '
+      'INNER JOIN sys.schemas s ON s.schema_id = parent.schema_id '
+      'LEFT JOIN sys.sql_modules sm ON sm.object_id = tr.object_id '
+      'WHERE s.name = ? AND parent.name = ? '
+      'ORDER BY tr.name',
+      parameters: [schema, objectName],
+    ));
+  }
+
+  /// Effective explicit database permissions granted to or denied for principals
+  /// on the selected object. Visibility depends on the connected login.
+  Future<List<Map<String, dynamic>>> getObjectPermissions({
+    required String schema,
+    required String objectName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT dp.state_desc, dp.permission_name, dp.class_desc, '
+      'grantee.name AS grantee_name, grantor.name AS grantor_name '
+      'FROM sys.database_permissions dp '
+      'INNER JOIN sys.objects o ON dp.class = 1 AND dp.major_id = o.object_id '
+      'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+      'INNER JOIN sys.database_principals grantee ON grantee.principal_id = dp.grantee_principal_id '
+      'LEFT JOIN sys.database_principals grantor ON grantor.principal_id = dp.grantor_principal_id '
+      'WHERE s.name = ? AND o.name = ? '
+      'ORDER BY grantee.name, dp.permission_name',
+      parameters: [schema, objectName],
+    ));
+  }
+
+  /// General object metadata, including module options where available.
+  Future<List<Map<String, dynamic>>> getObjectProperties({
+    required String schema,
+    required String objectName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT o.object_id, o.type, o.type_desc, o.create_date, o.modify_date, '
+      'o.is_ms_shipped, sm.uses_ansi_nulls, sm.uses_quoted_identifier, '
+      'sm.is_schema_bound, sm.execute_as_principal_id, '
+      'USER_NAME(sm.execute_as_principal_id) AS execute_as_user '
+      'FROM sys.objects o '
+      'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+      'LEFT JOIN sys.sql_modules sm ON sm.object_id = o.object_id '
+      'WHERE s.name = ? AND o.name = ?',
+      parameters: [schema, objectName],
+    ));
+  }
+
+  /// A bounded preview only. Identifiers are escaped as SQL Server identifiers;
+  /// the row limit is fixed and cannot be supplied by user input.
+  Future<List<Map<String, dynamic>>> getObjectDataPreview({
+    required String schema,
+    required String objectName,
+    int limit = 200,
+  }) {
+    final safeSchema = schema.replaceAll(']', ']]');
+    final safeObject = objectName.replaceAll(']', ']]');
+    final safeLimit = limit.clamp(1, 500).toInt();
+    return _runExclusive(() => _executeRaw(
+      'SELECT TOP ($safeLimit) * FROM [$safeSchema].[$safeObject]',
+    ));
   }
 
   Future<String?> getObjectDefinition({
