@@ -634,7 +634,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final tabs = <String>['Обзор'];
     if (_isTabularType(_objectType)) {
       tabs.addAll(['Структура', 'Индексы', 'Ограничения', 'Связи', 'Триггеры', 'Данные']);
-    } else if (_objectType == 'SQL_STORED_PROCEDURE' ||
+    } else if ((_objectType == 'SQL_STORED_PROCEDURE' || _objectType == 'CLR_STORED_PROCEDURE') ||
         _objectType.contains('FUNCTION')) {
       tabs.add('Параметры');
       tabs.add('Зависимости');
