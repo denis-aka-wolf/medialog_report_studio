@@ -1059,7 +1059,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             _expandedSchemas.add(schema);
           }
         }),
-      ));
+      ),
+    );
       if (expanded) {
         for (final row in groups[schema]!) {
           rows.add(_objectTile(row, theme));
