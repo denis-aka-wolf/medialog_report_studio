@@ -323,8 +323,13 @@ class SqliteReadPool {
   }
 
   static Future<SqliteReadPool> _create(SqlStudioDatabase primary) async {
-    // Force the primary connection through Drift's migration lifecycle.
-    await primary.customSelect('PRAGMA user_version').get();
+    // Serialize first-open migrations across desktop engines as well.
+    await SqliteWriteCoordinator.instance.run<void>(
+      priority: SqliteOperationPriority.critical,
+      action: () async {
+        await primary.customSelect('PRAGMA user_version').get();
+      },
+    );
 
     final supportDirectory = await getApplicationSupportDirectory();
     final file = File(
