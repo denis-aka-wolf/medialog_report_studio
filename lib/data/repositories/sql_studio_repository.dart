@@ -326,29 +326,32 @@ class SqlStudioRepository {
     required String sqlText,
     int? folderId,
   }) async {
-    return _write(() => database.transaction(() async {
-      final existing = await database.customSelect(
-        'SELECT id FROM sql_favorites WHERE title = ? AND sql_text = ?',
-        variables: [
-          Variable.withString(title),
-          Variable.withString(sqlText),
-        ],
-      ).get();
-      if (existing.isNotEmpty) {
-        await _write(() => database.customStatement(
-          'DELETE FROM sql_favorites WHERE title = ? AND sql_text = ?',
-          [title, sqlText],
-        ));
-        return false;
-      }
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      await _write(() => database.customStatement(
-        'INSERT INTO sql_favorites(title, sql_text, folder_id, created_at, updated_at) '
-        'VALUES (?, ?, ?, ?, ?)',
-        [title, sqlText, folderId, timestamp, timestamp],
-      )));
-      return true;
-    });
+    return _write(
+      () => database.transaction(() async {
+        final existing = await database.customSelect(
+          'SELECT id FROM sql_favorites WHERE title = ? AND sql_text = ?',
+          variables: [
+            Variable.withString(title),
+            Variable.withString(sqlText),
+          ],
+        ).get();
+        if (existing.isNotEmpty) {
+          await database.customStatement(
+            'DELETE FROM sql_favorites WHERE title = ? AND sql_text = ?',
+            [title, sqlText],
+          );
+          return false;
+        }
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        await database.customStatement(
+          'INSERT INTO sql_favorites(title, sql_text, folder_id, created_at, updated_at) '
+          'VALUES (?, ?, ?, ?, ?)',
+          [title, sqlText, folderId, timestamp, timestamp],
+        );
+        return true;
+      }),
+      priority: SqliteOperationPriority.interactive,
+    );
   }
 
   Future<bool> isFavorite({
