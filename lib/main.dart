@@ -1259,12 +1259,14 @@ class _DashboardPageState extends State<_DashboardPage> {
                         border: Border.all(color: scheme.outlineVariant),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Column(
-                        children: [
-                          for (var index = 0; index < _recentQueries.length; index++) ...[
-                            if (index > 0)
-                              Divider(height: 1, color: scheme.outlineVariant),
-                            ListTile(
+                      child: Material(
+                        color: Colors.transparent,
+                        child: Column(
+                          children: [
+                            for (var index = 0; index < _recentQueries.length; index++) ...[
+                              if (index > 0)
+                                Divider(height: 1, color: scheme.outlineVariant),
+                              ListTile(
                               leading: const Icon(Icons.code),
                               title: Text(
                                 _recentQueries[index].title,
@@ -1284,10 +1286,11 @@ class _DashboardPageState extends State<_DashboardPage> {
                                   color: scheme.onSurfaceVariant,
                                 ),
                               ),
-                              onTap: () => widget.onOpenQuery(_recentQueries[index]),
-                            ),
+                                onTap: () => widget.onOpenQuery(_recentQueries[index]),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                 ],
