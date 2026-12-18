@@ -183,29 +183,72 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         _selectedEditorPanelId(split.second);
   }
 
-  void _registerDocumentPanels(_StudioSqlDocument document) {
+  DockNode? _appendEditorToGroup(
+    DockNode node,
+    String editorId, {
+    String? preferredEditorId,
+    bool requirePreferred = false,
+  }) {
+    if (node is DockTabs) {
+      final editorPanels =
+          node.panels.where((id) => id.startsWith('sqlEditor:')).toList();
+      if (editorPanels.isEmpty ||
+          (requirePreferred &&
+              (preferredEditorId == null ||
+                  !editorPanels.contains(preferredEditorId)))) {
+        return null;
+      }
+      return DockTabs(
+        panels: [...node.panels, editorId],
+        activePanel: editorId,
+      );
+    }
+    final split = node as DockSplit;
+    final first = _appendEditorToGroup(
+      split.first,
+      editorId,
+      preferredEditorId: preferredEditorId,
+      requirePreferred: requirePreferred,
+    );
+    if (first != null) return split.copyWith(first: first);
+    final second = _appendEditorToGroup(
+      split.second,
+      editorId,
+      preferredEditorId: preferredEditorId,
+      requirePreferred: requirePreferred,
+    );
+    if (second != null) return split.copyWith(second: second);
+    return null;
+  }
+
+  void _registerDocumentPanels(
+    _StudioSqlDocument document, {
+    String? preferredEditorId,
+  }) {
     final editorId = _editorPanelId(document.id);
-    final activeEditorId = _editorPanelId(_activeDocumentId);
-    final selectedEditorId = _selectedEditorPanelId(_dockLayout.root);
-    final existingEditorId = _documents
-        .where((item) => item.id != document.id)
-        .map((item) => _editorPanelId(item.id))
-        .firstWhere(
-          (id) => _dockLayout.panelIds.contains(id),
-          orElse: () => '',
-        );
-    final targetEditorId = _dockLayout.panelIds.contains(activeEditorId) &&
-            activeEditorId != editorId
-        ? activeEditorId
-        : selectedEditorId ?? existingEditorId;
     var layout = _dockLayout;
     if (!layout.panelIds.contains(editorId)) {
-      if (targetEditorId != null && targetEditorId.isNotEmpty) {
-        layout = layout.ensurePanel(editorId, targetEditorId, DockSide.center);
+      // Prefer the group that contained the previously active query. If it
+      // no longer exists, use any existing SQL editor group. This avoids
+      // creating a second dock area merely because another panel was active.
+      final preferredRoot = _appendEditorToGroup(
+        layout.root,
+        editorId,
+        preferredEditorId: preferredEditorId,
+        requirePreferred: true,
+      );
+      final anyEditorRoot = preferredRoot == null
+          ? _appendEditorToGroup(layout.root, editorId)
+          : null;
+      final appendedRoot = preferredRoot ?? anyEditorRoot;
+      if (appendedRoot != null) {
+        layout = DockLayout(
+          appendedRoot,
+          autoHiddenPanels: layout.autoHiddenPanels,
+        );
       } else if (layout.panelIds.contains('queryLibrary')) {
-        // With no editor group yet, create the first one in the central
-        // workspace, immediately to the right of the library, not beside
-        // the properties panel.
+        // No SQL editor group exists yet: create the first one immediately
+        // to the right of the library, in the central workspace.
         layout = layout.ensurePanel(
           editorId,
           'queryLibrary',
@@ -753,6 +796,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   Future<void> _addDocument({String? sql, String? title}) async {
     if (_isBusy || _repository == null) return;
     await _flushPendingSaves();
+    final preferredEditorId = _editorPanelId(_activeDocumentId);
     final nextTitle = title ?? 'Запрос ${_documents.length + 1}';
     final stored = await _repository!.createDocument(
       title: nextTitle,
@@ -763,7 +807,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       final document = _fromStoredDocument(stored);
       _documents.add(document);
       _activeDocumentId = stored.id;
-      _registerDocumentPanels(document);
+      _registerDocumentPanels(
+        document,
+        preferredEditorId: preferredEditorId,
+      );
     });
     await _persistSession();
     _scheduleWorkspacePreferencesSave();
@@ -823,6 +870,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     if (_isBusy) return;
     await _flushPendingSaves();
     final existing = _documents.indexWhere((item) => item.id == stored.id);
+    final preferredEditorId = _editorPanelId(_activeDocumentId);
     if (!mounted) return;
     setState(() {
       if (existing >= 0) {
@@ -835,7 +883,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         final document = _fromStoredDocument(stored);
         _documents.add(document);
         _activeDocumentId = stored.id;
-        _registerDocumentPanels(document);
+        _registerDocumentPanels(
+          document,
+          preferredEditorId: preferredEditorId,
+        );
       }
     });
     await _persistSession();
@@ -847,11 +898,15 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     await _flushPendingSaves();
     final duplicate = await _repository!.duplicateDocument(source.id);
     if (duplicate == null || !mounted) return;
+    final preferredEditorId = _editorPanelId(_activeDocumentId);
     setState(() {
       final document = _fromStoredDocument(duplicate);
       _documents.add(document);
       _activeDocumentId = duplicate.id;
-      _registerDocumentPanels(document);
+      _registerDocumentPanels(
+        document,
+        preferredEditorId: preferredEditorId,
+      );
     });
     await _persistSession();
     _scheduleWorkspacePreferencesSave();
