@@ -399,6 +399,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                       DatabaseExplorerPage(
                         service: _connectionService,
                         isConnected: _isConnected,
+                        isActive: _section == StudioSection.database,
                         onOpenQuery: (query) {
                           setState(() {
                             _sqlStudioInitialQuery = query;
@@ -411,6 +412,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
                       SqlStudioWorkspacePage(
                         service: _connectionService,
                         isConnected: _isConnected,
+                        isActive: _section == StudioSection.query,
+                        databaseChangeRequestId: _databaseChangeRequestId,
                         initialQuery: _sqlStudioInitialQuery,
                         queryRequestId: _sqlStudioQueryRequestId,
                         onDatabaseChanged: (database) {
