@@ -110,6 +110,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   double _editorScrollOffset = 0;
   bool _restoredEditorScroll = false;
   bool _hasLoadedDatabases = false;
+  bool _busyRefreshScheduled = false;
   double _resultsPaneRatio = 0.38;
 
   @override
@@ -127,14 +128,25 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     _editorScrollOffset = widget.initialScrollOffset;
     _sqlController.addListener(_notifyDocumentChanged);
     widget.service.busyListenable.addListener(_handleServiceBusyChanged);
-    if (widget.isConnected && widget.isActive) _loadDatabases();
+    if (widget.isConnected && widget.isActive) _scheduleDatabaseLoad();
+  }
+
+  void _scheduleDatabaseLoad({bool force = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.isConnected && widget.isActive) {
+        unawaited(_loadDatabases(force: force));
+      }
+    });
   }
 
   void _handleServiceBusyChanged() {
-    // Inactive docked query pages stay mounted, but must not rebuild when the
-    // shared SQL connection starts or finishes work for another document.
-    if (!mounted || !widget.isActive) return;
-    setState(() {});
+    if (!mounted || !widget.isActive || _busyRefreshScheduled) return;
+    _busyRefreshScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _busyRefreshScheduled = false;
+      if (!mounted || !widget.isActive) return;
+      setState(() {});
+    });
   }
 
   bool _isApplyingExternalQuery = false;
@@ -218,7 +230,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     if (widget.isConnected &&
         widget.isActive &&
         (!oldWidget.isConnected || !oldWidget.isActive)) {
-      _loadDatabases();
+      _scheduleDatabaseLoad();
     }
     if (!widget.isConnected && oldWidget.isConnected) {
       _databases = const [];
@@ -230,7 +242,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       // The database explorer and SQL Studio share one SQL session. When a
       // query is opened from the explorer, refresh the selector so it reflects
       // the database already active in that session.
-      if (widget.isActive) _loadDatabases(force: true);
+      if (widget.isActive) _scheduleDatabaseLoad(force: true);
 
       if (widget.initialQuery != null) {
         _isApplyingExternalQuery = true;
