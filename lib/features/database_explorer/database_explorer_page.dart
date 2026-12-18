@@ -480,6 +480,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _auxiliaryLoadingTabs.contains(tab)) return;
     final schema = _schema!;
     final objectName = _object!;
+    final objectType = _objectType;
     setState(() => _auxiliaryLoadingTabs.add(tab));
     try {
       List<Map<String, dynamic>> rows;
@@ -535,11 +536,40 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           _dataSortColumn ??= dataColumns.isEmpty ? null : dataColumns.first.toString();
           break;
         case 'SQL':
-          final definition = await widget.service.getObjectDefinition(
-            schema: schema,
-            objectName: objectName,
-          );
-          rows = definition == null ? [] : [{'definition': definition}];
+          if (objectType == 'SYNONYM') {
+            final details = await widget.service.getSynonymDetails(
+              schema: schema, objectName: objectName,
+            );
+            final base = details.isEmpty ? '' : _str(details.first, 'base_object_name');
+            final target = '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
+            final definition = base.isEmpty ? null : 'CREATE SYNONYM $target FOR $base;';
+            rows = definition == null ? [] : [{'definition': definition}];
+          } else if (objectType == 'SEQUENCE_OBJECT') {
+            final details = await widget.service.getSequenceDetails(
+              schema: schema, objectName: objectName,
+            );
+            if (details.isEmpty) {
+              rows = [];
+            } else {
+              final sequence = details.first;
+              final dataType = _str(sequence, 'data_type');
+              final start = _str(sequence, 'start_value');
+              final increment = _str(sequence, 'increment');
+              final minimum = _str(sequence, 'minimum_value');
+              final maximum = _str(sequence, 'maximum_value');
+              final cycling = _str(sequence, 'is_cycling') == '1' || _str(sequence, 'is_cycling').toLowerCase() == 'true';
+              final cached = _str(sequence, 'is_cached') == '1' || _str(sequence, 'is_cached').toLowerCase() == 'true';
+              final cacheSize = _str(sequence, 'cache_size');
+              final target = '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
+              final definition = 'CREATE SEQUENCE $target AS $dataType START WITH $start INCREMENT BY $increment MINVALUE $minimum MAXVALUE $maximum ${cycling ? 'CYCLE' : 'NO CYCLE'} ${cached ? 'CACHE ${cacheSize.isEmpty ? '1' : cacheSize}' : 'NO CACHE'};';
+              rows = [{'definition': definition}];
+            }
+          } else {
+            final definition = await widget.service.getObjectDefinition(
+              schema: schema, objectName: objectName,
+            );
+            rows = definition == null ? [] : [{'definition': definition}];
+          }
           break;
         default:
           rows = [];
