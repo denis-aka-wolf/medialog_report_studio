@@ -847,7 +847,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                         ),
                       ),
-                      if (_definition != null)
+                      if (_objectType != 'USER_TABLE')
                         IconButton(
                           tooltip: 'Открыть SQL-код',
                           visualDensity: VisualDensity.compact,
@@ -881,6 +881,29 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                             ),
                         ],
                       ),
+                    ListTile(
+                      dense: true,
+                      title: Text(
+                        _extendedDetailsLoaded
+                            ? 'Дополнительная структура загружена'
+                            : 'Индексы, ограничения и связи',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      trailing: _extendedDetailsLoading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : IconButton(
+                              tooltip: 'Загрузить расширенную структуру',
+                              onPressed: _extendedDetailsLoaded
+                                  ? null
+                                  : _loadExtendedDetails,
+                              icon: const Icon(Icons.download_outlined, size: 17),
+                            ),
+                    ),
+                    if (_extendedDetailsLoaded) ...[
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       title: Text('Индексы (${_indexes.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
@@ -913,6 +936,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                           ListTile(dense: true, title: Text(_str(row, 'referenced_object'), style: const TextStyle(fontSize: 11)), subtitle: Text(_str(row, 'referenced_schema'), style: const TextStyle(fontSize: 10))),
                       ],
                     ),
+                    ],
                   ],
                 ],
               ],
