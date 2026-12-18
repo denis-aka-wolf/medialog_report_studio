@@ -494,7 +494,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               primary: false,
               padding: EdgeInsets.zero,
               itemExtent: rowHeight,
-              scrollCacheExtent: ScrollCacheExtent.pixels(160),
+              scrollCacheExtent: const ScrollCacheExtent.pixels(160),
               addAutomaticKeepAlives: false,
               addRepaintBoundaries: true,
               itemCount: schemaObjects.length,
