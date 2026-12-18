@@ -359,7 +359,7 @@ class SqlServerConnectionService {
   }) {
     return _runExclusive(() => _executeRaw(
       'SELECT kc.name AS constraint_name, kc.type_desc AS constraint_type, '
-      'c.name AS column_name, CAST(NULL AS nvarchar(max)) AS definition '
+      'c.name AS column_name, CAST(NULL AS nvarchar(max)) AS definition, ic.key_ordinal AS ordinal '
       'FROM sys.key_constraints kc '
       'INNER JOIN sys.objects o ON o.object_id = kc.parent_object_id '
       'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
@@ -368,12 +368,12 @@ class SqlServerConnectionService {
       'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
       'WHERE s.name = ? AND o.name = ? '
       'UNION ALL '
-      'SELECT cc.name, N\'CHECK_CONSTRAINT\', NULL, cc.definition '
+      'SELECT cc.name, N\'CHECK_CONSTRAINT\', NULL, cc.definition, NULL '
       'FROM sys.check_constraints cc '
       'INNER JOIN sys.objects o ON o.object_id = cc.parent_object_id '
       'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
       'WHERE s.name = ? AND o.name = ? '
-      'ORDER BY constraint_type, constraint_name',
+      'ORDER BY constraint_type, constraint_name, ordinal',
       parameters: [schema, objectName, schema, objectName],
       ),
     );
