@@ -475,8 +475,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     bool compact = false,
   }) {
     const rowHeight = 40.0;
-    final visibleHeight = schemaObjects.length * rowHeight;
-    final listHeight = visibleHeight > 360.0 ? 360.0 : visibleHeight;
 
     return ExpansionTile(
       initiallyExpanded: false,
@@ -488,13 +486,19 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       ),
       children: [
         if (schemaObjects.isNotEmpty)
-          SizedBox(
-            height: listHeight,
+          ScrollConfiguration(
+            // The schema contents belong to the outer objects list. Disable
+            // the platform's automatic scrollbar for this nested, non-scrollable
+            // list so only one scrollbar is shown for the whole tree.
+            behavior: ScrollConfiguration.of(context).copyWith(
+              scrollbars: false,
+            ),
             child: ListView.builder(
               primary: false,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
               itemExtent: rowHeight,
-              scrollCacheExtent: const ScrollCacheExtent.pixels(160),
               addAutomaticKeepAlives: false,
               addRepaintBoundaries: true,
               itemCount: schemaObjects.length,
