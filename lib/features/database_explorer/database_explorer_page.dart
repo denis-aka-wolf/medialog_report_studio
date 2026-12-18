@@ -1220,6 +1220,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Future<void> _showAddColumnDialog() async {
     if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
+    final selectedSchema = _schema!;
+    final selectedObject = _object!;
+    final selectedTarget = _qualifiedName();
     final nameController = TextEditingController();
     final defaultController = TextEditingController();
     String dataType = 'nvarchar(100)';
@@ -1258,10 +1261,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Укажите имя столбца.')));
       return;
     }
-    final selectedSchema = _schema!;
-    final selectedObject = _object!;
     final escapedName = name.replaceAll(']', ']]');
-    final sql = 'ALTER TABLE ${_qualifiedName()} ADD [$escapedName] $dataType ${nullable ? 'NULL' : 'NOT NULL'}${defaultExpression.isEmpty ? '' : ' CONSTRAINT [DF_${escapedName}_Default] DEFAULT $defaultExpression'};';
+    final sql = 'ALTER TABLE $selectedTarget ADD [$escapedName] $dataType ${nullable ? 'NULL' : 'NOT NULL'}${defaultExpression.isEmpty ? '' : ' CONSTRAINT [DF_${escapedName}_Default] DEFAULT $defaultExpression'};';
     final apply = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1273,7 +1274,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ],
       ),
     );
-    if (apply != true) return;
+    if (apply != true || !mounted || _schema != selectedSchema || _object != selectedObject) return;
     try {
       await widget.service.executeDdl(sql);
       await _reload(force: true);
@@ -1304,7 +1305,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted || _schema != selectedSchema || _object != selectedObject) return;
     try {
       await widget.service.executeDdl(sql);
       await _reload(force: true);
