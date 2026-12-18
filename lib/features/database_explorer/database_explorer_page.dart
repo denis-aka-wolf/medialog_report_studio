@@ -406,6 +406,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 'Индексы': 'indexes',
                 'Ограничения': 'constraints',
                 'Триггеры': 'triggers',
+                'События': 'events',
                 'Параметры': 'parameters',
                 'Права': 'permissions',
                 'SQL': 'sql',
@@ -502,6 +503,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             objectName: objectName,
           );
           break;
+        case 'События':
+          rows = await widget.service.getTriggerEvents(schema: schema, triggerName: objectName);
+          break;
         case 'Триггеры':
           rows = await widget.service.getObjectTriggers(
             schema: schema,
@@ -592,6 +596,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           final merged = Map<String, dynamic>.from(existing?.details ?? {});
           final cacheKey = switch (tab) {
             'Триггеры' => 'triggers',
+            'События' => 'events',
             'Параметры' => 'parameters',
             'Права' => 'permissions',
             'SQL' => 'sql',
@@ -683,7 +688,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       tabs.add('Параметры');
       tabs.add('Зависимости');
     } else if (_objectType == 'SQL_TRIGGER' || _objectType == 'CLR_TRIGGER') {
-      tabs.add('Зависимости');
+      tabs.addAll(['События', 'Зависимости']);
     }
     if (_objectType != 'SQL_TRIGGER') tabs.add('Права');
     tabs.add('SQL');
@@ -1027,6 +1032,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             title: Text([
               _str(row, 'parameter_name'),
               _str(row, 'trigger_name'),
+              _str(row, 'event_type'),
               _str(row, 'permission_name'),
               _str(row, 'base_object_name'),
               _str(row, 'sequence_name'),
