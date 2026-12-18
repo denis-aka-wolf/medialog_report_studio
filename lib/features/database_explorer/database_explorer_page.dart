@@ -296,139 +296,375 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   @override
   Widget build(BuildContext context) {
     if (!widget.isConnected) {
-      return const Center(child: Text('Сначала установите подключение к SQL Server.'));
+      return const Center(
+        child: Text('Сначала установите подключение к SQL Server.'),
+      );
     }
     final theme = Theme.of(context);
     final databaseQuery = _databaseSearch.toLowerCase();
     final objectQuery = _objectSearch.toLowerCase();
     final detailQuery = _detailSearch.toLowerCase();
-    final databases = _databases.where(
-      (r) =>
-          _str(r, 'name').toLowerCase().contains(databaseQuery) ||
-          _str(r, 'state_desc').toLowerCase().contains(databaseQuery),
-    ).toList();
-    final objects = _objects.where(
-      (r) =>
-          _str(r, 'object_name').toLowerCase().contains(objectQuery) ||
-          _str(r, 'schema_name').toLowerCase().contains(objectQuery) ||
-          _str(r, 'object_type_desc').toLowerCase().contains(objectQuery),
-    ).toList();
+    final databases = _databases
+        .where(
+          (row) =>
+              _str(row, 'name').toLowerCase().contains(databaseQuery) ||
+              _str(row, 'state_desc').toLowerCase().contains(databaseQuery),
+        )
+        .toList();
+    final objects = _objects
+        .where(
+          (row) =>
+              _str(row, 'object_name').toLowerCase().contains(objectQuery) ||
+              _str(row, 'schema_name').toLowerCase().contains(objectQuery) ||
+              _str(row, 'object_type_desc').toLowerCase().contains(objectQuery),
+        )
+        .toList();
 
     return LayoutBuilder(
       builder: (context, constraints) {
-      if (constraints.maxWidth < 760) {
-        return _buildCompactExplorer(theme, databases, objects, detailQuery);
-      }
-      return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text('Обозреватель объектов', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(width: 12),
-          Chip(avatar: const Icon(Icons.dns_outlined, size: 16), label: Text(_server.isEmpty ? 'SQL Server' : _server), visualDensity: VisualDensity.compact),
-          Chip(avatar: const Icon(Icons.storage_outlined, size: 16), label: Text(_database), visualDensity: VisualDensity.compact),
-          const Spacer(),
-          IconButton(
-            tooltip: 'Создать SQL VIEW',
-            onPressed: () => widget.onOpenQuery(
-              'CREATE VIEW [dbo].[NewView]\nAS\nSELECT 1 AS ExampleColumn;',
-            ),
-            icon: const Icon(Icons.add_box_outlined),
-          ),
-          IconButton(
-            tooltip: 'Обновить дерево',
-            onPressed: _loading ? null : _reload,
-            icon: _loading
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.refresh),
-          ),
-        ]),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: CopyableErrorPanel(message: _error!, compact: true),
-          ),
-        Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(width: 245, child: _ExplorerPanel(
-            title: 'Базы данных', count: databases.length, searchHint: 'Поиск базы данных...',
-            searchText: _databaseSearch, onSearchChanged: (v) => setState(() => _databaseSearch = v),
-            child: ListView.builder(itemCount: databases.length, itemBuilder: (context, index) {
-              final row = databases[index]; final name = _str(row, 'name'); final state = _str(row, 'state_desc'); final active = name == _database;
-              return ListTile(dense: true, selected: active, leading: const Icon(Icons.storage_outlined, size: 18),
-                title: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
-                subtitle: Text(state, style: const TextStyle(fontSize: 10)),
-                enabled: !_loading && state.toUpperCase() == 'ONLINE',
-                onTap: () => _switchDatabase(name),
-              );
-            }),
-          ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(flex: 3, child: _ExplorerPanel(
-            title: 'Объекты', count: objects.length, searchHint: 'Таблицы, представления, процедуры...',
-            searchText: _objectSearch, onSearchChanged: (v) => setState(() => _objectSearch = v),
-            child: ListView(
-              children: [
-                for (final schema in (objects.map((row) => _str(row, 'schema_name')).toSet().toList()..sort()))
-                  ExpansionTile(
-                    initiallyExpanded: true,
-                    leading: const Icon(Icons.folder_outlined, size: 18),
-                    title: Text(schema, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    children: [
-                      for (final row in objects.where((item) => _str(item, 'schema_name') == schema))
-                        _objectTile(row, theme),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(flex: 3, child: _ExplorerPanel(
-            title: _object == null ? 'Структура объекта' : '$_schema.$_object',
-            count: _columns.length + _indexes.length + _constraints.length + _foreignKeys.length + _dependencies.length,
-            searchHint: 'Поиск по структуре...',
-            searchText: _detailSearch, onSearchChanged: (v) => setState(() => _detailSearch = v),
-            child: _detailLoading ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) :
-              _object == null ? const Center(child: Padding(padding: EdgeInsets.all(18), child: Text('Выберите объект базы данных', textAlign: TextAlign.center))) :
-              ListView(children: [
-                if (_objectType == 'USER_TABLE' || _objectType == 'VIEW') ...[
-                  _sectionHeader('Столбцы', _columns.length),
-                  for (final row in _columns.where((r) => _str(r, 'COLUMN_NAME').toLowerCase().contains(detailQuery) || _str(r, 'DATA_TYPE').toLowerCase().contains(detailQuery)))
-                    ListTile(dense: true, leading: const Icon(Icons.view_column_outlined, size: 17), title: Text(_str(row, 'COLUMN_NAME'), style: const TextStyle(fontSize: 12)), subtitle: Text('${_str(row, 'DATA_TYPE')} · ${_str(row, 'IS_NULLABLE')}', style: const TextStyle(fontSize: 10))),
-                  _sectionHeader('Индексы', _indexes.length),
-                  for (final row in _indexes) ListTile(dense: true, leading: const Icon(Icons.account_tree_outlined, size: 16), title: Text(_str(row, 'index_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'index_type')} · ${_str(row, 'column_name')}', style: const TextStyle(fontSize: 10))),
-                  _sectionHeader('Ограничения', _constraints.length),
-                  for (final row in _constraints) ListTile(dense: true, leading: const Icon(Icons.rule_outlined, size: 16), title: Text(_str(row, 'constraint_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'constraint_type')} · ${_str(row, 'column_name')}', style: const TextStyle(fontSize: 10))),
-                  _sectionHeader('Внешние ключи', _foreignKeys.length),
-                  for (final row in _foreignKeys) ListTile(dense: true, leading: const Icon(Icons.link, size: 16), title: Text(_str(row, 'foreign_key_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'column_name')} → ${_str(row, 'referenced_schema')}.${_str(row, 'referenced_object')}', style: const TextStyle(fontSize: 10))),
-                ],
-                _sectionHeader('Зависимости', _dependencies.length),
-                for (final row in _dependencies) ListTile(dense: true, leading: const Icon(Icons.hub_outlined, size: 16), title: Text(_str(row, 'referenced_object'), style: const TextStyle(fontSize: 11)), subtitle: Text(_str(row, 'referenced_schema'), style: const TextStyle(fontSize: 10))),
-                if (_definition != null)
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.code, size: 16),
-                    title: const Text('Исходный SQL доступен', style: TextStyle(fontSize: 11)),
-                    trailing: IconButton(
-                      tooltip: 'Открыть SQL-код',
-                      onPressed: _openDefinition,
-                      icon: const Icon(Icons.open_in_new, size: 17),
+        if (constraints.maxWidth < 760) {
+          return _buildCompactExplorer(
+            theme,
+            databases,
+            objects,
+            detailQuery,
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Обозреватель объектов',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-              ],
+                  const SizedBox(width: 12),
+                  Chip(
+                    avatar: const Icon(Icons.dns_outlined, size: 16),
+                    label: Text(_server.isEmpty ? 'SQL Server' : _server),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  Chip(
+                    avatar: const Icon(Icons.storage_outlined, size: 16),
+                    label: Text(_database),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Создать SQL VIEW',
+                    onPressed: () => widget.onOpenQuery(
+                      'CREATE VIEW [dbo].[NewView]\\nAS\\nSELECT 1 AS ExampleColumn;',
+                    ),
+                    icon: const Icon(Icons.add_box_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Обновить дерево',
+                    onPressed: _loading ? null : _reload,
+                    icon: _loading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh),
+                  ),
+                ],
               ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: CopyableErrorPanel(
+                    message: _error!,
+                    compact: true,
+                  ),
+                ),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: 245,
+                      child: _ExplorerPanel(
+                        title: 'Базы данных',
+                        count: databases.length,
+                        searchHint: 'Поиск базы данных...',
+                        searchText: _databaseSearch,
+                        onSearchChanged: (value) =>
+                            setState(() => _databaseSearch = value),
+                        child: ListView.builder(
+                          itemCount: databases.length,
+                          itemBuilder: (context, index) {
+                            final row = databases[index];
+                            final name = _str(row, 'name');
+                            final state = _str(row, 'state_desc');
+                            final active = name == _database;
+                            return ListTile(
+                              dense: true,
+                              selected: active,
+                              leading: const Icon(
+                                Icons.storage_outlined,
+                                size: 18,
+                              ),
+                              title: Text(
+                                name,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              subtitle: Text(
+                                state,
+                                style: const TextStyle(fontSize: 10),
+                              ),
+                              enabled: !_loading &&
+                                  state.toUpperCase() == 'ONLINE',
+                              onTap: () => _switchDatabase(name),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 3,
+                      child: _ExplorerPanel(
+                        title: 'Объекты',
+                        count: objects.length,
+                        searchHint: 'Таблицы, представления, процедуры...',
+                        searchText: _objectSearch,
+                        onSearchChanged: (value) =>
+                            setState(() => _objectSearch = value),
+                        child: ListView(
+                          children: [
+                            for (final schema in (objects
+                                .map((row) => _str(row, 'schema_name'))
+                                .toSet()
+                                .toList()
+                              ..sort()))
+                              ExpansionTile(
+                                initiallyExpanded: true,
+                                leading: const Icon(
+                                  Icons.folder_outlined,
+                                  size: 18,
+                                ),
+                                title: Text(
+                                  schema,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                children: [
+                                  for (final row in objects.where(
+                                    (item) =>
+                                        _str(item, 'schema_name') == schema,
+                                  ))
+                                    _objectTile(row, theme),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 3,
+                      child: _ExplorerPanel(
+                        title: _object == null
+                            ? 'Структура объекта'
+                            : '$_schema.$_object',
+                        count: _columns.length +
+                            _indexes.length +
+                            _constraints.length +
+                            _foreignKeys.length +
+                            _dependencies.length,
+                        searchHint: 'Поиск по структуре...',
+                        searchText: _detailSearch,
+                        onSearchChanged: (value) =>
+                            setState(() => _detailSearch = value),
+                        child: _detailLoading
+                            ? const Center(
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : _object == null
+                                ? const Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.all(18),
+                                      child: Text(
+                                        'Выберите объект базы данных',
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  )
+                                : ListView(
+                                    children: [
+                                      if (_objectType == 'USER_TABLE' ||
+                                          _objectType == 'VIEW') ...[
+                                        _sectionHeader(
+                                          'Столбцы',
+                                          _columns.length,
+                                        ),
+                                        for (final row in _columns.where(
+                                          (item) =>
+                                              _str(item, 'COLUMN_NAME')
+                                                  .toLowerCase()
+                                                  .contains(detailQuery) ||
+                                              _str(item, 'DATA_TYPE')
+                                                  .toLowerCase()
+                                                  .contains(detailQuery),
+                                        ))
+                                          ListTile(
+                                            dense: true,
+                                            leading: const Icon(
+                                              Icons.view_column_outlined,
+                                              size: 17,
+                                            ),
+                                            title: Text(
+                                              _str(row, 'COLUMN_NAME'),
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                            subtitle: Text(
+                                              '${_str(row, 'DATA_TYPE')} · ${_str(row, 'IS_NULLABLE')}',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                              ),
+                                            ),
+                                          ),
+                                        _sectionHeader(
+                                          'Индексы',
+                                          _indexes.length,
+                                        ),
+                                        for (final row in _indexes)
+                                          ListTile(
+                                            dense: true,
+                                            leading: const Icon(
+                                              Icons.account_tree_outlined,
+                                              size: 16,
+                                            ),
+                                            title: Text(
+                                              _str(row, 'index_name'),
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                            subtitle: Text(
+                                              '${_str(row, 'index_type')} · ${_str(row, 'column_name')}',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                              ),
+                                            ),
+                                          ),
+                                        _sectionHeader(
+                                          'Ограничения',
+                                          _constraints.length,
+                                        ),
+                                        for (final row in _constraints)
+                                          ListTile(
+                                            dense: true,
+                                            leading: const Icon(
+                                              Icons.rule_outlined,
+                                              size: 16,
+                                            ),
+                                            title: Text(
+                                              _str(row, 'constraint_name'),
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                            subtitle: Text(
+                                              '${_str(row, 'constraint_type')} · ${_str(row, 'column_name')}',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                              ),
+                                            ),
+                                          ),
+                                        _sectionHeader(
+                                          'Внешние ключи',
+                                          _foreignKeys.length,
+                                        ),
+                                        for (final row in _foreignKeys)
+                                          ListTile(
+                                            dense: true,
+                                            leading: const Icon(
+                                              Icons.link,
+                                              size: 16,
+                                            ),
+                                            title: Text(
+                                              _str(row, 'foreign_key_name'),
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                            subtitle: Text(
+                                              '${_str(row, 'column_name')} → ${_str(row, 'referenced_schema')}.${_str(row, 'referenced_object')}',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                      _sectionHeader(
+                                        'Зависимости',
+                                        _dependencies.length,
+                                      ),
+                                      for (final row in _dependencies)
+                                        ListTile(
+                                          dense: true,
+                                          leading: const Icon(
+                                            Icons.hub_outlined,
+                                            size: 16,
+                                          ),
+                                          title: Text(
+                                            _str(row, 'referenced_object'),
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                          subtitle: Text(
+                                            _str(row, 'referenced_schema'),
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                            ),
+                                          ),
+                                        ),
+                                      if (_definition != null)
+                                        ListTile(
+                                          dense: true,
+                                          leading: const Icon(
+                                            Icons.code,
+                                            size: 16,
+                                          ),
+                                          title: const Text(
+                                            'Исходный SQL доступен',
+                                            style: TextStyle(fontSize: 11),
+                                          ),
+                                          trailing: IconButton(
+                                            tooltip: 'Открыть SQL-код',
+                                            onPressed: _openDefinition,
+                                            icon: const Icon(
+                                              Icons.open_in_new,
+                                              size: 17,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          ),
-        ],
-        ),
-      ],
-      ),
-    );
+        );
       },
     );
   }
-
 
   Widget _buildCompactExplorer(
     ThemeData theme,
