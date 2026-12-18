@@ -7,10 +7,13 @@ import '../database/sqlite_operation_scheduler.dart';
 import '../models/sql_studio_document.dart';
 
 class SqlStudioRepository {
-  Future<T> _write<T>(Future<T> Function() action) {
+  Future<T> _write<T>(
+    Future<T> Function() action, {
+    SqliteOperationPriority priority = SqliteOperationPriority.interactive,
+  }) {
     return SqliteWriteCoordinator.instance.run<T>(
       action: action,
-      priority: SqliteOperationPriority.interactive,
+      priority: priority,
     );
   }
 
@@ -145,7 +148,7 @@ class SqlStudioRepository {
           [document.id, document.title, document.sqlText, timestamp]),
         ));
       }
-    });
+    }), priority: SqliteOperationPriority.critical);
   }
 
   Future<void> renameDocument(int id, String title) async {
