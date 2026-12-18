@@ -1402,7 +1402,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (_schema == null || _object == null) return;
     final type = switch (_objectType) {
       'USER_TABLE' => 'TABLE',
-      'VIEW' || 'SYSTEM_VIEW' => 'VIEW',
+      'VIEW' => 'VIEW',
       'SQL_STORED_PROCEDURE' || 'CLR_STORED_PROCEDURE' => 'PROCEDURE',
       'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' || 'SQL_INLINE_TABLE_VALUED_FUNCTION' || 'CLR_SCALAR_FUNCTION' || 'CLR_TABLE_VALUED_FUNCTION' => 'FUNCTION',
       _ => null,
@@ -1410,6 +1410,16 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (type == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Удаление этого типа объекта из обозревателя пока недоступно.')));
       return;
+    }
+    final properties = _objectAuxiliary['properties'];
+    if (properties != null && properties.isNotEmpty) {
+      final shipped = _str(properties.first, 'is_ms_shipped').toLowerCase();
+      if (shipped == '1' || shipped == 'true') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Системные объекты нельзя удалять из обозревателя.')),
+        );
+        return;
+      }
     }
     final sql = 'DROP $type ${_qualifiedName()};';
     final confirmed = await showDialog<bool>(
