@@ -59,6 +59,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   int _metadataIntervalSeconds = 300;
   DateTime? _lastMetadataSync;
   bool _metadataRefreshing = false;
+  double _catalogWidth = 320;
+  bool _catalogVisible = true;
 
   @override
   void initState() {
@@ -724,6 +726,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                         ),
                       ),
                     ),
+                  IconButton(
+                    tooltip: _catalogVisible ? 'Свернуть каталог объектов' : 'Показать каталог объектов',
+                    onPressed: () => setState(() => _catalogVisible = !_catalogVisible),
+                    icon: Icon(_catalogVisible ? Icons.left_panel_close_outlined : Icons.left_panel_open_outlined),
+                  ),
                   const Spacer(),
                   IconButton(
                     tooltip: 'Создать SQL VIEW',
@@ -758,59 +765,44 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                      width: 245,
-                      child: _ExplorerPanel(
-                        title: 'Базы данных',
-                        count: databases.length,
-                        searchHint: 'Поиск базы данных...',
-                        searchText: _databaseSearch,
-                        onSearchChanged: (value) =>
-                            setState(() => _databaseSearch = value),
-                        child: ListView.builder(
-                          itemCount: databases.length,
-                          itemBuilder: (context, index) {
-                            final row = databases[index];
-                            final name = _str(row, 'name');
-                            final state = _str(row, 'state_desc');
-                            final active = name == _database;
-                            return ListTile(
-                              dense: true,
-                              selected: active,
-                              leading: const Icon(
-                                Icons.storage_outlined,
-                                size: 18,
-                              ),
-                              title: Text(
-                                name,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              subtitle: Text(
-                                state,
-                                style: const TextStyle(fontSize: 10),
-                              ),
-                              enabled: !_loading &&
-                                  state.toUpperCase() == 'ONLINE',
-                              onTap: () => _switchDatabase(name),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 3,
-                      child: _ExplorerPanel(
-                        title: 'Объекты',
+                      width: _catalogVisible ? _catalogWidth : 0,
+                      child: _catalogVisible ? _ExplorerPanel(
+                        title: 'Каталог объектов',
                         count: objects.length,
-                        searchHint: 'Таблицы, представления, процедуры...',
+                        searchHint: 'Поиск таблиц, представлений, процедур...',
                         searchText: _objectSearch,
-                        onSearchChanged: (value) =>
-                            setState(() => _objectSearch = value),
-                        child: _buildSchemaTree(objects, theme),
-                      ),
+                        onSearchChanged: (value) => setState(() => _objectSearch = value),
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                              child: DropdownButtonFormField<String>(
+                                initialValue: databases.any((row) => _str(row, 'name') == _database) ? _database : null,
+                                isExpanded: true,
+                                decoration: const InputDecoration(labelText: 'База данных', isDense: true, prefixIcon: Icon(Icons.storage_outlined, size: 17)),
+                                items: databases.map((row) {
+                                  final name = _str(row, 'name');
+                                  final state = _str(row, 'state_desc');
+                                  return DropdownMenuItem<String>(value: name, enabled: !_loading && state.toUpperCase() == 'ONLINE', child: Text(name, overflow: TextOverflow.ellipsis));
+                                }).toList(),
+                                onChanged: _loading ? null : (value) { if (value != null) _switchDatabase(value); },
+                              ),
+                            ),
+                            Expanded(child: _loading && objects.isEmpty
+                              ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+                              : objects.isEmpty
+                                ? const Center(child: Padding(padding: EdgeInsets.all(12), child: Text('В этой базе пока не найдено объектов.', textAlign: TextAlign.center)))
+                                : _buildSchemaTree(objects, theme)),
+                          ],
+                        ),
+                      ) : const SizedBox.shrink(),
                     ),
-                    const SizedBox(width: 10),
+                    if (_catalogVisible)
+                      GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onHorizontalDragUpdate: (details) => setState(() { _catalogWidth = (_catalogWidth + details.delta.dx).clamp(220.0, 560.0); }),
+                        child: MouseRegion(cursor: SystemMouseCursors.resizeColumn, child: SizedBox(width: 10, child: Center(child: Container(width: 3, margin: const EdgeInsets.symmetric(vertical: 8), decoration: BoxDecoration(color: theme.colorScheme.outlineVariant, borderRadius: BorderRadius.circular(4))))),
+                      ),
                     Expanded(
                       flex: 3,
                       child: _ExplorerPanel(
