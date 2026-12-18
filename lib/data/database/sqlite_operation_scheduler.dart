@@ -21,6 +21,9 @@ class SqliteWriteCoordinator {
   final Map<String, Future<Object?>> _coalesced = {};
   bool _running = false;
   int _sequence = 0;
+  static final Object _writeZoneKey = Object();
+
+  static bool get isInsideWrite => Zone.current[_writeZoneKey] == true;
 
   int get pendingCount => _pending.length;
   bool get isWriting => _running;
@@ -30,6 +33,8 @@ class SqliteWriteCoordinator {
     SqliteOperationPriority priority = SqliteOperationPriority.normal,
     String? coalesceKey,
   }) {
+    if (isInsideWrite) return action();
+
     if (coalesceKey != null) {
       final existing = _coalesced[coalesceKey];
       if (existing != null) return existing.then((value) => value as T);
@@ -65,7 +70,10 @@ class SqliteWriteCoordinator {
       _pending.sort(_compareByEffectivePriority);
       final operation = _pending.removeAt(0);
       try {
-        final result = await operation.action();
+        final result = await runZoned(
+          operation.action,
+          zoneValues: {_writeZoneKey: true},
+        );
         operation.completer.complete(result);
       } catch (error, stackTrace) {
         operation.completer.completeError(error, stackTrace);
