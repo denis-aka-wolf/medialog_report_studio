@@ -372,7 +372,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       )),
       if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       if (_loading) const Expanded(child: Center(child: CircularProgressIndicator()))
-      else if (items.isEmpty) Expanded(child: Center(child: Text(_kind == 'sql' ? 'Сохранённых SQL-запросов пока нет.' : 'Визуальных представлений пока нет.')))
+      else if (items.isEmpty) Expanded(child: Center(child: Text(_kind == 'sql' ? 'Сохранённых пользовательских SQL-запросов пока нет. Серверные VIEW находятся в разделе «Обозреватель БД».' : 'Визуальных представлений пока нет. Создайте первое представление кнопкой «Создать».')))
       else Expanded(child: ListView(
         padding: const EdgeInsets.only(bottom: 12),
         children: [
