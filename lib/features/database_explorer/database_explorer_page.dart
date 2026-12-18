@@ -351,8 +351,8 @@ class _ExplorerPanel extends StatelessWidget {
           Expanded(child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
           Text('$count', style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
         ])),
-        Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: TextField(
-          key: ValueKey(searchHint), controller: TextEditingController(text: searchText)..selection = TextSelection.collapsed(offset: searchText.length),
+        Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: TextFormField(
+          key: ValueKey(searchHint), initialValue: searchText,
           onChanged: onSearchChanged, style: const TextStyle(fontSize: 11),
           decoration: InputDecoration(hintText: searchHint, isDense: true, prefixIcon: const Icon(Icons.search, size: 16), border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
         )),
