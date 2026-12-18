@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +35,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
   final Map<int, List<Map<String, dynamic>>> _previewRows = {};
   final Map<int, List<Map<String, dynamic>>> _sqlPreviewRows = {};
   final Set<int> _running = {};
+  Timer? _searchDebounce;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -41,22 +45,30 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
   }
 
   Future<void> _reload() async {
-    setState(() { _loading = true; _error = null; });
+    final generation = ++_loadGeneration;
+    if (!_loading && mounted) setState(() { _loading = true; _error = null; });
     try {
       final results = await Future.wait([
         widget.repository.loadSqlViews(search: _search),
         widget.repository.loadVisualViews(search: _search),
       ]);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _sqlViews = results[0];
         _visualViews = results[1];
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() { _error = error.toString(); _loading = false; });
     }
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _loadGeneration++;
+    super.dispose();
   }
 
   String _s(Map<String, dynamic> row, String key) => row[key]?.toString() ?? '';
@@ -352,7 +364,11 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       )),
       Padding(padding: const EdgeInsets.all(10), child: TextField(
         decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Поиск по названию, категории и SQL', isDense: true),
-        onChanged: (value) { _search = value; _reload(); },
+        onChanged: (value) {
+          _search = value;
+          _searchDebounce?.cancel();
+          _searchDebounce = Timer(const Duration(milliseconds: 300), _reload);
+        },
       )),
       if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       if (_loading) const Expanded(child: Center(child: CircularProgressIndicator()))
