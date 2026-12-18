@@ -170,6 +170,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _definition = null;
     _objectAuxiliary.clear();
     _auxiliaryLoadingTabs.clear();
+    _dataPageLoading = false;
+    _dataPageIndex = 0;
+    _dataTotalRows = 0;
     _extendedDetailsLoading = false;
     _extendedDetailsLoaded = false;
   }
@@ -306,6 +309,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _error = null;
       _expandedSchemas.clear();
       _clearSelection();
+      _databasePrincipals = [];
+      _userDefinedTypes = [];
+      _catalogPrincipalsLoaded = false;
+      _catalogTypesLoaded = false;
+      _catalogExtrasLoading = false;
     });
     try {
       final active = await widget.service.switchDatabase(name);
@@ -337,7 +345,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final schema = _str(row, 'schema_name');
     final name = _str(row, 'object_name');
     final type = _str(row, 'object_type_desc');
-    final requestKey = '$schema.$name';
     setState(() {
       _schema = schema;
       _object = name;
@@ -353,6 +360,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _auxiliaryLoadingTabs.clear();
       _dataPageIndex = 0;
       _dataTotalRows = 0;
+      _dataPageLoading = false;
       _dataFilter = '';
       _dataSortColumn = null;
       _dataSortDescending = false;
@@ -466,7 +474,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _auxiliaryLoadingTabs.contains(tab)) return;
     final schema = _schema!;
     final objectName = _object!;
-    final type = _objectType;
     setState(() => _auxiliaryLoadingTabs.add(tab));
     try {
       List<Map<String, dynamic>> rows;
@@ -576,12 +583,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   Future<void> _loadCatalogExtras({required bool principals}) async {
     if (_catalogExtrasLoading) return;
     if (principals ? _catalogPrincipalsLoaded : _catalogTypesLoaded) return;
+    final databaseName = widget.service.activeDatabaseName;
     setState(() => _catalogExtrasLoading = true);
     try {
       final rows = principals
           ? await widget.service.getDatabasePrincipals()
           : await widget.service.getUserDefinedTypes();
-      if (!mounted) return;
+      if (!mounted || widget.service.activeDatabaseName != databaseName) return;
       setState(() {
         if (principals) { _databasePrincipals = rows; _catalogPrincipalsLoaded = true; }
         else { _userDefinedTypes = rows; _catalogTypesLoaded = true; }
