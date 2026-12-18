@@ -357,10 +357,20 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       if (_loading) const Expanded(child: Center(child: CircularProgressIndicator()))
       else if (items.isEmpty) Expanded(child: Center(child: Text(_kind == 'sql' ? 'SQL-представлений пока нет.' : 'Визуальных представлений пока нет.')))
-      else Expanded(child: ListView.builder(
+      else Expanded(child: ListView(
         padding: const EdgeInsets.only(bottom: 12),
-        itemCount: items.length,
-        itemBuilder: (context, index) => _kind == 'sql' ? _sqlCard(items[index]) : _visualCard(items[index]),
+        children: [
+          for (final category in (items.map((row) => _s(row, 'category').isEmpty ? 'Общие' : _s(row, 'category')).toSet().toList()..sort()))
+            ExpansionTile(
+              initiallyExpanded: true,
+              leading: const Icon(Icons.folder_outlined, size: 18),
+              title: Text(category, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              children: [
+                for (final row in items.where((item) => (_s(item, 'category').isEmpty ? 'Общие' : _s(item, 'category')) == category))
+                  _kind == 'sql' ? _sqlCard(row) : _visualCard(row),
+              ],
+            ),
+        ],
       )),
     ]);
   }
