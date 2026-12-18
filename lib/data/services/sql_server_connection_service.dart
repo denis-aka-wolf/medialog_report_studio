@@ -23,7 +23,7 @@ class SqlServerConnectionInfo {
 class SqlServerConnectionService {
   DartOdbc? _client;
   Future<void> _operationTail = Future<void>.value();
-  int _pendingOperations = 0;
+  int _pendingOperations = 0;\n  String _serverName = '';\n  String _activeDatabaseName = '';\n\n  String get serverName => _serverName;\n  String get activeDatabaseName => _activeDatabaseName;
   final ValueNotifier<bool> busyListenable = ValueNotifier(false);
 
   bool get isConnected => _client != null;
