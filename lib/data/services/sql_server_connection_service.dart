@@ -359,7 +359,7 @@ class SqlServerConnectionService {
   }) {
     return _runExclusive(() => _executeRaw(
       'SELECT kc.name AS constraint_name, kc.type_desc AS constraint_type, '
-      'c.name AS column_name '
+      'c.name AS column_name, CAST(NULL AS nvarchar(max)) AS definition '
       'FROM sys.key_constraints kc '
       'INNER JOIN sys.objects o ON o.object_id = kc.parent_object_id '
       'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
