@@ -1202,7 +1202,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                           }
                         }),
                       )
-          );;
+          );
         }
         return _objectTile(row.object!, theme);
       },
