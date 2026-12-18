@@ -939,35 +939,32 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           for (final document in _documents) _editorPanelId(document.id): document.title,
         };
         final panels = <String, DockPanelBuilder>{
-          'queryLibrary': (context) => ValueListenableBuilder<int>(
-            valueListenable: _historyRevision,
-            builder: (context, historyRevision, child) => _StudioSectionPanel(
-              section: _section,
-              isConnected: widget.isConnected,
-              showObjectSidebar: showObjectSidebar,
-              tabsOnRight: _sectionTabsOnRight,
-              textBottomToTop: _sectionTextBottomToTop,
-              repository: _repository!,
-              activeDocument: _documents.firstWhere((d) => d.id == _activeDocumentId),
-              historyRevision: historyRevision,
-              onOpenDocument: _openLibraryDocument,
-              onRenameDocument: _renameLibraryDocument,
-              onMoveDocument: _moveLibraryDocument,
-              onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
-              onSectionChanged: (section) {
-                setState(() => _section = section);
-                _refreshFloatingPanelSnapshot();
-                unawaited(_persistWorkspacePreferences());
-              },
-              onTabsSideChanged: (onRight) {
-                setState(() => _sectionTabsOnRight = onRight);
-                unawaited(_persistWorkspacePreferences());
-              },
-              onTextDirectionChanged: (bottomToTop) {
-                setState(() => _sectionTextBottomToTop = bottomToTop);
-                unawaited(_persistWorkspacePreferences());
-              },
-            ),
+          'queryLibrary': (context) => _StudioSectionPanel(
+            section: _section,
+            isConnected: widget.isConnected,
+            showObjectSidebar: showObjectSidebar,
+            tabsOnRight: _sectionTabsOnRight,
+            textBottomToTop: _sectionTextBottomToTop,
+            repository: _repository!,
+            activeDocument: _documents.firstWhere((d) => d.id == _activeDocumentId),
+            historyRevision: _historyRevision,
+            onOpenDocument: _openLibraryDocument,
+            onRenameDocument: _renameLibraryDocument,
+            onMoveDocument: _moveLibraryDocument,
+            onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
+            onSectionChanged: (section) {
+              setState(() => _section = section);
+              _refreshFloatingPanelSnapshot();
+              unawaited(_persistWorkspacePreferences());
+            },
+            onTabsSideChanged: (onRight) {
+              setState(() => _sectionTabsOnRight = onRight);
+              unawaited(_persistWorkspacePreferences());
+            },
+            onTextDirectionChanged: (bottomToTop) {
+              setState(() => _sectionTextBottomToTop = bottomToTop);
+              unawaited(_persistWorkspacePreferences());
+            },
           ),
           'properties': (context) => _StudioPropertiesPanel(
             section: _section,
@@ -1094,7 +1091,7 @@ class _StudioSectionPanel extends StatelessWidget {
   final bool textBottomToTop;
   final SqlStudioRepository repository;
   final _StudioSqlDocument activeDocument;
-  final int historyRevision;
+  final ValueListenable<int> historyRevision;
   final ValueChanged<SqlStudioDocument> onOpenDocument;
   final Future<void> Function(int id, String title) onRenameDocument;
   final Future<void> Function(int id, int? folderId) onMoveDocument;
@@ -1367,17 +1364,51 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   @override
   void initState() {
     super.initState();
+    widget.historyRevision.addListener(_handleHistoryRevisionChanged);
     _reload();
+  }
+
+  void _handleHistoryRevisionChanged() {
+    if (mounted && widget.section == _StudioSidebarSection.history) {
+      _reloadHistory();
+    }
   }
 
   @override
   void didUpdateWidget(covariant _StudioObjectSidebar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.historyRevision != widget.historyRevision) {
+      oldWidget.historyRevision.removeListener(_handleHistoryRevisionChanged);
+      widget.historyRevision.addListener(_handleHistoryRevisionChanged);
+    }
     if (oldWidget.section != widget.section ||
         oldWidget.activeDocument.id != widget.activeDocument.id ||
-        oldWidget.activeDocument.title != widget.activeDocument.title ||
-        oldWidget.historyRevision != widget.historyRevision) {
+        oldWidget.activeDocument.title != widget.activeDocument.title) {
       _reload();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.historyRevision.removeListener(_handleHistoryRevisionChanged);
+    super.dispose();
+  }
+
+  Future<void> _reloadHistory() async {
+    try {
+      final history = await widget.repository.loadQueryHistory(
+        limit: 500,
+        success: _historyView == 'errors' ? false : null,
+        since: _historyView == 'today'
+            ? DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day)
+                .millisecondsSinceEpoch
+            : null,
+      );
+      if (!mounted || widget.section != _StudioSidebarSection.history) return;
+      setState(() => _history = history);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadError = error.toString());
     }
   }
 
