@@ -658,6 +658,29 @@ class SqlServerConnectionService {
     ));
   }
 
+  Future<List<Map<String, dynamic>>> getSynonymDetails({
+    required String schema, required String objectName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT sy.name AS synonym_name, sy.base_object_name, sy.create_date, sy.modify_date '
+      'FROM sys.synonyms sy INNER JOIN sys.schemas s ON s.schema_id = sy.schema_id '
+      'WHERE s.name = ? AND sy.name = ?',
+      parameters: [schema, objectName],
+    ));
+  }
+
+  Future<List<Map<String, dynamic>>> getSequenceDetails({
+    required String schema, required String objectName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT seq.name AS sequence_name, TYPE_NAME(seq.user_type_id) AS data_type, '
+      'seq.start_value, seq.increment, seq.minimum_value, seq.maximum_value, '
+      'seq.current_value, seq.is_cycling, seq.is_cached, seq.cache_size '
+      'FROM sys.sequences seq INNER JOIN sys.schemas s ON s.schema_id = seq.schema_id '
+      'WHERE s.name = ? AND seq.name = ?',
+      parameters: [schema, objectName],
+    ));
+  }
   Future<String?> getObjectDefinition({
     required String schema, required String objectName,
   }) {
