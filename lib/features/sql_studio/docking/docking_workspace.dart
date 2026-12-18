@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:material_ui/material_ui.dart';
 
 import 'dock_layout.dart';
@@ -166,12 +167,16 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
         activePanel: panelId,
       )));
     } else {
-      _commit(DockLayout(DockSplit(
-        axis: DockAxis.horizontal,
-        ratio: .22,
-        first: DockTabs(panels: [panelId], activePanel: panelId),
-        second: root,
-      )));
+      _commit(
+        DockLayout(
+          DockSplit(
+            axis: DockAxis.horizontal,
+            ratio: .22,
+            first: DockTabs(panels: [panelId], activePanel: panelId),
+            second: root,
+          ),
+        ),
+      );
     }
     setState(() {});
   }
@@ -515,11 +520,11 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         ),
                       ),
                     _edgeDropZone(selected, DockSide.left, Alignment.centerLeft,
-                        const Size(26, double.infinity)),
+                        const Size(26, double.infinity),),
                     _edgeDropZone(selected, DockSide.right, Alignment.centerRight,
                         const Size(26, double.infinity)),
                     _edgeDropZone(selected, DockSide.top, Alignment.topCenter,
-                        const Size(double.infinity, 26)),
+                        const Size(double.infinity, 26),),
                     _edgeDropZone(selected, DockSide.bottom, Alignment.bottomCenter,
                         const Size(double.infinity, 26)),
                   ],
