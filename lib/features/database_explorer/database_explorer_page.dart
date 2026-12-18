@@ -144,7 +144,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final isTabular = type == 'USER_TABLE' || type == 'VIEW';
       final futures = <Future<dynamic>>[
         widget.service.getObjectDefinition(schema: schema, objectName: name),
-        widget.service.getDependencies(schema: schema, objectName: name),
+        type == 'USER_TABLE' ? Future.value(<Map<String, dynamic>>[]) : widget.service.getDependencies(schema: schema, objectName: name).catchError((_) => <Map<String, dynamic>>[]),
       ];
       if (isTabular) {
         futures.addAll([
