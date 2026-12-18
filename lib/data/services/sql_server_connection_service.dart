@@ -294,7 +294,7 @@ class SqlServerConnectionService {
       'CASE WHEN c.is_nullable = 1 THEN N\'YES\' ELSE N\'NO\' END AS IS_NULLABLE, '
       'c.column_id AS ORDINAL_POSITION, c.is_identity, c.is_computed, '
       'c.max_length, c.precision, c.scale, c.collation_name, '
-      dc.definition AS default_definition, cc.definition AS computed_definition '
+      'dc.definition AS default_definition, cc.definition AS computed_definition '
       'FROM sys.columns c '
       'INNER JOIN sys.all_objects o ON o.object_id = c.object_id '
       'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
@@ -318,7 +318,7 @@ class SqlServerConnectionService {
         'o.type AS object_type, o.type_desc AS object_type_desc, '
         'o.create_date, o.modify_date '
         'FROM sys.all_objects o INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
-        "WHERE o.type IN ('U','S','V','P','PC','FN','IF','TF','TR','FS','FT') "
+        "WHERE o.type IN ('U','S','V','P','PC','FN','IF','TF','TR','FS','FT','SN','SO') "
         'AND (? = N\'\' OR o.name LIKE ? OR s.name LIKE ?) '
         'ORDER BY s.name, o.type_desc, o.name',
         parameters: [filter, '%$filter%', '%$filter%'],
