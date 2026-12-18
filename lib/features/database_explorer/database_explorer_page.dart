@@ -513,7 +513,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           );
           rows = List<Map<String, dynamic>>.from(result['rows'] as List);
           _dataTotalRows = result['total'] as int? ?? 0;
-          _dataSortColumn ??= (result['columns'] as List?)?.firstOrNull?.toString();
+          final dataColumns = result['columns'] as List? ?? [];
+          _dataSortColumn ??= dataColumns.isEmpty ? null : dataColumns.first.toString();
           break;
         case 'SQL':
           final definition = await widget.service.getObjectDefinition(
@@ -719,7 +720,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   _openDefinition();
                 }
               },
-              icon: const Icon(Icons.code, size: 15), label: const Text('DDL / Изменить SQL'),
+              icon: const Icon(Icons.code, size: 15), label: const Text('CREATE TABLE SQL'),
             ),
             if (_isTableType(_objectType)) OutlinedButton.icon(
               onPressed: () => widget.onOpenQuery(_script('select')),
@@ -903,18 +904,28 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                       if (_isTableType(_objectType)) const DataColumn(label: Text('Действия', style: TextStyle(fontSize: 11))),
                     ],
                     rows: [for (final row in rows) DataRow(
-                      onSelectChanged: _isTableType(_objectType) ? (selected) { if (selected == true) _editDataRow(row); } : null,
                       cells: [
                         for (final column in columns) DataCell(ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 240),
                           child: SelectableText(row[column]?.toString() ?? 'NULL',
                             style: const TextStyle(fontSize: 10), maxLines: 2),
                         )),
-                        if (_isTableType(_objectType)) DataCell(IconButton(
-                          tooltip: 'Удалить строку',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _deleteDataRow(row),
-                          icon: const Icon(Icons.delete_outline, size: 16),
+                        if (_isTableType(_objectType)) DataCell(Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Изменить строку',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _editDataRow(row),
+                              icon: const Icon(Icons.edit_outlined, size: 16),
+                            ),
+                            IconButton(
+                              tooltip: 'Удалить строку',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _deleteDataRow(row),
+                              icon: const Icon(Icons.delete_outline, size: 16),
+                            ),
+                          ],
                         )),
                       ],
                     )],
@@ -1131,7 +1142,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       'UNIQUE_CONSTRAINT' || 'CHECK_CONSTRAINT' || 'DEFAULT_CONSTRAINT' => Icons.rule_outlined,
       'SQL_AGGREGATE' => Icons.functions,
       'INTERNAL_TABLE' || 'SYSTEM_TABLE' => Icons.table_chart_outlined,
-      'SERVICE_QUEUE' => Icons.queue_outlined,
+      'SERVICE_QUEUE' => Icons.list_alt_outlined,
       _ => Icons.code,
     };
     return ListTile(
