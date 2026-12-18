@@ -959,6 +959,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
             isConnected: widget.isConnected,
             isActive: widget.isActive && _section == _StudioSidebarSection.database,
             databaseChangeRequestId: widget.databaseChangeRequestId,
+            onDatabaseChanged: widget.onDatabaseChanged,
             showObjectSidebar: showObjectSidebar,
             tabsOnRight: _sectionTabsOnRight,
             textBottomToTop: _sectionTextBottomToTop,
@@ -1089,6 +1090,7 @@ class _StudioSectionPanel extends StatelessWidget {
     required this.isConnected,
     required this.isActive,
     required this.databaseChangeRequestId,
+    required this.onDatabaseChanged,
     required this.showObjectSidebar,
     required this.tabsOnRight,
     required this.textBottomToTop,
@@ -1109,6 +1111,7 @@ class _StudioSectionPanel extends StatelessWidget {
   final bool isConnected;
   final bool isActive;
   final int databaseChangeRequestId;
+  final ValueChanged<String> onDatabaseChanged;
   final bool showObjectSidebar;
   final bool tabsOnRight;
   final bool textBottomToTop;
@@ -1147,6 +1150,7 @@ class _StudioSectionPanel extends StatelessWidget {
               isConnected: isConnected,
               isActive: isActive,
               databaseChangeRequestId: databaseChangeRequestId,
+              onDatabaseChanged: onDatabaseChanged,
               service: service,
               repository: repository,
               activeDocument: activeDocument,
@@ -1352,6 +1356,7 @@ class _StudioObjectSidebar extends StatefulWidget {
     required this.isConnected,
     required this.isActive,
     required this.databaseChangeRequestId,
+    required this.onDatabaseChanged,
     required this.service,
     required this.repository,
     required this.activeDocument,
@@ -1367,6 +1372,7 @@ class _StudioObjectSidebar extends StatefulWidget {
   final bool isConnected;
   final bool isActive;
   final int databaseChangeRequestId;
+  final ValueChanged<String> onDatabaseChanged;
   final SqlServerConnectionService service;
   final SqlStudioRepository repository;
   final _StudioSqlDocument activeDocument;
@@ -1985,6 +1991,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         isConnected: widget.isConnected,
         isActive: widget.isActive,
         databaseChangeRequestId: widget.databaseChangeRequestId,
+        onDatabaseChanged: widget.onDatabaseChanged,
         onOpenQuery: (sql) => unawaited(widget.onOpenSql(sql, 'Запрос из обозревателя')),
       );
     }
