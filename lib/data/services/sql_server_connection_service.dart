@@ -340,7 +340,7 @@ class SqlServerConnectionService {
   }) {
     return _runExclusive(() => _executeRaw(
       'SELECT i.name AS index_name, i.type_desc AS index_type, '
-      'i.is_primary_key, i.is_unique, i.is_disabled, '
+      'i.is_primary_key, i.is_unique, i.is_unique_constraint, i.is_disabled, '
       'c.name AS column_name, ic.key_ordinal, ic.is_included_column '
       'FROM sys.indexes i '
       'INNER JOIN sys.objects o ON o.object_id = i.object_id '
@@ -368,7 +368,7 @@ class SqlServerConnectionService {
       'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
       'WHERE s.name = ? AND o.name = ? '
       'UNION ALL '
-      'SELECT cc.name, N\'CHECK_CONSTRAINT\', NULL '
+      'SELECT cc.name, N\'CHECK_CONSTRAINT\', NULL, cc.definition '
       'FROM sys.check_constraints cc '
       'INNER JOIN sys.objects o ON o.object_id = cc.parent_object_id '
       'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
