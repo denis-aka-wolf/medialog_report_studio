@@ -762,27 +762,43 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _str(row, 'COLUMN_NAME').toLowerCase().contains(detailQuery) ||
         _str(row, 'DATA_TYPE').toLowerCase().contains(detailQuery),
       ).toList();
-      if (filtered.isEmpty) return const Center(child: Text('Столбцы не найдены.'));
-      return ListView(
-        children: [
-          for (final row in filtered)
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.view_column_outlined, size: 17),
-              title: Text('${_str(row, 'COLUMN_NAME')}  ·  ${_str(row, 'DATA_TYPE')}', style: const TextStyle(fontSize: 12)),
-              subtitle: Text([
-                _str(row, 'IS_NULLABLE') == 'YES' ? 'NULL' : 'NOT NULL',
-                if (_str(row, 'is_identity') == '1' || _str(row, 'is_identity').toLowerCase() == 'true') 'IDENTITY',
-                if (_str(row, 'is_computed') == '1' || _str(row, 'is_computed').toLowerCase() == 'true') 'COMPUTED',
-                if (_str(row, 'max_length').isNotEmpty) 'Длина: ${_str(row, 'max_length')}',
-                if (_str(row, 'precision').isNotEmpty) 'Точность: ${_str(row, 'precision')}',
-                if (_str(row, 'scale').isNotEmpty) 'Scale: ${_str(row, 'scale')}',
-                if (_str(row, 'default_definition').isNotEmpty) 'DEFAULT ${_str(row, 'default_definition')}',
-                if (_str(row, 'computed_definition').isNotEmpty) 'AS ${_str(row, 'computed_definition')}',
-              ].join(' · '), style: const TextStyle(fontSize: 10)),
-            ),
-        ],
-      );
+      return Column(children: [
+        if (_objectType == 'USER_TABLE') Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+          child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+            onPressed: _showAddColumnDialog,
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('Добавить столбец'),
+          )),
+        ),
+        Expanded(child: filtered.isEmpty
+          ? const Center(child: Text('Столбцы не найдены.'))
+          : ListView(children: [
+              for (final row in filtered)
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.view_column_outlined, size: 17),
+                  title: Text('${_str(row, 'COLUMN_NAME')}  ·  ${_str(row, 'DATA_TYPE')}', style: const TextStyle(fontSize: 12)),
+                  subtitle: Text([
+                    _str(row, 'IS_NULLABLE') == 'YES' ? 'NULL' : 'NOT NULL',
+                    if (_str(row, 'is_identity') == '1' || _str(row, 'is_identity').toLowerCase() == 'true') 'IDENTITY',
+                    if (_str(row, 'is_computed') == '1' || _str(row, 'is_computed').toLowerCase() == 'true') 'COMPUTED',
+                    if (_str(row, 'max_length').isNotEmpty) 'Длина: ${_str(row, 'max_length')}',
+                    if (_str(row, 'precision').isNotEmpty) 'Точность: ${_str(row, 'precision')}',
+                    if (_str(row, 'scale').isNotEmpty) 'Scale: ${_str(row, 'scale')}',
+                    if (_str(row, 'default_definition').isNotEmpty) 'DEFAULT ${_str(row, 'default_definition')}',
+                    if (_str(row, 'computed_definition').isNotEmpty) 'AS ${_str(row, 'computed_definition')}',
+                  ].join(' · '), style: const TextStyle(fontSize: 10)),
+                  trailing: _objectType == 'USER_TABLE' && _str(row, 'is_identity') != '1' && _str(row, 'is_computed') != '1'
+                      ? IconButton(
+                          tooltip: 'Удалить столбец',
+                          onPressed: () => _confirmDropColumn(_str(row, 'COLUMN_NAME')),
+                          icon: const Icon(Icons.delete_outline, size: 16),
+                        )
+                      : null,
+                ),
+            ])),
+      ]);
     }
     if (tab == 'SQL') {
       final loading = _auxiliaryLoadingTabs.contains(tab);
