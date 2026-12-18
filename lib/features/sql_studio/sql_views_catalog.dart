@@ -228,7 +228,42 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
   Widget _visualResult(Map<String, dynamic> view, List<Map<String, dynamic>> rows) {
     if (rows.isEmpty) return const Padding(padding: EdgeInsets.all(12), child: Text('Запрос не вернул строк.'));
     final type = _s(view, 'visualization_type');
-    if (type == 'table' || type == 'pivot') {
+    Map<String, dynamic> config = {};
+    try { config = jsonDecode(_s(view, 'config_json')) as Map<String, dynamic>; } catch (_) {}
+    if (type == 'pivot') {
+      final rowKey = config['x']?.toString() ?? rows.first.keys.first;
+      final columnKey = config['series']?.toString() ?? (rows.first.keys.length > 2 ? rows.first.keys.elementAt(1) : rows.first.keys.first);
+      final valueKey = config['y']?.toString() ?? rows.first.keys.last;
+      final aggregate = config['aggregate']?.toString() ?? 'sum';
+      final rowNames = <String>{};
+      final columnNames = <String>{};
+      final values = <String, Map<String, List<double>>>{};
+      for (final item in rows) {
+        final r = '${item[rowKey] ?? 'NULL'}';
+        final col = '${item[columnKey] ?? 'NULL'}';
+        final value = double.tryParse('${item[valueKey]}') ?? 0;
+        rowNames.add(r); columnNames.add(col);
+        (values[r] ??= {})[col] = [...(values[r]?[col] ?? <double>[]), value];
+      }
+      final orderedRows = rowNames.toList()..sort();
+      final orderedColumns = columnNames.toList()..sort();
+      double result(List<double> v) {
+        if (v.isEmpty) return 0;
+        if (aggregate == 'count') return v.length.toDouble();
+        if (aggregate == 'avg') return v.reduce((a,b) => a+b) / v.length;
+        if (aggregate == 'min') return v.reduce((a,b) => a < b ? a : b);
+        if (aggregate == 'max') return v.reduce((a,b) => a > b ? a : b);
+        return v.fold<double>(0, (a,b) => a+b);
+      }
+      return SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(
+        columns: [DataColumn(label: Text(rowKey)), ...orderedColumns.map((v) => DataColumn(label: Text(v)))],
+        rows: orderedRows.map((r) => DataRow(cells: [
+          DataCell(Text(r)),
+          ...orderedColumns.map((col) => DataCell(Text(result(values[r]?[col] ?? []).toStringAsFixed(2)))),
+        ])).toList(),
+      ));
+    }
+    if (type == 'table') {
       final columns = rows.first.keys.toList();
       final visible = rows.take(100).toList();
       return SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(
@@ -236,12 +271,16 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
         rows: visible.map((r) => DataRow(cells: columns.map((c) => DataCell(SelectableText('${r[c] ?? 'NULL'}'))).toList())).toList(),
       ));
     }
-    Map<String, dynamic> config = {};
-    try { config = jsonDecode(_s(view, 'config_json')) as Map<String, dynamic>; } catch (_) {}
     final yKey = config['y']?.toString() ?? rows.first.keys.last;
     final xKey = config['x']?.toString() ?? rows.first.keys.first;
     final numeric = rows.map((r) => double.tryParse('${r[yKey]}') ?? 0).toList();
     final maxValue = numeric.fold<double>(0, (a, b) => b > a ? b : a);
+    if (type == 'line') {
+      return SizedBox(height: 190, child: CustomPaint(
+        painter: _SqlLineChartPainter(numeric, Theme.of(context).colorScheme.primary),
+        child: const SizedBox.expand(),
+      ));
+    }
     return SizedBox(height: 190, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       for (var i = 0; i < numeric.length && i < 30; i++)
         Expanded(child: Tooltip(message: '${rows[i][xKey]}: ${numeric[i]}', child: Padding(
@@ -282,4 +321,32 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       )),
     ]);
   }
+}
+
+class _SqlLineChartPainter extends CustomPainter {
+  const _SqlLineChartPainter(this.values, this.color);
+  final List<double> values;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    final maxValue = values.fold<double>(0, (a, b) => b > a ? b : a);
+    final minValue = values.fold<double>(values.first, (a, b) => b < a ? b : a);
+    final range = (maxValue - minValue).abs() < 0.000001 ? 1.0 : maxValue - minValue;
+    final line = Paint()..color = color..strokeWidth = 2.2..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+    final dot = Paint()..color = color..style = PaintingStyle.fill;
+    final path = Path();
+    for (var i = 0; i < values.length && i < 100; i++) {
+      final x = values.length <= 1 ? size.width / 2 : size.width * i / (values.length - 1);
+      final y = size.height - 12 - ((values[i] - minValue) / range) * (size.height - 24);
+      if (i == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
+      canvas.drawCircle(Offset(x, y), 3, dot);
+    }
+    canvas.drawPath(path, line);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SqlLineChartPainter oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.color != color;
 }
