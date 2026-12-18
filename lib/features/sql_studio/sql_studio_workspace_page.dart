@@ -185,15 +185,39 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   void _registerDocumentPanels(_StudioSqlDocument document) {
     final editorId = _editorPanelId(document.id);
-    final firstEditorId = _editorPanelId(_documents.first.id);
+    final activeEditorId = _editorPanelId(_activeDocumentId);
     final selectedEditorId = _selectedEditorPanelId(_dockLayout.root);
-    final targetEditorId = selectedEditorId ??
-        ( _dockLayout.panelIds.contains(firstEditorId)
-            ? firstEditorId
-            : 'sqlEditor');
+    final existingEditorId = _documents
+        .where((item) => item.id != document.id)
+        .map((item) => _editorPanelId(item.id))
+        .firstWhere(
+          (id) => _dockLayout.panelIds.contains(id),
+          orElse: () => '',
+        );
+    final targetEditorId = _dockLayout.panelIds.contains(activeEditorId) &&
+            activeEditorId != editorId
+        ? activeEditorId
+        : selectedEditorId ?? existingEditorId;
     var layout = _dockLayout;
     if (!layout.panelIds.contains(editorId)) {
-      layout = layout.ensurePanel(editorId, targetEditorId, DockSide.center);
+      if (targetEditorId != null && targetEditorId.isNotEmpty) {
+        layout = layout.ensurePanel(editorId, targetEditorId, DockSide.center);
+      } else if (layout.panelIds.contains('queryLibrary')) {
+        // With no editor group yet, create the first one in the central
+        // workspace, immediately to the right of the library, not beside
+        // the properties panel.
+        layout = layout.ensurePanel(
+          editorId,
+          'queryLibrary',
+          DockSide.right,
+        );
+      } else if (layout.panelIds.contains('properties')) {
+        layout = layout.ensurePanel(
+          editorId,
+          'properties',
+          DockSide.left,
+        );
+      }
     }
     _dockLayout = DockLayout(
       _activateDockPanel(layout.root, editorId),
@@ -222,7 +246,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     );
     if (!layout.panelIds.contains(firstId) &&
         !layout.autoHiddenPanels.contains(firstId)) {
-      layout = layout.ensurePanel(firstId, 'properties', DockSide.center);
+      layout = layout.panelIds.contains('queryLibrary')
+          ? layout.ensurePanel(firstId, 'queryLibrary', DockSide.right)
+          : layout.ensurePanel(firstId, 'properties', DockSide.left);
     }
     for (final document in _documents.skip(1)) {
       final editorId = _editorPanelId(document.id);
