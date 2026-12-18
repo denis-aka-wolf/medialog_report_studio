@@ -198,7 +198,7 @@ class SqlServerConnectionService {
 
   Future<List<Map<String, dynamic>>> getExplorerOverview() {
     return _runExclusive(() => _executeRaw(
-      'SELECT CAST(SERVERPROPERTY(\\'ServerName\\') AS nvarchar(256)) AS server_name, '
+      "SELECT CAST(SERVERPROPERTY('ServerName') AS nvarchar(256)) AS server_name, "
       'DB_NAME() AS database_name, d.name, d.state_desc '
       'FROM sys.databases d ORDER BY d.name',
     ));
