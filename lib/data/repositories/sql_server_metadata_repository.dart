@@ -1,0 +1,123 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../database/sql_studio_database.dart';
+
+class SqlMetadataSnapshot {
+  const SqlMetadataSnapshot({
+    required this.serverName,
+    required this.databaseName,
+    required this.overview,
+    required this.objects,
+    required this.syncedAt,
+  });
+
+  final String serverName;
+  final String databaseName;
+  final List<Map<String, dynamic>> overview;
+  final List<Map<String, dynamic>> objects;
+  final DateTime syncedAt;
+
+  String get cacheKey => '${serverName.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}';
+}
+
+/// Persistent snapshot repository for SQL Server explorer metadata.
+/// A complete snapshot is replaced in one SQLite transaction, so a failed
+/// refresh never destroys the last known-good tree.
+class SqlServerMetadataRepository {
+  SqlServerMetadataRepository(this.database);
+
+  final SqlStudioDatabase database;
+
+  Future<SqlMetadataSnapshot?> loadSnapshot({
+    required String serverName,
+    required String databaseName,
+  }) async {
+    final key = _cacheKey(serverName, databaseName);
+    final rows = await database.customSelect(
+      'SELECT * FROM sql_metadata_snapshots WHERE cache_key = ?',
+      variables: [Variable.withString(key)],
+    ).get();
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    try {
+      return SqlMetadataSnapshot(
+        serverName: row.read<String>('server_name'),
+        databaseName: row.read<String>('database_name'),
+        overview: _decodeRows(row.read<String>('overview_json')),
+        objects: _decodeRows(row.read<String>('objects_json')),
+        syncedAt: DateTime.fromMillisecondsSinceEpoch(
+          row.read<int>('synced_at'),
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveSnapshot(SqlMetadataSnapshot snapshot) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await database.transaction(() async {
+      await database.customStatement(
+        'INSERT INTO sql_metadata_snapshots '
+        '(cache_key, server_name, database_name, overview_json, objects_json, '
+        'synced_at, sync_status, error_text) VALUES (?, ?, ?, ?, ?, ?, ?, NULL) '
+        'ON CONFLICT(cache_key) DO UPDATE SET '
+        'server_name = excluded.server_name, '
+        'database_name = excluded.database_name, '
+        'overview_json = excluded.overview_json, '
+        'objects_json = excluded.objects_json, '
+        'synced_at = excluded.synced_at, '
+        'sync_status = excluded.sync_status, error_text = NULL',
+        [
+          snapshot.cacheKey,
+          snapshot.serverName,
+          snapshot.databaseName,
+          jsonEncode(snapshot.overview),
+          jsonEncode(snapshot.objects),
+          now,
+          'success',
+        ],
+      );
+    });
+  }
+
+  Future<void> recordFailure({
+    required String serverName,
+    required String databaseName,
+    required String error,
+  }) async {
+    await database.customStatement(
+      'UPDATE sql_metadata_snapshots SET sync_status = ?, error_text = ? '
+      'WHERE cache_key = ?',
+      ['error', error, _cacheKey(serverName, databaseName)],
+    );
+  }
+
+  Future<String?> loadSetting(String key) async {
+    final rows = await database.customSelect(
+      'SELECT value FROM sql_metadata_settings WHERE key = ?',
+      variables: [Variable.withString(key)],
+    ).get();
+    return rows.isEmpty ? null : rows.first.read<String>('value');
+  }
+
+  Future<void> saveSetting(String key, String value) async {
+    await database.customStatement(
+      'INSERT INTO sql_metadata_settings(key, value, updated_at) VALUES (?, ?, ?) '
+      'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+      [key, value, DateTime.now().millisecondsSinceEpoch],
+    );
+  }
+
+  List<Map<String, dynamic>> _decodeRows(String json) {
+    final decoded = jsonDecode(json) as List<dynamic>;
+    return decoded
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
+  }
+
+  String _cacheKey(String server, String database) =>
+      '${server.trim().toLowerCase()}::${database.trim().toLowerCase()}';
+}
