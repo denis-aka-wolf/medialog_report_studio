@@ -688,6 +688,22 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         children: [
           Text('$_schema.$_object', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            OutlinedButton.icon(
+              onPressed: () => widget.onOpenQuery(_isTableType(_objectType) ? _createTableScript() : (_definition ?? '/* SQL definition доступен во вкладке SQL. */')),
+              icon: const Icon(Icons.code, size: 15), label: const Text('DDL / Изменить SQL'),
+            ),
+            if (_isTableType(_objectType)) OutlinedButton.icon(
+              onPressed: () => widget.onOpenQuery(_script('select')),
+              icon: const Icon(Icons.table_view_outlined, size: 15), label: const Text('SELECT'),
+            ),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+              onPressed: _confirmDropObject,
+              icon: const Icon(Icons.delete_outline, size: 15), label: const Text('Удалить объект'),
+            ),
+          ]),
+          const SizedBox(height: 8),
           for (final entry in values.entries.where((e) => e.value.isNotEmpty))
             ListTile(
               dense: true,
@@ -1115,6 +1131,81 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     );
   }
 
+  String _createTableScript() {
+    final definitions = <String>[];
+    for (final row in _columns) {
+      final name = _str(row, 'COLUMN_NAME').replaceAll(']', ']]');
+      final type = _str(row, 'DATA_TYPE');
+      if (name.isEmpty || type.isEmpty) continue;
+      final maxLength = int.tryParse(_str(row, 'max_length')) ?? 0;
+      final precision = _str(row, 'precision');
+      final scale = _str(row, 'scale');
+      var typeSql = '[$type]';
+      if (['varchar', 'char', 'varbinary', 'binary'].contains(type.toLowerCase())) {
+        typeSql += maxLength == -1 ? '(MAX)' : '(${maxLength > 0 ? maxLength : 1})';
+      } else if (['nvarchar', 'nchar'].contains(type.toLowerCase())) {
+        typeSql += maxLength == -1 ? '(MAX)' : '(${maxLength > 0 ? maxLength ~/ 2 : 1})';
+      } else if (['decimal', 'numeric'].contains(type.toLowerCase())) {
+        typeSql += '(${precision.isEmpty ? '18' : precision},${scale.isEmpty ? '0' : scale})';
+      } else if (['datetime2', 'datetimeoffset', 'time'].contains(type.toLowerCase())) {
+        typeSql += '(${scale.isEmpty ? '7' : scale})';
+      }
+      final identity = _str(row, 'is_identity') == '1' || _str(row, 'is_identity').toLowerCase() == 'true';
+      final nullable = _str(row, 'IS_NULLABLE') == 'YES';
+      final defaultValue = _str(row, 'default_definition');
+      definitions.add('  [$name] $typeSql${identity ? ' IDENTITY(1,1)' : ''}${nullable ? ' NULL' : ' NOT NULL'}${defaultValue.isEmpty ? '' : ' DEFAULT $defaultValue'}');
+    }
+    if (definitions.isEmpty) return 'CREATE TABLE [dbo].[NewTable] ([Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY);';
+    final primaryKeyColumns = _indexes.where((row) => row['is_primary_key'] == true || row['is_primary_key']?.toString() == '1')
+        .map((row) => _str(row, 'column_name')).where((value) => value.isNotEmpty).toSet();
+    if (primaryKeyColumns.isNotEmpty) {
+      final keyName = 'PK_${_object ?? 'NewTable'}'.replaceAll(']', ']]');
+      definitions.add('  CONSTRAINT [$keyName] PRIMARY KEY (${primaryKeyColumns.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ')})');
+    }
+    final schema = (_schema ?? 'dbo').replaceAll(']', ']]');
+    return 'CREATE TABLE [$schema].[NewTable] (\n${definitions.join(',\n')}\n);';
+  }
+
+  Future<void> _confirmDropObject() async {
+    if (_schema == null || _object == null) return;
+    final type = switch (_objectType) {
+      'USER_TABLE' || 'SYSTEM_TABLE' => 'TABLE',
+      'VIEW' || 'SYSTEM_VIEW' => 'VIEW',
+      'SQL_STORED_PROCEDURE' || 'CLR_STORED_PROCEDURE' => 'PROCEDURE',
+      'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' || 'SQL_INLINE_TABLE_VALUED_FUNCTION' || 'CLR_SCALAR_FUNCTION' || 'CLR_TABLE_VALUED_FUNCTION' => 'FUNCTION',
+      _ => null,
+    };
+    if (type == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Удаление этого типа объекта из обозревателя пока недоступно.')));
+      return;
+    }
+    final sql = 'DROP $type ${_qualifiedName()};';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить объект?'),
+        content: SelectableText('Операция необратима. Будет выполнен SQL:\n\n$sql'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.service.executeDdl(sql);
+      if (!mounted) return;
+      _clearSelection();
+      await _reload(force: true);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Объект удалён.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось удалить объект: $error')));
+    }
+  }
   String _qualifiedName() {
     final schema = (_schema ?? '').replaceAll(']', ']]');
     final name = (_object ?? '').replaceAll(']', ']]');
