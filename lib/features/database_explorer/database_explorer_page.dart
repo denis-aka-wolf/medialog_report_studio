@@ -1296,6 +1296,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final name = _str(row, 'COLUMN_NAME').replaceAll(']', ']]');
       final type = _str(row, 'DATA_TYPE');
       if (name.isEmpty || type.isEmpty) continue;
+      final computed = _str(row, 'is_computed') == '1' || _str(row, 'is_computed').toLowerCase() == 'true';
+      final computedDefinition = _str(row, 'computed_definition');
+      if (computed && computedDefinition.isNotEmpty) {
+        definitions.add('  [$name] AS $computedDefinition');
+        continue;
+      }
       final maxLength = int.tryParse(_str(row, 'max_length')) ?? 0;
       final precision = _str(row, 'precision');
       final scale = _str(row, 'scale');
