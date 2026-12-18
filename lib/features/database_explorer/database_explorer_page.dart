@@ -530,7 +530,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _objectAuxiliary[tab] = rows;
         if (tab == 'SQL') _definition = rows.isEmpty ? null : rows.first['definition']?.toString();
       });
-      if (_metadataMode != 'direct') {
+      if (_metadataMode != 'direct' && tab != 'Данные') {
         try {
           final db = await SqlStudioDatabase.instance;
           final repository = SqlServerMetadataRepository(db);
