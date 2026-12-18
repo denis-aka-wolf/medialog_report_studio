@@ -163,14 +163,16 @@ class SqlStudioRepository {
     await _write(() => database.customStatement(
       'UPDATE sql_documents SET title = ?, updated_at = ? WHERE id = ?',
       [title, DateTime.now().millisecondsSinceEpoch, id],
-    ));
+    ),
+    );
   }
 
   Future<void> moveDocument(int id, int? folderId) async {
     await _write(() => database.customStatement(
       'UPDATE sql_documents SET folder_id = ?, updated_at = ? WHERE id = ?',
       [folderId, DateTime.now().millisecondsSinceEpoch, id],
-    ));
+    ),
+    );
   }
 
   Future<SqlStudioDocument?> duplicateDocument(int id) async {
@@ -198,7 +200,8 @@ class SqlStudioRepository {
         Variable.withInt(timestamp),
         Variable.withInt(timestamp),
       ],
-    ));
+    ),
+    );
   }
 
   Future<List<Map<String, dynamic>>> loadFolders() async {
@@ -212,7 +215,8 @@ class SqlStudioRepository {
     return _write(() => database.customStatement(
       'UPDATE sql_folders SET name = ?, updated_at = ? WHERE id = ?',
       [name, DateTime.now().millisecondsSinceEpoch, id],
-    ));
+    ),
+    );
   }
 
   Future<void> deleteFolder(int id) {
@@ -254,7 +258,8 @@ class SqlStudioRepository {
       'INSERT INTO sql_studio_settings(key, value, updated_at) VALUES (?, ?, ?) '
       'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
       [key, value, DateTime.now().millisecondsSinceEpoch],
-    ));
+    ),
+    );
   }
 
   Future<String?> loadSetting(String key) async {
@@ -294,7 +299,8 @@ class SqlStudioRepository {
         success ? 1 : 0,
         errorText,
       ],
-    ));
+    ),
+    );
   }
 
   Future<List<Map<String, dynamic>>> loadQueryHistory({
@@ -399,7 +405,8 @@ class SqlStudioRepository {
     return _write(() => database.customStatement(
       'DELETE FROM sql_favorites WHERE id = ?',
       [id],
-    ));
+    ),
+    );
   }
 
   Future<List<Map<String, dynamic>>> loadDocumentVersions(
@@ -431,7 +438,8 @@ class SqlStudioRepository {
       'layout_json = excluded.layout_json, is_default = excluded.is_default, '
       'updated_at = excluded.updated_at',
       [name, layoutJson, isDefault ? 1 : 0, DateTime.now().millisecondsSinceEpoch],
-    ));
+    ),
+    );
   }
 
 
@@ -454,12 +462,14 @@ class SqlStudioRepository {
       await _write(() => database.customStatement(
         'INSERT INTO sql_studio_views(title, description, category, sql_text, is_favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [title, description, category, sqlText, favorite ? 1 : 0, now, now],
-      ));
+      ),
+      );
     } else {
       await _write(() => database.customStatement(
         'UPDATE sql_studio_views SET title = ?, description = ?, category = ?, sql_text = ?, is_favorite = ?, updated_at = ? WHERE id = ?',
         [title, description, category, sqlText, favorite ? 1 : 0, now, id],
-      ));
+      ),
+      );
     }
   }
 
@@ -470,7 +480,8 @@ class SqlStudioRepository {
       _write(() => database.customStatement(
         'UPDATE sql_studio_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
         [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id],
-      ));
+      ),
+      );
 
   Future<List<Map<String, dynamic>>> loadVisualViews({String? search}) async {
     final q = search?.trim() ?? '';
@@ -492,12 +503,14 @@ class SqlStudioRepository {
       await _write(() => database.customStatement(
         'INSERT INTO sql_studio_visual_views(title, description, category, visualization_type, source_sql, config_json, is_favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [title, description, category, visualizationType, sourceSql, configJson, favorite ? 1 : 0, now, now],
-      ));
+      ),
+      );
     } else {
       await _write(() => database.customStatement(
         'UPDATE sql_studio_visual_views SET title = ?, description = ?, category = ?, visualization_type = ?, source_sql = ?, config_json = ?, is_favorite = ?, updated_at = ? WHERE id = ?',
         [title, description, category, visualizationType, sourceSql, configJson, favorite ? 1 : 0, now, id],
-      ));
+      ),
+      );
     }
   }
 
