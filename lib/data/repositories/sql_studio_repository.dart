@@ -440,8 +440,10 @@ class SqlStudioRepository {
       database.customStatement('DELETE FROM sql_studio_views WHERE id = ?', [id]);
 
   Future<void> toggleSqlViewFavorite(int id, bool favorite) =>
-      database.customStatement('UPDATE sql_studio_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
-        [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id]);
+      database.customStatement(
+        'UPDATE sql_studio_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
+        [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id],
+      );
 
   Future<List<Map<String, dynamic>>> loadVisualViews({String? search}) async {
     final q = search?.trim() ?? '';
@@ -473,11 +475,15 @@ class SqlStudioRepository {
   }
 
   Future<void> deleteVisualView(int id) => database.customStatement(
-    'DELETE FROM sql_studio_visual_views WHERE id = ?', [id]);
+    'DELETE FROM sql_studio_visual_views WHERE id = ?',
+    [id],
+  );
 
   Future<void> toggleVisualViewFavorite(int id, bool favorite) =>
-      database.customStatement('UPDATE sql_studio_visual_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
-        [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id]);
+      database.customStatement(
+        'UPDATE sql_studio_visual_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
+        [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id],
+      );
 
   SqlStudioDocument _documentFromRow(QueryRow row) {
     final createdAt = DateTime.fromMillisecondsSinceEpoch(row.read<int>('created_at'));
