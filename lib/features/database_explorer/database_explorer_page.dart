@@ -410,6 +410,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 'Права': 'permissions',
                 'SQL': 'sql',
                 'Зависимости': 'dependencies',
+                'Назначение': 'synonym',
+                'Параметры последовательности': 'sequence',
               }.entries) {
                 if (details[entry.value] is List) {
                   _objectAuxiliary[entry.key] = _rowsFromDetails(details, entry.value);
@@ -487,6 +489,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         case 'Связи':
           await _loadExtendedDetails();
           return;
+        case 'Назначение':
+          rows = await widget.service.getSynonymDetails(schema: schema, objectName: objectName);
+          break;
+        case 'Параметры последовательности':
+          rows = await widget.service.getSequenceDetails(schema: schema, objectName: objectName);
+          break;
         case 'Зависимости':
           rows = await widget.service.getDependencies(
             schema: schema,
@@ -558,6 +566,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             'Права' => 'permissions',
             'SQL' => 'sql',
             'Зависимости' => 'dependencies',
+            'Назначение' => 'synonym',
+            'Параметры последовательности' => 'sequence',
             _ => tab,
           };
           merged[cacheKey] = rows;
@@ -634,6 +644,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final tabs = <String>['Обзор'];
     if (_isTabularType(_objectType)) {
       tabs.addAll(['Структура', 'Индексы', 'Ограничения', 'Связи', 'Триггеры', 'Данные']);
+    } else if (_objectType == 'SYNONYM') {
+      tabs.add('Назначение');
+    } else if (_objectType == 'SEQUENCE_OBJECT') {
+      tabs.add('Параметры последовательности');
     } else if ((_objectType == 'SQL_STORED_PROCEDURE' || _objectType == 'CLR_STORED_PROCEDURE') ||
         _objectType.contains('FUNCTION')) {
       tabs.add('Параметры');
@@ -984,6 +998,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               _str(row, 'parameter_name'),
               _str(row, 'trigger_name'),
               _str(row, 'permission_name'),
+              _str(row, 'base_object_name'),
+              _str(row, 'sequence_name'),
             ].firstWhere((value) => value.isNotEmpty, orElse: () => 'Метаданные'), style: const TextStyle(fontSize: 11)),
             subtitle: Text(row.entries.where((e) => e.key != 'definition').map((e) => '${e.key}: ${e.value ?? ''}').join(' · '), style: const TextStyle(fontSize: 10)),
             trailing: tab == 'Триггеры' && row['definition'] != null
