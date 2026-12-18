@@ -173,6 +173,51 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
+
+  Widget _objectTile(Map<String, dynamic> row, ThemeData theme) {
+    final schema = _str(row, 'schema_name');
+    final name = _str(row, 'object_name');
+    final type = _str(row, 'object_type_desc');
+    final selected = schema == _schema && name == _object;
+    final icon = switch (type) {
+      'USER_TABLE' => Icons.table_chart_outlined,
+      'VIEW' => Icons.visibility_outlined,
+      'SQL_STORED_PROCEDURE' => Icons.play_circle_outline,
+      'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' || 'SQL_INLINE_TABLE_VALUED_FUNCTION' => Icons.functions,
+      'SQL_TRIGGER' => Icons.bolt_outlined,
+      _ => Icons.code,
+    };
+    return ListTile(
+      dense: true,
+      selected: selected,
+      selectedTileColor: theme.colorScheme.primaryContainer,
+      leading: Icon(icon, size: 17),
+      title: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Действия',
+        onSelected: (action) {
+          if (action == 'select') {
+            widget.onOpenQuery('SELECT TOP (1000) *\\nFROM [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
+          } else if (action == 'insert' || action == 'update' || action == 'delete') {
+            _selectObject(row).then((_) { if (mounted) widget.onOpenQuery(_script(action)); });
+          } else if (action == 'definition') {
+            _selectObject(row).then((_) => _openDefinition());
+          }
+        },
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 'select', child: Text('SELECT TOP (1000)')),
+          if (type == 'USER_TABLE') ...[
+            const PopupMenuItem(value: 'insert', child: Text('Создать INSERT')),
+            const PopupMenuItem(value: 'update', child: Text('Создать UPDATE')),
+            const PopupMenuItem(value: 'delete', child: Text('Создать DELETE')),
+          ],
+          if (type != 'USER_TABLE') const PopupMenuItem(value: 'definition', child: Text('Открыть SQL-код')),
+        ],
+      ),
+      onTap: () => _selectObject(row),
+    );
+  }
+
   String _qualifiedName() {
     final schema = (_schema ?? '').replaceAll(']', ']]');
     final name = (_object ?? '').replaceAll(']', ']]');
@@ -261,37 +306,21 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           Expanded(flex: 3, child: _ExplorerPanel(
             title: 'Объекты', count: objects.length, searchHint: 'Таблицы, представления, процедуры...',
             searchText: _objectSearch, onSearchChanged: (v) => setState(() => _objectSearch = v),
-            child: ListView.builder(itemCount: objects.length, itemBuilder: (context, index) {
-              final row = objects[index]; final schema = _str(row, 'schema_name'); final name = _str(row, 'object_name'); final type = _str(row, 'object_type_desc');
-              final selected = schema == _schema && name == _object;
-              final icon = switch (type) {
-                'USER_TABLE' => Icons.table_chart_outlined,
-                'VIEW' => Icons.visibility_outlined,
-                'SQL_STORED_PROCEDURE' => Icons.play_circle_outline,
-                'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' || 'SQL_INLINE_TABLE_VALUED_FUNCTION' => Icons.functions,
-                'SQL_TRIGGER' => Icons.bolt_outlined,
-                _ => Icons.code,
-              };
-              return ListTile(dense: true, selected: selected, selectedTileColor: theme.colorScheme.primaryContainer,
-                leading: Icon(icon, size: 18), title: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
-                subtitle: Text('$schema · $type', style: const TextStyle(fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: PopupMenuButton<String>(tooltip: 'Действия', onSelected: (action) {
-                  if (action == 'select') widget.onOpenQuery('SELECT TOP (1000) *\nFROM [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
-                  if (action == 'insert' || action == 'update' || action == 'delete') {
-                    _selectObject(row).then((_) { if (mounted) widget.onOpenQuery(_script(action)); });
-                  }
-                  if (action == 'definition') { _selectObject(row).then((_) => _openDefinition()); }
-                }, itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'select', child: Text('SELECT TOP (1000)')),
-                  if (type == 'USER_TABLE') ...[
-                    const PopupMenuItem(value: 'insert', child: Text('Создать INSERT')),
-                    const PopupMenuItem(value: 'update', child: Text('Создать UPDATE')),
-                    const PopupMenuItem(value: 'delete', child: Text('Создать DELETE')),
-                  ],
-                  if (type != 'USER_TABLE') const PopupMenuItem(value: 'definition', child: Text('Открыть SQL-код')),
-                ]),
-                onTap: () => _selectObject(row));
-            }),
+            child: ListView(
+              children: [
+                for (final schema in (objects.map((row) => _str(row, 'schema_name')).toSet().toList()..sort()))
+                  ExpansionTile(
+                    dense: true,
+                    initiallyExpanded: true,
+                    leading: const Icon(Icons.folder_outlined, size: 18),
+                    title: Text(schema, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    children: [
+                      for (final row in objects.where((item) => _str(item, 'schema_name') == schema))
+                        _objectTile(row, theme),
+                    ],
+                  ),
+              ],
+            )
           )),
           const SizedBox(width: 10),
           Expanded(flex: 3, child: _ExplorerPanel(
