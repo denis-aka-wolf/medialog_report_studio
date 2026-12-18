@@ -7,6 +7,8 @@ class DatabaseExplorerPage extends StatefulWidget {
   const DatabaseExplorerPage({
     required this.service,
     required this.isConnected,
+    this.isActive = true,
+    this.onDatabaseChanged,
     required this.onOpenQuery,
     required this.databaseChangeRequestId,
     super.key,
@@ -14,6 +16,8 @@ class DatabaseExplorerPage extends StatefulWidget {
 
   final SqlServerConnectionService service;
   final bool isConnected;
+  final bool isActive;
+  final ValueChanged<String>? onDatabaseChanged;
   final ValueChanged<String> onOpenQuery;
   final int databaseChangeRequestId;
 
@@ -45,14 +49,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.isConnected) _reload();
+    if (widget.isConnected && widget.isActive) _reload();
   }
 
   @override
   void didUpdateWidget(covariant DatabaseExplorerPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isConnected && (!oldWidget.isConnected ||
-        widget.databaseChangeRequestId != oldWidget.databaseChangeRequestId)) {
+    if (widget.isConnected && widget.isActive &&
+        (!oldWidget.isConnected || !oldWidget.isActive ||
+         widget.databaseChangeRequestId != oldWidget.databaseChangeRequestId)) {
       _reload();
     }
     if (!widget.isConnected && oldWidget.isConnected) {
@@ -87,7 +92,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _reload() async {
-    if (!widget.isConnected || _loading) return;
+    if (!widget.isConnected || !widget.isActive || _loading) return;
     setState(() { _loading = true; _error = null; });
     try {
       final result = await Future.wait([
@@ -119,6 +124,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final objects = await widget.service.getDatabaseObjects();
       if (!mounted) return;
       setState(() { _database = active; _objects = objects; });
+      widget.onDatabaseChanged?.call(active);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
