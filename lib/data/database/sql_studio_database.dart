@@ -13,22 +13,36 @@ import 'package:path_provider/path_provider.dart';
 class SqlStudioDatabase extends GeneratedDatabase {
   SqlStudioDatabase(super.executor);
 
-  static SqlStudioDatabase? _instance;
+  static Future<SqlStudioDatabase>? _instanceFuture;
 
-  static Future<SqlStudioDatabase> get instance async {
-    final existing = _instance;
-    if (existing != null) return existing;
+  /// Shares the in-flight initialization as well as the opened database.
+  /// This prevents concurrent callers (dashboard, SQL Studio and explorer)
+  /// from opening multiple Drift instances while the database path is resolved.
+  static Future<SqlStudioDatabase> get instance {
+    return _instanceFuture ??= _createInstance();
+  }
 
-    final supportDirectory = await getApplicationSupportDirectory();
-    final directory = Directory(p.join(supportDirectory.path, 'data'));
-    await directory.create(recursive: true);
-    final file = File(p.join(directory.path, 'sql_studio.sqlite'));
+  static Future<SqlStudioDatabase> _createInstance() async {
+    try {
+      final supportDirectory = await getApplicationSupportDirectory();
+      final directory = Directory(p.join(supportDirectory.path, 'data'));
+      await directory.create(recursive: true);
+      final file = File(p.join(directory.path, 'sql_studio.sqlite'));
 
-    final database = SqlStudioDatabase(
-      NativeDatabase.createInBackground(file),
-    );
-    _instance = database;
-    return database;
+      return SqlStudioDatabase(
+        NativeDatabase.createInBackground(
+          file,
+          setup: (database) {
+            // Different desktop windows may open this same SQLite file.
+            // Wait briefly for another connection's migration/write lock.
+            database.execute('PRAGMA busy_timeout = 10000');
+          },
+        ),
+      );
+    } catch (_) {
+      _instanceFuture = null;
+      rethrow;
+    }
   }
 
   @override
@@ -263,6 +277,7 @@ class SqlStudioDatabase extends GeneratedDatabase {
           }
         },
         beforeOpen: (details) async {
+          await customStatement('PRAGMA busy_timeout = 10000');
           await customStatement('PRAGMA foreign_keys = ON');
           await customStatement('PRAGMA journal_mode = WAL');
           await customStatement('PRAGMA synchronous = NORMAL');
