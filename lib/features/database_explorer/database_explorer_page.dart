@@ -1202,6 +1202,100 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     );
   }
 
+  Future<void> _showAddColumnDialog() async {
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
+    final nameController = TextEditingController();
+    final defaultController = TextEditingController();
+    String dataType = 'nvarchar(100)';
+    bool nullable = true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Добавить столбец'),
+          content: SizedBox(width: 440, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: nameController, autofocus: true, decoration: const InputDecoration(labelText: 'Имя столбца')),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: dataType,
+              decoration: const InputDecoration(labelText: 'Тип данных'),
+              items: const ['int', 'bigint', 'smallint', 'bit', 'decimal(18,2)', 'money', 'float', 'date', 'datetime2', 'uniqueidentifier', 'nvarchar(100)', 'nvarchar(255)', 'nvarchar(max)', 'varchar(100)', 'varchar(255)', 'varchar(max)', 'varbinary(max)']
+                .map((type) => DropdownMenuItem(value: type, child: Text(type))).toList(),
+              onChanged: (value) { if (value != null) setDialogState(() => dataType = value); },
+            ),
+            TextField(controller: defaultController, decoration: const InputDecoration(labelText: 'DEFAULT (необязательно)', hintText: 'например: GETDATE()')),
+            CheckboxListTile(value: nullable, contentPadding: EdgeInsets.zero, title: const Text('Допускает NULL'), onChanged: (value) => setDialogState(() => nullable = value ?? true)),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Продолжить')),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) { nameController.dispose(); defaultController.dispose(); return; }
+    final name = nameController.text.trim();
+    final defaultExpression = defaultController.text.trim();
+    nameController.dispose();
+    defaultController.dispose();
+    if (name.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Укажите имя столбца.')));
+      return;
+    }
+    final escapedName = name.replaceAll(']', ']]');
+    final sql = 'ALTER TABLE ${_qualifiedName()} ADD [$escapedName] $dataType ${nullable ? 'NULL' : 'NOT NULL'}${defaultExpression.isEmpty ? '' : ' CONSTRAINT [DF_${escapedName}_Default] DEFAULT $defaultExpression'};';
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Применить изменение структуры?'),
+        content: SelectableText(sql),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Выполнить')),
+        ],
+      ),
+    );
+    if (apply != true) return;
+    try {
+      await widget.service.executeDdl(sql);
+      await _reload(force: true);
+      if (mounted) {
+        final updated = _objects.where((row) => _str(row, 'schema_name') == _schema && _str(row, 'object_name') == _object).firstOrNull;
+        if (updated != null) await _selectObject(updated);
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось добавить столбец: $error')));
+    }
+  }
+
+  Future<void> _confirmDropColumn(String columnName) async {
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
+    final escaped = columnName.replaceAll(']', ']]');
+    final sql = 'ALTER TABLE ${_qualifiedName()} DROP COLUMN [$escaped];';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить столбец?'),
+        content: SelectableText('Операция может повлиять на индексы, ограничения и зависимости.\n\n$sql'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+            onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.service.executeDdl(sql);
+      await _reload(force: true);
+      if (mounted) {
+        final updated = _objects.where((row) => _str(row, 'schema_name') == _schema && _str(row, 'object_name') == _object).firstOrNull;
+        if (updated != null) await _selectObject(updated);
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось удалить столбец: $error')));
+    }
+  }
   Future<void> _editDataRow(Map<String, dynamic>? row) async {
     if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
     if (row != null) {
