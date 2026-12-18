@@ -254,7 +254,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (mounted) {
         setState(() => _error = cached == null
             ? error.toString()
-            : 'Не удалось обновить метаданные. Показана последняя сохранённая копия. $error');
+            : 'Не удалось обновить метаданные. Показана последняя сохранённая копия. $error',);
       }
     } finally {
       if (mounted) {
@@ -494,7 +494,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               primary: false,
               padding: EdgeInsets.zero,
               itemExtent: rowHeight,
-              scrollCacheExtent: 160,
+              scrollCacheExtent: ScrollCacheExtent.pixels(160),
               addAutomaticKeepAlives: false,
               addRepaintBoundaries: true,
               itemCount: schemaObjects.length,
