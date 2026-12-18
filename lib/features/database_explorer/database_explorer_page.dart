@@ -120,6 +120,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     super.didUpdateWidget(oldWidget);
     final databaseRequestChanged =
         widget.databaseChangeRequestId != oldWidget.databaseChangeRequestId;
+    if (databaseRequestChanged) {
+      // Expanded schema state belongs to one database, never carry it over.
+      _expandedSchemas.clear();
+    }
     final skipLocalDatabaseReload =
         databaseRequestChanged && _skipNextDatabaseChangeReload;
     if (databaseRequestChanged) _skipNextDatabaseChangeReload = false;
@@ -268,7 +272,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Future<void> _switchDatabase(String name) async {
     if (_loading || name == _database) return;
-    setState(() { _loading = true; _error = null; _clearSelection(); });
+    setState(() {
+      _loading = true;
+      _error = null;
+      _expandedSchemas.clear();
+      _clearSelection();
+    });
     try {
       final active = await widget.service.switchDatabase(name);
       if (mounted) setState(() => _loading = false);
