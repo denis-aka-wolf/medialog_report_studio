@@ -108,7 +108,8 @@ class SqlServerMetadataRepository {
       'UPDATE sql_metadata_snapshots SET sync_status = ?, error_text = ? '
       'WHERE cache_key = ?',
       ['error', error, _cacheKey(serverName, databaseName)],
-    ));
+    ),
+    );
   }
 
 
@@ -160,7 +161,8 @@ class SqlServerMetadataRepository {
         jsonEncode(details, toEncodable: _encodeFallback),
         DateTime.now().millisecondsSinceEpoch,
       ],
-    ));
+    ),
+    );
   }
 
   String _objectCacheKey(
@@ -179,7 +181,8 @@ class SqlServerMetadataRepository {
     await _write(() => database.customStatement(
       'DELETE FROM sql_metadata_object_details WHERE server_name = ? AND database_name = ?',
       [serverName, databaseName],
-    ));
+    ),
+    );
   }
 
   Future<String?> loadSetting(String key) async {
