@@ -161,6 +161,26 @@ class SqlStudioDatabase extends GeneratedDatabase {
           await customStatement(
             'CREATE INDEX idx_sql_documents_updated ON sql_documents(updated_at DESC)',
           );
+          await customStatement('''
+            CREATE TABLE sql_metadata_snapshots (
+              cache_key TEXT PRIMARY KEY,
+              server_name TEXT NOT NULL,
+              database_name TEXT NOT NULL,
+              overview_json TEXT NOT NULL,
+              objects_json TEXT NOT NULL,
+              synced_at INTEGER NOT NULL,
+              sync_status TEXT NOT NULL DEFAULT 'success',
+              error_text TEXT NULL
+            )
+          ''');
+          await customStatement('CREATE INDEX idx_sql_metadata_snapshots_server ON sql_metadata_snapshots(server_name, database_name)');
+          await customStatement('''
+            CREATE TABLE sql_metadata_settings (
+              key TEXT PRIMARY KEY,
+              value TEXT NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -192,6 +212,28 @@ class SqlStudioDatabase extends GeneratedDatabase {
           ''');
           await customStatement('CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)');
           await customStatement('CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)');
+          }
+          if (from < 3) {
+            await customStatement('''
+              CREATE TABLE sql_metadata_snapshots (
+                cache_key TEXT PRIMARY KEY,
+                server_name TEXT NOT NULL,
+                database_name TEXT NOT NULL,
+                overview_json TEXT NOT NULL,
+                objects_json TEXT NOT NULL,
+                synced_at INTEGER NOT NULL,
+                sync_status TEXT NOT NULL DEFAULT 'success',
+                error_text TEXT NULL
+              )
+            ''');
+            await customStatement('CREATE INDEX idx_sql_metadata_snapshots_server ON sql_metadata_snapshots(server_name, database_name)');
+            await customStatement('''
+              CREATE TABLE sql_metadata_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
           }
         },
         beforeOpen: (details) async {
