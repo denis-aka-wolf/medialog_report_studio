@@ -1840,35 +1840,45 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                               : objects.isEmpty
                                 ? const Center(child: Padding(padding: EdgeInsets.all(12), child: Text('В этой базе пока не найдено объектов.', textAlign: TextAlign.center)))
                                 : _buildSchemaTree(objects, theme)),
-                            ExpansionTile(
-                              dense: true,
-                              leading: const Icon(Icons.security_outlined, size: 17),
-                              title: const Text('Пользователи и роли', style: TextStyle(fontSize: 11)),
-                              onExpansionChanged: (expanded) { if (expanded) _loadCatalogExtras(principals: true); },
-                              children: [
-                                if (_catalogExtrasLoading && !_catalogPrincipalsLoaded) const LinearProgressIndicator(minHeight: 2),
-                                for (final principal in _databasePrincipals)
-                                  ListTile(dense: true, leading: const Icon(Icons.person_outline, size: 16),
-                                    title: Text(_str(principal, 'name'), style: const TextStyle(fontSize: 11)),
-                                    subtitle: Text([_str(principal, 'type_desc'), if (_str(principal, 'database_role').isNotEmpty) 'Роль: ${_str(principal, 'database_role')}'].join(' · '), style: const TextStyle(fontSize: 10))),
-                                if (_catalogPrincipalsLoaded && _databasePrincipals.isEmpty)
-                                  const ListTile(dense: true, title: Text('Пользователи и роли не найдены.', style: TextStyle(fontSize: 10))),
-                              ],
-                            ),
-                            ExpansionTile(
-                              dense: true,
-                              leading: const Icon(Icons.data_object_outlined, size: 17),
-                              title: const Text('Пользовательские типы', style: TextStyle(fontSize: 11)),
-                              onExpansionChanged: (expanded) { if (expanded) _loadCatalogExtras(principals: false); },
-                              children: [
-                                if (_catalogExtrasLoading && !_catalogTypesLoaded) const LinearProgressIndicator(minHeight: 2),
-                                for (final item in _userDefinedTypes)
-                                  ListTile(dense: true, leading: const Icon(Icons.label_outline, size: 16),
-                                    title: Text('${_str(item, 'schema_name')}.${_str(item, 'type_name')}', style: const TextStyle(fontSize: 11)),
-                                    subtitle: Text(_str(item, 'is_table_type') == 'true' || _str(item, 'is_table_type') == '1' ? 'Табличный тип' : 'Базовый тип: ${_str(item, 'base_type')}', style: const TextStyle(fontSize: 10))),
-                                if (_catalogTypesLoaded && _userDefinedTypes.isEmpty)
-                                  const ListTile(dense: true, title: Text('Пользовательские типы не найдены.', style: TextStyle(fontSize: 10))),
-                              ],
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 180),
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                              ExpansionTile(
+                                dense: true,
+                                leading: const Icon(Icons.security_outlined, size: 17),
+                                title: const Text('Пользователи и роли', style: TextStyle(fontSize: 11)),
+                                onExpansionChanged: (expanded) { if (expanded) _loadCatalogExtras(principals: true); },
+                                children: [
+                                  if (_catalogExtrasLoading && !_catalogPrincipalsLoaded) const LinearProgressIndicator(minHeight: 2),
+                                  for (final principal in _databasePrincipals)
+                                    ListTile(dense: true, leading: const Icon(Icons.person_outline, size: 16),
+                                      title: Text(_str(principal, 'name'), style: const TextStyle(fontSize: 11)),
+                                      subtitle: Text([_str(principal, 'type_desc'), if (_str(principal, 'database_role').isNotEmpty) 'Роль: ${_str(principal, 'database_role')}'].join(' · '), style: const TextStyle(fontSize: 10))),
+                                  if (_catalogPrincipalsLoaded && _databasePrincipals.isEmpty)
+                                    const ListTile(dense: true, title: Text('Пользователи и роли не найдены.', style: TextStyle(fontSize: 10))),
+                                ],
+                              ),
+                              ExpansionTile(
+                                dense: true,
+                                leading: const Icon(Icons.data_object_outlined, size: 17),
+                                title: const Text('Пользовательские типы', style: TextStyle(fontSize: 11)),
+                                onExpansionChanged: (expanded) { if (expanded) _loadCatalogExtras(principals: false); },
+                                children: [
+                                  if (_catalogExtrasLoading && !_catalogTypesLoaded) const LinearProgressIndicator(minHeight: 2),
+                                  for (final item in _userDefinedTypes)
+                                    ListTile(dense: true, leading: const Icon(Icons.label_outline, size: 16),
+                                      title: Text('${_str(item, 'schema_name')}.${_str(item, 'type_name')}', style: const TextStyle(fontSize: 11)),
+                                      subtitle: Text(_str(item, 'is_table_type') == 'true' || _str(item, 'is_table_type') == '1' ? 'Табличный тип' : 'Базовый тип: ${_str(item, 'base_type')}', style: const TextStyle(fontSize: 10))),
+                                  if (_catalogTypesLoaded && _userDefinedTypes.isEmpty)
+                                    const ListTile(dense: true, title: Text('Пользовательские типы не найдены.', style: TextStyle(fontSize: 10))),
+                                ],
+                              ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ],
                         ),
