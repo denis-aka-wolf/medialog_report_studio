@@ -422,20 +422,24 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (_metadataMode != 'direct' &&
           widget.service.serverName.isNotEmpty &&
           widget.service.activeDatabaseName.isNotEmpty) {
-        final db = await SqlStudioDatabase.instance;
-        await SqlServerMetadataRepository(db).saveObjectDetails(
-          serverName: widget.service.serverName,
-          databaseName: widget.service.activeDatabaseName,
-          schemaName: schema,
-          objectName: objectName,
-          details: {
-            'columns': _columns,
-            'indexes': values[0],
-            'constraints': values[1],
-            'foreignKeys': values[2],
-            'dependencies': values[3],
-          },
-        );
+        try {
+          final db = await SqlStudioDatabase.instance;
+          await SqlServerMetadataRepository(db).saveObjectDetails(
+            serverName: widget.service.serverName,
+            databaseName: widget.service.activeDatabaseName,
+            schemaName: schema,
+            objectName: objectName,
+            details: {
+              'columns': _columns,
+              'indexes': values[0],
+              'constraints': values[1],
+              'foreignKeys': values[2],
+              'dependencies': values[3],
+            },
+          );
+        } catch (_) {
+          // A cache write failure does not invalidate the loaded metadata.
+        }
       }
     } finally {
       if (mounted && _schema == schema && _object == objectName) {
