@@ -119,11 +119,6 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
             description: description.text.trim(), category: category.text.trim().isEmpty ? 'Общие' : category.text.trim(),
             sqlText: sql.text.trim(), favorite: favorite,
           );
-          if (favorite && row == null) {
-            final items = await widget.repository.loadSqlViews(search: title.text.trim());
-            final match = items.where((item) => _s(item, 'title') == title.text.trim()).firstOrNull;
-            if (match != null) await widget.repository.toggleSqlViewFavorite(_id(match), true);
-          }
         }
         await _reload();
       } catch (error) {
