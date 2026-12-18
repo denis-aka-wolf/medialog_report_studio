@@ -5,6 +5,8 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'sqlite_operation_scheduler.dart';
+
 /// Drift-backed local storage for SQL Studio.
 ///
 /// The schema is intentionally declared with SQL migrations so this database
@@ -30,6 +32,9 @@ class SqlStudioDatabase extends GeneratedDatabase {
       final supportDirectory = await getApplicationSupportDirectory();
       final directory = Directory(p.join(supportDirectory.path, 'data'));
       await directory.create(recursive: true);
+      SqliteWriteCoordinator.instance.configureProcessLockFile(
+        File(p.join(directory.path, 'sql_studio.sqlite.write.lock')),
+      );
       final file = File(p.join(directory.path, 'sql_studio.sqlite'));
 
       return SqlStudioDatabase(
