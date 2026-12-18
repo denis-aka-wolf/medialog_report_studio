@@ -125,41 +125,34 @@ Future<void> main(List<String> args) async {
     await windowManager.focus();
   });
 
-  runApp(const ReportStudioApp());
+  final initialThemeMode = await _loadInitialThemeMode();
+  runApp(ReportStudioApp(initialThemeMode: initialThemeMode));
+}
+
+Future<ThemeMode> _loadInitialThemeMode() async {
+  try {
+    final preferences = await SharedPreferences.getInstance();
+    return switch (preferences.getString(_themePreferenceKey)) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  } catch (_) {
+    return ThemeMode.system;
+  }
 }
 
 class ReportStudioApp extends StatefulWidget {
-  const ReportStudioApp({super.key});
+  const ReportStudioApp({required this.initialThemeMode, super.key});
+
+  final ThemeMode initialThemeMode;
 
   @override
   State<ReportStudioApp> createState() => _ReportStudioAppState();
 }
 
 class _ReportStudioAppState extends State<ReportStudioApp> {
-  ThemeMode _themeMode = ThemeMode.system;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadThemeMode();
-  }
-
-  Future<void> _loadThemeMode() async {
-    try {
-      final preferences = await SharedPreferences.getInstance();
-      final value = preferences.getString(_themePreferenceKey);
-      if (!mounted) return;
-      setState(() {
-        _themeMode = switch (value) {
-          'light' => ThemeMode.light,
-          'dark' => ThemeMode.dark,
-          _ => ThemeMode.system,
-        };
-      });
-    } catch (_) {
-      // Keep the system theme if local preferences are unavailable.
-    }
-  }
+  late ThemeMode _themeMode = widget.initialThemeMode;
 
   Future<void> _setThemeMode(ThemeMode mode) async {
     setState(() => _themeMode = mode);
