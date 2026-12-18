@@ -23,7 +23,12 @@ class SqlServerConnectionInfo {
 class SqlServerConnectionService {
   DartOdbc? _client;
   Future<void> _operationTail = Future<void>.value();
-  int _pendingOperations = 0;\n  String _serverName = '';\n  String _activeDatabaseName = '';\n\n  String get serverName => _serverName;\n  String get activeDatabaseName => _activeDatabaseName;
+  int _pendingOperations = 0;
+  String _serverName = '';
+  String _activeDatabaseName = '';
+
+  String get serverName => _serverName;
+  String get activeDatabaseName => _activeDatabaseName;
   final ValueNotifier<bool> busyListenable = ValueNotifier(false);
 
   bool get isConnected => _client != null;
@@ -82,6 +87,8 @@ class SqlServerConnectionService {
 
         final row = rows.first;
         _client = client;
+        _serverName = _stringValue(row['server_name']);
+        _activeDatabaseName = _stringValue(row['database_name']);
         return SqlServerConnectionInfo(
           serverName: _stringValue(row['server_name']),
           databaseName: _stringValue(row['database_name']),
@@ -243,6 +250,7 @@ class SqlServerConnectionService {
       }
       final escapedName = name.replaceAll(']', ']]');
       await _executeRaw('USE [$escapedName]');
+      _activeDatabaseName = name;
       return name;
     });
   }
@@ -427,6 +435,8 @@ class SqlServerConnectionService {
   Future<void> _disconnectRaw() async {
     final client = _client;
     _client = null;
+    _serverName = '';
+    _activeDatabaseName = '';
     if (client != null) await client.disconnect();
   }
 
