@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/services/sql_server_connection_service.dart';
+import '../../data/database/sql_studio_database.dart';
+import '../../data/repositories/sql_server_metadata_repository.dart';
 import '../../shared/widgets/copyable_error_panel.dart';
 
 class DatabaseExplorerPage extends StatefulWidget {
@@ -48,11 +52,55 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   bool _extendedDetailsLoading = false;
   bool _extendedDetailsLoaded = false;
   bool _skipNextDatabaseChangeReload = false;
+  Timer? _metadataRefreshTimer;
+  final Map<String, SqlMetadataSnapshot> _ramMetadata = {};
+  String _metadataMode = 'ram';
+  bool _autoMetadataRefresh = true;
+  int _metadataIntervalSeconds = 300;
+  DateTime? _lastMetadataSync;
+  bool _metadataRefreshing = false;
 
   @override
   void initState() {
     super.initState();
+    _loadMetadataSettings();
     if (widget.isConnected && widget.isActive) _reload();
+  }
+
+  @override
+  void dispose() {
+    _metadataRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadMetadataSettings() async {
+    try {
+      final db = await SqlStudioDatabase.instance;
+      final repository = SqlServerMetadataRepository(db);
+      final mode = await repository.loadSetting('cache_mode');
+      final enabled = await repository.loadSetting('auto_refresh_enabled');
+      final interval = await repository.loadSetting('refresh_interval_seconds');
+      if (!mounted) return;
+      setState(() {
+        _metadataMode = mode ?? 'ram';
+        _autoMetadataRefresh = enabled != 'false';
+        _metadataIntervalSeconds = int.tryParse(interval ?? '') ?? 300;
+      });
+      _scheduleMetadataRefresh();
+    } catch (_) {
+      _scheduleMetadataRefresh();
+    }
+  }
+
+  void _scheduleMetadataRefresh() {
+    _metadataRefreshTimer?.cancel();
+    if (!_autoMetadataRefresh) return;
+    _metadataRefreshTimer = Timer.periodic(
+      Duration(seconds: _metadataIntervalSeconds.clamp(1, 86400)),
+      (_) {
+        if (mounted && widget.isConnected && widget.isActive) _reload();
+      },
+    );
   }
 
   @override
@@ -107,24 +155,90 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     return '';
   }
 
-  Future<void> _reload() async {
-    if (!widget.isConnected || !widget.isActive || _loading) return;
-    setState(() { _loading = true; _error = null; });
+  Future<void> _reload({bool force = false}) async {
+    if (!widget.isConnected || !widget.isActive || _loading || _metadataRefreshing) return;
+    final server = widget.service.serverName;
+    final databaseName = widget.service.activeDatabaseName;
+    SqlServerMetadataRepository? repository;
+    SqlMetadataSnapshot? cached;
+    try {
+      final db = await SqlStudioDatabase.instance;
+      repository = SqlServerMetadataRepository(db);
+      if (_metadataMode != 'direct' && server.isNotEmpty && databaseName.isNotEmpty) {
+        final key = '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}';
+        cached = _metadataMode == 'ram' ? _ramMetadata[key] : null;
+        cached ??= await repository.loadSnapshot(serverName: server, databaseName: databaseName);
+        if (cached != null && _metadataMode == 'ram') _ramMetadata[key] = cached;
+      }
+    } catch (_) {
+      // A cache read failure must not prevent a direct SQL Server refresh.
+    }
+
+    final cacheIsFresh = cached != null &&
+        DateTime.now().difference(cached.syncedAt).inSeconds < _metadataIntervalSeconds;
+    if (cached != null && _metadataMode != 'direct') {
+      if (mounted) {
+        setState(() {
+          _server = cached!.serverName;
+          _database = cached.databaseName;
+          _databases = cached.overview;
+          _objects = cached.objects;
+          _lastMetadataSync = cached.syncedAt;
+          _error = null;
+          _loading = false;
+        });
+      }
+      if (!force && (!_autoMetadataRefresh || cacheIsFresh)) return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _loading = cached == null;
+        _metadataRefreshing = true;
+        _error = null;
+      });
+    }
     try {
       final overview = await widget.service.getExplorerOverview();
       final objects = await widget.service.getDatabaseObjects();
+      final currentServer = overview.isEmpty ? server : _str(overview.first, 'server_name');
+      final currentDatabase = overview.isEmpty ? databaseName : _str(overview.first, 'database_name');
+      final snapshot = SqlMetadataSnapshot(
+        serverName: currentServer,
+        databaseName: currentDatabase,
+        overview: overview,
+        objects: objects,
+        syncedAt: DateTime.now(),
+      );
+      if (repository != null && _metadataMode != 'direct') {
+        await repository.saveSnapshot(snapshot);
+        if (_metadataMode == 'ram') _ramMetadata[snapshot.cacheKey] = snapshot;
+      }
       if (!mounted) return;
       setState(() {
-        _server = overview.isEmpty ? '' : _str(overview.first, 'server_name');
-        _database = overview.isEmpty ? '' : _str(overview.first, 'database_name');
+        _server = currentServer;
+        _database = currentDatabase;
         _databases = overview;
         _objects = objects;
+        _lastMetadataSync = snapshot.syncedAt;
         _clearSelection();
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (repository != null && server.isNotEmpty && databaseName.isNotEmpty) {
+        try {
+          await repository.recordFailure(serverName: server, databaseName: databaseName, error: error.toString());
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() => _error = cached == null
+            ? error.toString()
+            : 'Не удалось обновить метаданные. Показана последняя сохранённая копия. $error');
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() {
+        _loading = false;
+        _metadataRefreshing = false;
+      });
     }
   }
 
@@ -133,9 +247,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     setState(() { _loading = true; _error = null; _clearSelection(); });
     try {
       final active = await widget.service.switchDatabase(name);
-      final objects = await widget.service.getDatabaseObjects();
+      await _reload(force: true);
       if (!mounted) return;
-      setState(() { _database = active; _objects = objects; });
+      setState(() { _database = active; });
       if (widget.onDatabaseChanged != null) {
         _skipNextDatabaseChangeReload = true;
         widget.onDatabaseChanged!(active);
@@ -445,7 +559,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   ),
                   IconButton(
                     tooltip: 'Обновить дерево',
-                    onPressed: _loading ? null : _reload,
+                    onPressed: _loading || _metadataRefreshing ? null : () => _reload(force: true),
                     icon: _loading
                         ? const SizedBox(
                             width: 18,
