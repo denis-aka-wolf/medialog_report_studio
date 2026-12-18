@@ -31,6 +31,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
   List<Map<String, dynamic>> _sqlViews = [];
   List<Map<String, dynamic>> _visualViews = [];
   final Map<int, List<Map<String, dynamic>>> _previewRows = {};
+  final Map<int, List<Map<String, dynamic>>> _sqlPreviewRows = {};
   final Set<int> _running = {};
 
   @override
@@ -169,26 +170,68 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
     }
   }
 
-  Widget _sqlCard(Map<String, dynamic> row) {
-    return Card(child: ListTile(
-      leading: const Icon(Icons.code),
-      title: Text(_s(row, 'title'), maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text('${_s(row, 'category')} · ${_s(row, 'description')}\n${_s(row, 'sql_text').replaceAll(RegExp(r'\\s+'), ' ')}', maxLines: 3, overflow: TextOverflow.ellipsis),
-      isThreeLine: true,
-      onTap: () => widget.onOpenSql(_s(row, 'sql_text')),
-      trailing: PopupMenuButton<String>(
-        onSelected: (action) {
-          if (action == 'edit') _edit(row: row, visual: false);
-          if (action == 'delete') _delete(row, false);
-          if (action == 'favorite') _toggleFavorite(row, false);
-        },
-        itemBuilder: (_) => [
-          const PopupMenuItem(value: 'edit', child: Text('Изменить')),
-          PopupMenuItem(value: 'favorite', child: Text(_favorite(row) ? 'Убрать из избранного' : 'В избранное')),
-          const PopupMenuItem(value: 'delete', child: Text('Удалить')),
-        ],
-      ),
+
+  Future<void> _runSqlView(Map<String, dynamic> row) async {
+    final id = _id(row);
+    if (!widget.isConnected || _running.contains(-id)) return;
+    setState(() => _running.add(-id));
+    try {
+      final result = await widget.service.executePreview(_s(row, 'sql_text'), maxRows: 500);
+      if (!mounted) return;
+      setState(() => _sqlPreviewRows[id] = result.rows);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка выполнения: $error')));
+    } finally {
+      if (mounted) setState(() => _running.remove(-id));
+    }
+  }
+
+  Widget _rowsTable(List<Map<String, dynamic>> rows) {
+    if (rows.isEmpty) return const Padding(padding: EdgeInsets.all(10), child: Text('Запрос не вернул строк.'));
+    final columns = rows.first.keys.toList();
+    return SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(
+      columns: columns.map((c) => DataColumn(label: Text(c))).toList(),
+      rows: rows.take(100).map((r) => DataRow(cells: columns.map((c) => DataCell(SelectableText('${r[c] ?? 'NULL'}'))).toList())).toList(),
     ));
+  }
+
+  Widget _sqlCard(Map<String, dynamic> row) {
+    final id = _id(row);
+    final preview = _sqlPreviewRows[id];
+    return Card(child: Padding(padding: const EdgeInsets.all(8), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.code),
+          title: Text(_s(row, 'title'), maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('${_s(row, 'category')} · ${_s(row, 'description')}\\n${_s(row, 'sql_text').replaceAll(RegExp(r'\\s+'), ' ')}', maxLines: 3, overflow: TextOverflow.ellipsis),
+          isThreeLine: true,
+          trailing: PopupMenuButton<String>(
+            onSelected: (action) {
+              if (action == 'edit') _edit(row: row, visual: false);
+              if (action == 'delete') _delete(row, false);
+              if (action == 'favorite') _toggleFavorite(row, false);
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'edit', child: Text('Изменить')),
+              PopupMenuItem(value: 'favorite', child: Text(_favorite(row) ? 'Убрать из избранного' : 'В избранное')),
+              const PopupMenuItem(value: 'delete', child: Text('Удалить')),
+            ],
+          ),
+        ),
+        Row(children: [
+          FilledButton.tonalIcon(
+            onPressed: widget.isConnected && !_running.contains(-id) ? () => _runSqlView(row) : null,
+            icon: _running.contains(-id) ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow),
+            label: const Text('Запустить'),
+          ),
+          const SizedBox(width: 8),
+          TextButton.icon(onPressed: () => widget.onOpenSql(_s(row, 'sql_text')), icon: const Icon(Icons.open_in_new), label: const Text('Открыть в редакторе')),
+        ]),
+        if (preview != null) _rowsTable(preview),
+      ],
+    )));
   }
 
   Widget _visualCard(Map<String, dynamic> row) {
