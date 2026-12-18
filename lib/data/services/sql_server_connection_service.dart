@@ -340,7 +340,7 @@ class SqlServerConnectionService {
   }) {
     return _runExclusive(() => _executeRaw(
       'SELECT i.name AS index_name, i.type_desc AS index_type, '
-      'i.is_primary_key, i.is_unique, i.is_unique_constraint, i.is_disabled, '
+      'i.is_primary_key, i.is_unique, i.is_unique_constraint, i.is_disabled, i.filter_definition, '
       'c.name AS column_name, ic.key_ordinal, ic.is_included_column '
       'FROM sys.indexes i '
       'INNER JOIN sys.objects o ON o.object_id = i.object_id '
@@ -385,7 +385,7 @@ class SqlServerConnectionService {
     return _runExclusive(() => _executeRaw(
       'SELECT fk.name AS foreign_key_name, pc.name AS column_name, '
       'rs.name AS referenced_schema, ro.name AS referenced_object, '
-      'rc.name AS referenced_column, fk.delete_referential_action_desc, '
+      'rc.name AS referenced_column, fkc.constraint_column_id, fk.delete_referential_action_desc, '
       'fk.update_referential_action_desc '
       'FROM sys.foreign_keys fk '
       'INNER JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id '
