@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:drift/drift.dart';
 
 import '../database/sql_studio_database.dart';
+import '../database/sqlite_operation_scheduler.dart';
 
 class SqlMetadataSnapshot {
   const SqlMetadataSnapshot({
@@ -27,6 +28,13 @@ class SqlMetadataSnapshot {
 /// A complete snapshot is replaced in one SQLite transaction, so a failed
 /// refresh never destroys the last known-good tree.
 class SqlServerMetadataRepository {
+  Future<T> _write<T>(Future<T> Function() action) {
+    return SqliteWriteCoordinator.instance.run<T>(
+      action: action,
+      priority: SqliteOperationPriority.background,
+    );
+  }
+
   SqlServerMetadataRepository(this.database);
 
   static final ValueNotifier<int> settingsVersion = ValueNotifier(0);
@@ -61,8 +69,8 @@ class SqlServerMetadataRepository {
 
   Future<void> saveSnapshot(SqlMetadataSnapshot snapshot) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    await database.transaction(() async {
-      await database.customStatement(
+    await _write(() => database.transaction(() async {
+      await _write(() => database.customStatement(
         'INSERT INTO sql_metadata_snapshots '
         '(cache_key, server_name, database_name, overview_json, objects_json, '
         'synced_at, sync_status, error_text) VALUES (?, ?, ?, ?, ?, ?, ?, NULL) '
@@ -82,7 +90,7 @@ class SqlServerMetadataRepository {
           now,
           'success',
         ],
-      );
+  )    ));
     });
   }
 
@@ -91,11 +99,11 @@ class SqlServerMetadataRepository {
     required String databaseName,
     required String error,
   }) async {
-    await database.customStatement(
+    await _write(() => database.customStatement(
       'UPDATE sql_metadata_snapshots SET sync_status = ?, error_text = ? '
       'WHERE cache_key = ?',
       ['error', error, _cacheKey(serverName, databaseName)],
-    );
+    ));
   }
 
 
@@ -133,7 +141,7 @@ class SqlServerMetadataRepository {
     required Map<String, dynamic> details,
   }) async {
     final key = _objectCacheKey(serverName, databaseName, schemaName, objectName);
-    await database.customStatement(
+    await _write(() => database.customStatement(
       'INSERT INTO sql_metadata_object_details '
       '(cache_key, server_name, database_name, schema_name, object_name, details_json, synced_at) '
       'VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET '
@@ -147,7 +155,7 @@ class SqlServerMetadataRepository {
         jsonEncode(details, toEncodable: _encodeFallback),
         DateTime.now().millisecondsSinceEpoch,
       ],
-    );
+    ));
   }
 
   String _objectCacheKey(
@@ -163,10 +171,10 @@ class SqlServerMetadataRepository {
     required String serverName,
     required String databaseName,
   }) async {
-    await database.customStatement(
+    await _write(() => database.customStatement(
       'DELETE FROM sql_metadata_object_details WHERE server_name = ? AND database_name = ?',
       [serverName, databaseName],
-    );
+    ));
   }
 
   Future<String?> loadSetting(String key) async {
@@ -178,11 +186,11 @@ class SqlServerMetadataRepository {
   }
 
   Future<void> saveSetting(String key, String value) async {
-    await database.customStatement(
+    await _write(() => database.customStatement(
       'INSERT INTO sql_metadata_settings(key, value, updated_at) VALUES (?, ?, ?) '
       'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
       [key, value, DateTime.now().millisecondsSinceEpoch],
-    );
+    ));
     settingsVersion.value++;
   }
 
