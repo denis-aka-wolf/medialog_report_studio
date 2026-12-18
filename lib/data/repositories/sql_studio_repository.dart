@@ -95,20 +95,26 @@ class SqlStudioRepository {
   }) async {
     final now = DateTime.now();
     final timestamp = now.millisecondsSinceEpoch;
-    final id = await _write(() => database.transaction(() async {
-      return _write(() => database.customInsert(
-        'INSERT INTO sql_documents '
-        '(title, sql_text, folder_id, cursor_offset, scroll_offset, created_at, updated_at) '
-        'VALUES (?, ?, ?, 0, 0, ?, ?)',
-        variables: [
-          Variable.withString(title),
-          Variable.withString(sqlText),
-          if (folderId == null) const Variable<int>(null) else Variable.withInt(folderId),
-          Variable.withInt(timestamp),
-          Variable.withInt(timestamp),
-        ],
-  )    ));
-    });
+    final id = await _write(
+      () => database.transaction(() async {
+        return database.customInsert(
+          'INSERT INTO sql_documents '
+          '(title, sql_text, folder_id, cursor_offset, scroll_offset, created_at, updated_at) '
+          'VALUES (?, ?, ?, 0, 0, ?, ?)',
+          variables: [
+            Variable.withString(title),
+            Variable.withString(sqlText),
+            if (folderId == null)
+              const Variable<int>(null)
+            else
+              Variable.withInt(folderId),
+            Variable.withInt(timestamp),
+            Variable.withInt(timestamp),
+          ],
+        );
+      }),
+      priority: SqliteOperationPriority.critical,
+    );
     return SqlStudioDocument(
       id: id,
       title: title,
