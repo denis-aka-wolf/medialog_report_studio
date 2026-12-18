@@ -44,6 +44,26 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
   double _dragExtent = 0;
   final Map<String, ScrollController> _tabScrollControllers = {};
   final Map<String, bool> _tabHasOverflow = {};
+  final Map<String, GlobalKey> _tabKeys = {};
+  final Map<String, String> _ensuredSelectedTabs = {};
+
+  void _ensureSelectedTabVisible(String pathKey, String selected) {
+    if (_ensuredSelectedTabs[pathKey] == selected) return;
+    _ensuredSelectedTabs[pathKey] = selected;
+    final key = _tabKeys.putIfAbsent(selected, GlobalKey.new);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final tabContext = key.currentContext;
+      if (tabContext == null) return;
+      Scrollable.ensureVisible(
+        tabContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+      );
+    });
+  }
 
   ScrollController _tabScrollController(String key) {
     return _tabScrollControllers.putIfAbsent(key, () {
@@ -406,6 +426,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
 
   Widget _buildTabs(DockTabs tabs, BuildContext context, String pathKey) {
     final tabScrollController = _tabScrollController(pathKey);
+    final selectedPanel = tabs.selectedPanel;
+    _ensureSelectedTabVisible(pathKey, selectedPanel);
     final theme = Theme.of(context);
     return DragTarget<String>(
       onWillAcceptWithDetails: (details) =>
@@ -600,6 +622,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
   }
 
   Widget _panelTab(String id, bool selected, BuildContext context) {
+    final tabKey = _tabKeys.putIfAbsent(id, GlobalKey.new);
     return Draggable<String>(
       data: id,
       feedback: Material(
@@ -614,7 +637,10 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
         opacity: .35,
         child: _tabLabel(id, selected, context),
       ),
-      child: _tabLabel(id, selected, context),
+      child: KeyedSubtree(
+        key: tabKey,
+        child: _tabLabel(id, selected, context),
+      ),
     );
   }
 
