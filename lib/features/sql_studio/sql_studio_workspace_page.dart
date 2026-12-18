@@ -1,12 +1,11 @@
-import '../database_explorer/database_explorer_page.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
-
 import 'package:desktop_multi_window/desktop_multi_window.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
+
+import '../database_explorer/database_explorer_page.dart';
 
 import '../../data/database/sql_studio_database.dart';
 import '../../data/models/sql_studio_document.dart';
