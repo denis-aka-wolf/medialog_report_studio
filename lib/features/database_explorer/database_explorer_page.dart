@@ -370,7 +370,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   List<Map<String, dynamic>> _rowsFromDetails(
     Map<String, dynamic> details,
     String key,
-  ) {\n    final value = details[key];\n    if (value is! List) return [];\n    return value.map((row) => Map<String, dynamic>.from(row as Map)).toList();\n  }\n\n  Future<void> _loadExtendedDetails() async {
+  ) {
+    final value = details[key];
+    if (value is! List) return [];
+    return value.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
+  Future<void> _loadExtendedDetails() async {
     if (_extendedDetailsLoaded || _extendedDetailsLoading ||
         _schema == null || _object == null) {
       return;
