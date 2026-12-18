@@ -25,6 +25,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   bool _loading = false;
   String? _error;
   String _database = '';
+  String _server = '';
   String? _schema;
   String? _object;
   String _objectType = '';
@@ -90,15 +91,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     setState(() { _loading = true; _error = null; });
     try {
       final result = await Future.wait([
+        widget.service.getServerName(),
         widget.service.getCurrentDatabase(),
         widget.service.getDatabases(),
         widget.service.getDatabaseObjects(),
       ]);
       if (!mounted) return;
       setState(() {
-        _database = result[0] as String;
-        _databases = result[1] as List<Map<String, dynamic>>;
-        _objects = result[2] as List<Map<String, dynamic>>;
+        _server = result[0] as String;
+        _database = result[1] as String;
+        _databases = result[2] as List<Map<String, dynamic>>;
+        _objects = result[3] as List<Map<String, dynamic>>;
         _clearSelection();
       });
     } catch (error) {
@@ -284,6 +287,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         Row(children: [
           Text('Обозреватель объектов', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(width: 12),
+          Chip(avatar: const Icon(Icons.dns_outlined, size: 16), label: Text(_server.isEmpty ? 'SQL Server' : _server), visualDensity: VisualDensity.compact),
           Chip(avatar: const Icon(Icons.storage_outlined, size: 16), label: Text(_database), visualDensity: VisualDensity.compact),
           const Spacer(),
           IconButton(tooltip: 'Обновить дерево', onPressed: _loading ? null : _reload, icon: _loading ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh)),
