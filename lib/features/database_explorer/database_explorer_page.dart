@@ -77,7 +77,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   Future<void> _initializeMetadata() async {
     await _loadMetadataSettings();
     if (mounted && widget.isConnected && widget.isActive) _reload();
-  }\n\n  void _onMetadataSettingsChanged() {
+  }
+
+  void _onMetadataSettingsChanged() {
     _loadMetadataSettings().then((_) {
       if (mounted && widget.isConnected && widget.isActive) _reload(force: true);
     });
