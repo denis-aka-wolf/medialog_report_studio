@@ -31,9 +31,14 @@ void main() {
         DockSide.center,
       );
 
-      expect(layout.panelIds, containsAll(['queryLibrary', 'sqlEditor', 'properties']));
-      expect(_findTabs(layout.root, 'sqlEditor')?.panels,
-          ['sqlEditor', 'properties']);
+      expect(
+        layout.panelIds,
+        containsAll(['queryLibrary', 'sqlEditor', 'properties']),
+      );
+      expect(
+        _findTabs(layout.root, 'sqlEditor')?.panels,
+        ['sqlEditor', 'properties'],
+      );
     });
 
     test('moving a panel to an edge creates a nested split', () {
