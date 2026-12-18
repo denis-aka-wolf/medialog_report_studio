@@ -662,7 +662,7 @@ class SqlServerConnectionService {
     required String schema, required String objectName,
   }) {
     return _runExclusive(() => _executeRaw(
-      'SELECT sy.name AS synonym_name, sy.base_object_name, sy.create_date, sy.modify_date '
+      'SELECT sy.name AS synonym_name, sy.base_object_name '
       'FROM sys.synonyms sy INNER JOIN sys.schemas s ON s.schema_id = sy.schema_id '
       'WHERE s.name = ? AND sy.name = ?',
       parameters: [schema, objectName],
