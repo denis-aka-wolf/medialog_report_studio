@@ -545,9 +545,9 @@ class SqlServerConnectionService {
       final needle = filter.trim();
       if (needle.isNotEmpty) {
         final predicates = columns.map((column) =>
-          'TRY_CONVERT(nvarchar(max), [\${column.replaceAll(']', ']]')}]) LIKE ?'
+          'TRY_CONVERT(nvarchar(max), [${column.replaceAll(']', ']]')}]) LIKE ?'
         ).toList();
-        whereSql = ' WHERE (\${predicates.join(' OR ')})';
+        whereSql = ' WHERE (${predicates.join(' OR ')})';
         for (var index = 0; index < columns.length; index++) {
           parameters.add('%$needle%');
         }
@@ -559,7 +559,7 @@ class SqlServerConnectionService {
       final total = int.tryParse(countRows.firstOrNull?['total_rows']?.toString() ?? '') ?? 0;
       final rows = await _executeRaw(
         'SELECT * FROM [$safeSchema].[$safeObject]$whereSql '
-        'ORDER BY [\${selectedSort.replaceAll(']', ']]')}] \${descending ? 'DESC' : 'ASC'} '
+        'ORDER BY [${selectedSort.replaceAll(']', ']]')}] ${descending ? 'DESC' : 'ASC'} '
         'OFFSET $offset ROWS FETCH NEXT $size ROWS ONLY',
         parameters: parameters.isEmpty ? null : parameters,
       );
@@ -579,7 +579,7 @@ class SqlServerConnectionService {
       'SELECT principal_id, name, type_desc, authentication_type_desc, '
       'default_schema_name, create_date, modify_date '
       'FROM sys.database_principals '
-      'WHERE principal_id > 4 AND type IN (\\'S\\',\\'U\\',\\'G\\',\\'R\\',\\'E\\',\\'X\\') '
+      'WHERE principal_id > 4 AND type IN (\'S\',\'U\',\'G\',\'R\',\'E\',\'X\') '
       'ORDER BY type_desc, name',
     ));
   }
