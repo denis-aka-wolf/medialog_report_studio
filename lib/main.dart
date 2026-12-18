@@ -10,6 +10,7 @@ import 'data/models/sql_server_connection_profile.dart';
 import 'data/models/sql_studio_document.dart';
 import 'data/database/sql_studio_database.dart';
 import 'data/repositories/sql_studio_repository.dart';
+import 'data/repositories/sql_server_metadata_repository.dart';
 import 'data/services/sql_server_connection_service.dart';
 import 'features/connections/sql_server_connection_page.dart';
 import 'features/database_explorer/database_explorer_page.dart';
@@ -466,6 +467,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                             themeMode: widget.themeMode,
                             onChanged: widget.onThemeModeChanged,
                           ),
+                          const _MetadataCacheSettings(),
                           Expanded(
                             child: SqlServerConnectionPage(
                               key: _connectionPageKey,
@@ -1344,3 +1346,187 @@ class _DashboardActionCard extends StatelessWidget {
     );
   }
 }
+
+
+class _MetadataCacheSettings extends StatefulWidget {
+  const _MetadataCacheSettings();
+
+  @override
+  State<_MetadataCacheSettings> createState() => _MetadataCacheSettingsState();
+}
+
+class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
+  final TextEditingController _intervalController =
+      TextEditingController(text: '5');
+  bool _enabled = true;
+  String _unit = 'minutes';
+  String _mode = 'ram';
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _intervalController.dispose();
+    super.dispose();
+  }
+
+  Future<SqlServerMetadataRepository> _repository() async {
+    return SqlServerMetadataRepository(await SqlStudioDatabase.instance);
+  }
+
+  Future<void> _load() async {
+    try {
+      final repository = await _repository();
+      final enabled = await repository.loadSetting('auto_refresh_enabled');
+      final interval = int.tryParse(
+            await repository.loadSetting('refresh_interval_seconds') ?? '',
+          ) ??
+          300;
+      final mode = await repository.loadSetting('cache_mode') ?? 'ram';
+      if (!mounted) return;
+      setState(() {
+        _enabled = enabled != 'false';
+        _mode = mode;
+        if (interval % 60 == 0) {
+          _unit = 'minutes';
+          _intervalController.text = (interval ~/ 60).toString();
+        } else {
+          _unit = 'seconds';
+          _intervalController.text = interval.toString();
+        }
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _save() async {
+    final value = int.tryParse(_intervalController.text.trim()) ?? 5;
+    final seconds = (value * (_unit == 'minutes' ? 60 : 1)).clamp(1, 86400);
+    try {
+      final repository = await _repository();
+      await repository.saveSetting('auto_refresh_enabled', _enabled.toString());
+      await repository.saveSetting('refresh_interval_seconds', seconds.toString());
+      await repository.saveSetting('cache_mode', _mode);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось сохранить настройки метаданных: $error')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: _loading
+              ? const LinearProgressIndicator()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Метаданные обозревателя БД',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Локальная копия структуры ускоряет открытие дерева. Принудительное обновление доступно кнопкой «Обновить дерево».',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: _enabled,
+                      title: const Text('Автоматически обновлять метаданные'),
+                      subtitle: const Text('Не выполнять синхронизацию чаще заданного интервала'),
+                      onChanged: (value) {
+                        setState(() => _enabled = value ?? false);
+                        _save();
+                      },
+                    ),
+                    Row(
+                      children: [
+                        const Text('Интервал:'),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 90,
+                          child: TextField(
+                            controller: _intervalController,
+                            enabled: _enabled,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: (_) => _save(),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 130,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _unit,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            items: const [
+                              DropdownMenuItem(value: 'seconds', child: Text('Секунд')),
+                              DropdownMenuItem(value: 'minutes', child: Text('Минут')),
+                            ],
+                            onChanged: _enabled
+                                ? (value) {
+                                    if (value == null) return;
+                                    setState(() => _unit = value);
+                                    _save();
+                                  }
+                                : null,
+                          ),
+                        ),
+                        const Spacer(),
+                        SizedBox(
+                          width: 230,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _mode,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              labelText: 'Источник данных',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: const [
+                              DropdownMenuItem(value: 'ram', child: Text('Быстрый кэш (RAM)')),
+                              DropdownMenuItem(value: 'sqlite', child: Text('Локальная SQLite')),
+                              DropdownMenuItem(value: 'direct', child: Text('Напрямую из SQL Server')),
+                            ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() => _mode = value);
+                              _save();
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
