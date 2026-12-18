@@ -184,13 +184,16 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   }
 
   String? _preferredEditorForNewDocument() {
-    final selected = _selectedEditorPanelId(_dockLayout.root);
-    if (selected != null) return selected;
+    // The active document identifies the currently focused editor group even
+    // when the workspace contains several independent tab groups.
     if (_activeDocumentId > 0 &&
         _documents.any((document) => document.id == _activeDocumentId)) {
-      return _editorPanelId(_activeDocumentId);
+      final activeId = _editorPanelId(_activeDocumentId);
+      if (_dockLayout.panelIds.contains(activeId)) return activeId;
     }
-    return null;
+    // Fall back to the selected editor tab if the active document is hidden
+    // or has not yet been registered in the current dock layout.
+    return _selectedEditorPanelId(_dockLayout.root);
   }
 
   DockNode? _appendEditorToGroup(
