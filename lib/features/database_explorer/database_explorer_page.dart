@@ -396,7 +396,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 'Триггеры': 'triggers',
                 'Параметры': 'parameters',
                 'Права': 'permissions',
-                'Данные': 'data',
                 'SQL': 'sql',
                 'Зависимости': 'dependencies',
               }.entries) {
@@ -546,7 +545,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             'Триггеры' => 'triggers',
             'Параметры' => 'parameters',
             'Права' => 'permissions',
-            'Данные' => 'data',
             'SQL' => 'sql',
             'Зависимости' => 'dependencies',
             _ => tab,
