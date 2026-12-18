@@ -52,7 +52,7 @@ class SqliteWriteCoordinator {
     _pending.add(queued);
 
     if (coalesceKey != null) {
-      _coalesced[coalesceKey] = completer.future.then<Object?>((value) => value);
+      _coalesced[coalesceKey] = completer.future;
     }
 
     _drain();
