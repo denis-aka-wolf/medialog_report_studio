@@ -302,13 +302,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final databaseQuery = _databaseSearch.toLowerCase();
     final objectQuery = _objectSearch.toLowerCase();
     final detailQuery = _detailSearch.toLowerCase();
-    final databases = _databases.where((r) =>
-      _str(r, 'name').toLowerCase().contains(databaseQuery) ||
-      _str(r, 'state_desc').toLowerCase().contains(databaseQuery)).toList();
-    final objects = _objects.where((r) =>
-      _str(r, 'object_name').toLowerCase().contains(objectQuery) ||
-      _str(r, 'schema_name').toLowerCase().contains(objectQuery) ||
-      _str(r, 'object_type_desc').toLowerCase().contains(objectQuery)).toList();
+    final databases = _databases.where(
+      (r) =>
+          _str(r, 'name').toLowerCase().contains(databaseQuery) ||
+          _str(r, 'state_desc').toLowerCase().contains(databaseQuery),
+    ).toList();
+    final objects = _objects.where(
+      (r) =>
+          _str(r, 'object_name').toLowerCase().contains(objectQuery) ||
+          _str(r, 'schema_name').toLowerCase().contains(objectQuery) ||
+          _str(r, 'object_type_desc').toLowerCase().contains(objectQuery),
+    ).toList();
 
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth < 760) {
@@ -326,13 +330,23 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           IconButton(
             tooltip: 'Создать SQL VIEW',
             onPressed: () => widget.onOpenQuery(
-              'CREATE VIEW [dbo].[NewView]\nAS\nSELECT 1 AS ExampleColumn;'
+              'CREATE VIEW [dbo].[NewView]\nAS\nSELECT 1 AS ExampleColumn;',
             ),
             icon: const Icon(Icons.add_box_outlined),
           ),
-          IconButton(tooltip: 'Обновить дерево', onPressed: _loading ? null : _reload, icon: _loading ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: 'Обновить дерево',
+            onPressed: _loading ? null : _reload,
+            icon: _loading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.refresh),
+          ),
         ]),
-        if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: CopyableErrorPanel(message: _error!, compact: true)),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: CopyableErrorPanel(message: _error!, compact: true),
+          ),
         Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(width: 245, child: _ExplorerPanel(
             title: 'Базы данных', count: databases.length, searchHint: 'Поиск базы данных...',
@@ -343,9 +357,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 title: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
                 subtitle: Text(state, style: const TextStyle(fontSize: 10)),
                 enabled: !_loading && state.toUpperCase() == 'ONLINE',
-                onTap: () => _switchDatabase(name));
+                onTap: () => _switchDatabase(name),
+              );
             }),
-          )),
+          ),
+          ),
           const SizedBox(width: 10),
           Expanded(flex: 3, child: _ExplorerPanel(
             title: 'Объекты', count: objects.length, searchHint: 'Таблицы, представления, процедуры...',
@@ -363,8 +379,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     ],
                   ),
               ],
-            )
-          )),
+            ),
+          ),
+          ),
           const SizedBox(width: 10),
           Expanded(flex: 3, child: _ExplorerPanel(
             title: _object == null ? 'Структура объекта' : '$_schema.$_object',
@@ -387,11 +404,25 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 ],
                 _sectionHeader('Зависимости', _dependencies.length),
                 for (final row in _dependencies) ListTile(dense: true, leading: const Icon(Icons.hub_outlined, size: 16), title: Text(_str(row, 'referenced_object'), style: const TextStyle(fontSize: 11)), subtitle: Text(_str(row, 'referenced_schema'), style: const TextStyle(fontSize: 10))),
-                if (_definition != null) ListTile(dense: true, leading: const Icon(Icons.code, size: 16), title: const Text('Исходный SQL доступен', style: TextStyle(fontSize: 11)), trailing: IconButton(tooltip: 'Открыть SQL-код', onPressed: _openDefinition, icon: const Icon(Icons.open_in_new, size: 17))),
-              ]),
-          )),
-        ])),
-      ]),
+                if (_definition != null)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.code, size: 16),
+                    title: const Text('Исходный SQL доступен', style: TextStyle(fontSize: 11)),
+                    trailing: IconButton(
+                      tooltip: 'Открыть SQL-код',
+                      onPressed: _openDefinition,
+                      icon: const Icon(Icons.open_in_new, size: 17),
+                    ),
+                  ),
+              ],
+              ),
+          ),
+          ),
+        ],
+        ),
+      ],
+      ),
     );
     });
   }
@@ -441,7 +472,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           ),
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
-            value: activeDatabase,
+            initialValue: activeDatabase,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'База данных', isDense: true),
             items: databases.map((row) {
@@ -533,7 +564,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                         children: [
                           for (final row in _columns.where((r) =>
                               _str(r, 'COLUMN_NAME').toLowerCase().contains(detailQuery) ||
-                              _str(r, 'DATA_TYPE').toLowerCase().contains(detailQuery)))
+                              _str(r, 'DATA_TYPE').toLowerCase().contains(detailQuery),
+                            ))
                             ListTile(
                               dense: true,
                               contentPadding: const EdgeInsets.only(left: 8),
@@ -613,15 +645,18 @@ class _ExplorerPanel extends StatelessWidget {
         Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 6), child: Row(children: [
           Expanded(child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
           Text('$count', style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
-        ])),
+        ],
+        )),
         Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: TextFormField(
           key: ValueKey(searchHint), initialValue: searchText,
           onChanged: onSearchChanged, style: const TextStyle(fontSize: 11),
           decoration: InputDecoration(hintText: searchHint, isDense: true, prefixIcon: const Icon(Icons.search, size: 16), border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
-        )),
+        ),
+        ),
         const Divider(height: 1),
         Expanded(child: child),
-      ]),
+      ],
+      ),
     );
   }
 }
