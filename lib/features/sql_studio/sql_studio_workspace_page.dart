@@ -1338,7 +1338,7 @@ class _StudioObjectSidebar extends StatefulWidget {
   final bool isConnected;
   final SqlStudioRepository repository;
   final _StudioSqlDocument activeDocument;
-  final int historyRevision;
+  final ValueListenable<int> historyRevision;
   final ValueChanged<SqlStudioDocument> onOpenDocument;
   final Future<void> Function(int id, String title) onRenameDocument;
   final Future<void> Function(int id, int? folderId) onMoveDocument;
