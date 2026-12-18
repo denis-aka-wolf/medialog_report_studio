@@ -1110,6 +1110,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       'SQL_TRIGGER' => Icons.bolt_outlined,
       'SYNONYM' => Icons.shortcut_outlined,
       'SEQUENCE_OBJECT' => Icons.format_list_numbered_outlined,
+      'FOREIGN_KEY_CONSTRAINT' || 'PRIMARY_KEY_CONSTRAINT' ||
+      'UNIQUE_CONSTRAINT' || 'CHECK_CONSTRAINT' || 'DEFAULT_CONSTRAINT' => Icons.rule_outlined,
+      'SQL_AGGREGATE' => Icons.functions,
+      'INTERNAL_TABLE' || 'SYSTEM_TABLE' => Icons.table_chart_outlined,
+      'SERVICE_QUEUE' => Icons.queue_outlined,
       _ => Icons.code,
     };
     return ListTile(
@@ -1141,18 +1146,18 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           }
         },
         itemBuilder: (_) => [
-          if (type == 'USER_TABLE' || type == 'VIEW')
+          if (type == 'USER_TABLE' || type == 'SYSTEM_TABLE' || type == 'VIEW' || type == 'SYSTEM_VIEW')
             const PopupMenuItem(value: 'select', child: Text('SELECT TOP (1000)')),
           if (type == 'SQL_STORED_PROCEDURE')
             const PopupMenuItem(value: 'execute', child: Text('Выполнить процедуру')),
           if (type == 'SQL_SCALAR_FUNCTION' || type == 'SQL_TABLE_VALUED_FUNCTION' || type == 'SQL_INLINE_TABLE_VALUED_FUNCTION')
             const PopupMenuItem(value: 'function', child: Text('Сформировать SELECT')),
-          if (type == 'USER_TABLE') ...[
+          if (type == 'USER_TABLE' || type == 'SYSTEM_TABLE') ...[
             const PopupMenuItem(value: 'insert', child: Text('Создать INSERT')),
             const PopupMenuItem(value: 'update', child: Text('Создать UPDATE')),
             const PopupMenuItem(value: 'delete', child: Text('Создать DELETE')),
           ],
-          if (type != 'USER_TABLE') const PopupMenuItem(value: 'definition', child: Text('Открыть SQL-код')),
+          if (type != 'USER_TABLE' && type != 'SYSTEM_TABLE') const PopupMenuItem(value: 'definition', child: Text('Открыть SQL-код')),
         ],
       ),
       onTap: () => _selectObject(row),
