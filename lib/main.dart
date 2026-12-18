@@ -1077,7 +1077,7 @@ class _DashboardPageState extends State<_DashboardPage> {
     }
     final day = local.day.toString().padLeft(2, '0');
     final month = local.month.toString().padLeft(2, '0');
-    return '$day.$month.' + local.year.toString();
+    return '$day.$month.${local.year}';
   }
 
   @override
@@ -1275,9 +1275,12 @@ class _DashboardActionCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      )),
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         description,
