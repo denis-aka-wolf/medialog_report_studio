@@ -45,6 +45,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   List<Map<String, dynamic>> _dependencies = [];
   String? _definition;
   bool _detailLoading = false;
+  bool _extendedDetailsLoading = false;
+  bool _extendedDetailsLoaded = false;
   bool _skipNextDatabaseChangeReload = false;
 
   @override
@@ -86,6 +88,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _foreignKeys = [];
     _dependencies = [];
     _definition = null;
+    _extendedDetailsLoading = false;
+    _extendedDetailsLoaded = false;
   }
 
   bool _isTabularType(String type) =>
@@ -159,6 +163,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _foreignKeys = [];
       _dependencies = [];
       _definition = null;
+      _extendedDetailsLoading = false;
+      _extendedDetailsLoaded = false;
       _error = null;
     });
 
@@ -187,6 +193,49 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       });
     }
   }
+
+  Future<void> _loadExtendedDetails() async {
+    if (_extendedDetailsLoaded || _extendedDetailsLoading ||
+        _schema == null || _object == null) {
+      return;
+    }
+    final schema = _schema!;
+    final objectName = _object!;
+    setState(() => _extendedDetailsLoading = true);
+    try {
+      final values = await Future.wait([
+        widget.service.getIndexes(
+          schema: schema,
+          objectName: objectName,
+        ).catchError((_) => <Map<String, dynamic>>[]),
+        widget.service.getConstraints(
+          schema: schema,
+          objectName: objectName,
+        ).catchError((_) => <Map<String, dynamic>>[]),
+        widget.service.getForeignKeys(
+          schema: schema,
+          objectName: objectName,
+        ).catchError((_) => <Map<String, dynamic>>[]),
+        widget.service.getDependencies(
+          schema: schema,
+          objectName: objectName,
+        ).catchError((_) => <Map<String, dynamic>>[]),
+      ]);
+      if (!mounted || _schema != schema || _object != objectName) return;
+      setState(() {
+        _indexes = values[0];
+        _constraints = values[1];
+        _foreignKeys = values[2];
+        _dependencies = values[3];
+        _extendedDetailsLoaded = true;
+      });
+    } finally {
+      if (mounted && _schema == schema && _object == objectName) {
+        setState(() => _extendedDetailsLoading = false);
+      }
+    }
+  }
+
 
   Widget _objectTile(Map<String, dynamic> row, ThemeData theme) {
     final schema = _str(row, 'schema_name');
@@ -441,7 +490,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                 .toList()
                               ..sort()))
                               ExpansionTile(
-                                initiallyExpanded: true,
+                                initiallyExpanded: false,
                                 leading: const Icon(
                                   Icons.folder_outlined,
                                   size: 18,
@@ -530,6 +579,29 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                               ),
                                             ),
                                           ),
+                                        ListTile(
+                                          dense: true,
+                                          title: Text(
+                                            _extendedDetailsLoaded
+                                                ? 'Дополнительная структура загружена'
+                                                : 'Индексы, ограничения и связи',
+                                            style: const TextStyle(fontSize: 11),
+                                          ),
+                                          trailing: _extendedDetailsLoading
+                                              ? const SizedBox(
+                                                  width: 18,
+                                                  height: 18,
+                                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                                )
+                                              : IconButton(
+                                                  tooltip: 'Загрузить расширенную структуру',
+                                                  onPressed: _extendedDetailsLoaded
+                                                      ? null
+                                                      : _loadExtendedDetails,
+                                                  icon: const Icon(Icons.download_outlined, size: 17),
+                                                ),
+                                        ),
+                                        if (_extendedDetailsLoaded) ...[
                                         _sectionHeader(
                                           'Индексы',
                                           _indexes.length,
@@ -603,10 +675,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                             ),
                                           ),
                                       ],
-                                      _sectionHeader(
-                                        'Зависимости',
-                                        _dependencies.length,
-                                      ),
+                                        _sectionHeader(
+                                          'Зависимости',
+                                          _dependencies.length,
+                                        ),
                                       for (final row in _dependencies)
                                         ListTile(
                                           dense: true,
@@ -627,6 +699,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                             ),
                                           ),
                                         ),
+                                        ],
                                       if (_objectType != 'USER_TABLE')
                                         ListTile(
                                           dense: true,
@@ -753,7 +826,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                       .toList()
                     ..sort()))
                     ExpansionTile(
-                      initiallyExpanded: true,
+                      initiallyExpanded: false,
                       tilePadding: EdgeInsets.zero,
                       leading: const Icon(Icons.folder_outlined, size: 17),
                       title: Text(schema, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
