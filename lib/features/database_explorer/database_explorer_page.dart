@@ -301,7 +301,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _str(r, 'schema_name').toLowerCase().contains(objectQuery) ||
       _str(r, 'object_type_desc').toLowerCase().contains(objectQuery)).toList();
 
-    return Padding(
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth < 760) {
+        return _buildCompactExplorer(theme, databases, objects, objectQuery, detailQuery);
+      }
+      return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -380,7 +384,193 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ])),
       ]),
     );
+    });
   }
+
+
+  Widget _buildCompactExplorer(
+    ThemeData theme,
+    List<Map<String, dynamic>> databases,
+    List<Map<String, dynamic>> objects,
+    String objectQuery,
+    String detailQuery,
+  ) {
+    final activeDatabase = databases.any((row) => _str(row, 'name') == _database)
+        ? _database
+        : null;
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Expanded(
+              child: Text('Обозреватель БД',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Обновить дерево',
+              onPressed: _loading ? null : _reload,
+              icon: _loading
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.refresh, size: 18),
+            ),
+          ]),
+          Text(_server.isEmpty ? 'SQL Server' : _server,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall,
+          ),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<String>(
+            value: activeDatabase,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'База данных', isDense: true),
+            items: databases.map((row) {
+              final name = _str(row, 'name');
+              return DropdownMenuItem(value: name, child: Text(name, overflow: TextOverflow.ellipsis));
+            }).toList(),
+            onChanged: _loading ? null : (value) {
+              if (value != null) _switchDatabase(value);
+            },
+          ),
+          const SizedBox(height: 6),
+          TextFormField(
+            key: const ValueKey('compact-explorer-search'),
+            initialValue: _objectSearch,
+            onChanged: (value) => setState(() => _objectSearch = value),
+            decoration: const InputDecoration(
+              hintText: 'Поиск объектов...',
+              prefixIcon: Icon(Icons.search, size: 17),
+              isDense: true,
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: CopyableErrorPanel(message: _error!, compact: true),
+            ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: ListView(
+              children: [
+                if (_loading && objects.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                else if (objects.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text('В этой базе пока не найдено объектов.', textAlign: TextAlign.center),
+                  )
+                else
+                  for (final schema in (objects
+                      .map((row) => _str(row, 'schema_name'))
+                      .toSet()
+                      .toList()
+                    ..sort()))
+                    ExpansionTile(
+                      initiallyExpanded: true,
+                      tilePadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.folder_outlined, size: 17),
+                      title: Text(schema, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      children: [
+                        for (final row in objects.where((item) => _str(item, 'schema_name') == schema))
+                          _objectTile(row, theme),
+                      ],
+                    ),
+                if (_object != null) ...[
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text('$_schema.$_object',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      if (_definition != null)
+                        IconButton(
+                          tooltip: 'Открыть SQL-код',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _openDefinition,
+                          icon: const Icon(Icons.code, size: 17),
+                        ),
+                    ]),
+                  ),
+                  if (_detailLoading)
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                    )
+                  else ...[
+                    if (_objectType == 'USER_TABLE' || _objectType == 'VIEW')
+                      ExpansionTile(
+                        initiallyExpanded: true,
+                        tilePadding: EdgeInsets.zero,
+                        title: Text('Столбцы (${_columns.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                        children: [
+                          for (final row in _columns.where((r) =>
+                              _str(r, 'COLUMN_NAME').toLowerCase().contains(detailQuery) ||
+                              _str(r, 'DATA_TYPE').toLowerCase().contains(detailQuery)))
+                            ListTile(
+                              dense: true,
+                              contentPadding: const EdgeInsets.only(left: 8),
+                              leading: const Icon(Icons.view_column_outlined, size: 16),
+                              title: Text(_str(row, 'COLUMN_NAME'), style: const TextStyle(fontSize: 11)),
+                              subtitle: Text('${_str(row, 'DATA_TYPE')} · ${_str(row, 'IS_NULLABLE')}', style: const TextStyle(fontSize: 10)),
+                            ),
+                        ],
+                      ),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text('Индексы (${_indexes.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      children: [
+                        for (final row in _indexes)
+                          ListTile(dense: true, title: Text(_str(row, 'index_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'index_type')} · ${_str(row, 'column_name')}', style: const TextStyle(fontSize: 10))),
+                      ],
+                    ),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text('Ограничения (${_constraints.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      children: [
+                        for (final row in _constraints)
+                          ListTile(dense: true, title: Text(_str(row, 'constraint_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'constraint_type')} · ${_str(row, 'column_name')}', style: const TextStyle(fontSize: 10))),
+                      ],
+                    ),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text('Внешние ключи (${_foreignKeys.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      children: [
+                        for (final row in _foreignKeys)
+                          ListTile(dense: true, title: Text(_str(row, 'foreign_key_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'column_name')} → ${_str(row, 'referenced_schema')}.${_str(row, 'referenced_object')}', style: const TextStyle(fontSize: 10))),
+                      ],
+                    ),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text('Зависимости (${_dependencies.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      children: [
+                        for (final row in _dependencies)
+                          ListTile(dense: true, title: Text(_str(row, 'referenced_object'), style: const TextStyle(fontSize: 11)), subtitle: Text(_str(row, 'referenced_schema'), style: const TextStyle(fontSize: 10))),
+                      ],
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
 
   Widget _sectionHeader(String title, int count) => Padding(
     padding: const EdgeInsets.fromLTRB(10, 12, 8, 4),
