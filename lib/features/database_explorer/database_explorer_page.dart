@@ -173,6 +173,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _dataPageLoading = false;
     _dataPageIndex = 0;
     _dataTotalRows = 0;
+    _dataFilter = '';
+    _dataSortColumn = null;
+    _dataSortDescending = false;
     _extendedDetailsLoading = false;
     _extendedDetailsLoaded = false;
   }
