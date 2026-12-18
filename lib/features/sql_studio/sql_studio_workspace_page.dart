@@ -282,44 +282,52 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     return split.copyWith(first: first, second: second);
   }
 
+  String _dockPanelTitle(String panelId) => switch (panelId) {
+        'queryLibrary' => 'Библиотека и разделы',
+        'properties' => 'Свойства',
+        _ => panelId,
+      };
+
+  Map<String, Object?> _floatingSnapshotFor(String panelId) {
+    final matches = _documents.where((item) => item.id == _activeDocumentId);
+    final document = matches.isEmpty ? null : matches.first;
+    return {
+      'panelId': panelId,
+      'panelTitle': _dockPanelTitle(panelId),
+      'documentTitle': document?.title ?? 'Не выбран',
+      'isConnected': widget.isConnected,
+      'section': _section.title,
+      'sqlLength': document?.initialQuery?.length ?? 0,
+      'openDocuments': _documents.length,
+    };
+  }
+
   Future<void> _floatDockPanel(String panelId) async {
-    if (panelId != 'properties') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Открепление этой панели будет добавлено отдельно.'),
-        ),
-      );
-      return;
-    }
+    if (panelId != 'properties' && panelId != 'queryLibrary') return;
     try {
       final currentWindow = await WindowController.fromCurrentEngine();
-      final document = _documents.firstWhere(
-        (item) => item.id == _activeDocumentId,
-      );
       final controller = await FloatingPanelWindowService.open(
         panelId: panelId,
-        title: 'Свойства',
+        title: _dockPanelTitle(panelId),
         mainWindowId: currentWindow.windowId,
-        snapshot: {
-          'panelTitle': 'Свойства',
-          'documentTitle': document.title,
-          'isConnected': widget.isConnected,
-          'section': _section.title,
-          'sqlLength': document.initialQuery?.length ?? 0,
-        },
+        snapshot: _floatingSnapshotFor(panelId),
       );
       if (!mounted) return;
       final nextRoot = _removeDockPanel(_dockLayout.root, panelId);
-      if (nextRoot == null) return;
+      if (nextRoot == null) {
+        await _closeFloatingPanelWindow(controller);
+        return;
+      }
       setState(() {
         _floatingPanelLayouts[panelId] = _dockLayout;
         _dockLayout = DockLayout(
           nextRoot,
           autoHiddenPanels: _dockLayout.autoHiddenPanels,
         );
+        if (panelId == 'queryLibrary') _showLeftMenu = false;
+        if (panelId == 'properties') _showProperties = false;
       });
       _scheduleWorkspacePreferencesSave();
-      // Keep a strong reference to the native window for its lifetime.
       _floatingWindowControllers[panelId] = controller;
       _refreshFloatingPanelSnapshot();
     } catch (error) {
@@ -357,22 +365,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   }
 
   void _refreshFloatingPanelSnapshot() {
-    final controller = _floatingWindowControllers['properties'];
-    if (controller == null) return;
-    final matches = _documents.where((item) => item.id == _activeDocumentId);
-    final document = matches.isEmpty ? null : matches.first;
-    unawaited(
-      _sendFloatingPanelSnapshot(
-        controller,
-        {
-          'panelTitle': 'Свойства',
-          'documentTitle': document?.title ?? 'Не выбран',
-          'isConnected': widget.isConnected,
-          'section': _section.title,
-          'sqlLength': document?.initialQuery?.length ?? 0,
-        },
-      ),
-    );
+    for (final entry in _floatingWindowControllers.entries) {
+      unawaited(
+        _sendFloatingPanelSnapshot(entry.value, _floatingSnapshotFor(entry.key)),
+      );
+    }
   }
 
   Future<void> _sendFloatingPanelSnapshot(
