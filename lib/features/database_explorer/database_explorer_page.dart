@@ -748,7 +748,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
+          Row(
+            children: [
             Expanded(
               child: Text('Обозреватель БД',
                 maxLines: 1,
@@ -770,8 +771,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.refresh, size: 18),
             ),
-          ]),
-          Text(_server.isEmpty ? 'SQL Server' : _server,
+          ],
+          ),
+          Text(
+            _server.isEmpty ? 'SQL Server' : _server,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelSmall,
@@ -839,7 +842,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(children: [
+                    child: Row(
+                      children: [
                       Expanded(
                         child: Text('$_schema.$_object',
                           maxLines: 1,
@@ -854,7 +858,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                           onPressed: _openDefinition,
                           icon: const Icon(Icons.code, size: 17),
                         ),
-                    ]),
+                    ],
+                    ),
                   ),
                   if (_detailLoading)
                     const Padding(
