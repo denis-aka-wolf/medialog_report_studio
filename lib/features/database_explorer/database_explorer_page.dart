@@ -1660,7 +1660,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                 for (final principal in _databasePrincipals)
                                   ListTile(dense: true, leading: const Icon(Icons.person_outline, size: 16),
                                     title: Text(_str(principal, 'name'), style: const TextStyle(fontSize: 11)),
-                                    subtitle: Text(_str(principal, 'type_desc'), style: const TextStyle(fontSize: 10))),
+                                    subtitle: Text([_str(principal, 'type_desc'), if (_str(principal, 'database_role').isNotEmpty) 'Роль: ${_str(principal, 'database_role')}'].join(' · '), style: const TextStyle(fontSize: 10))),
                                 if (_catalogPrincipalsLoaded && _databasePrincipals.isEmpty)
                                   const ListTile(dense: true, title: Text('Пользователи и роли не найдены.', style: TextStyle(fontSize: 10))),
                               ],
