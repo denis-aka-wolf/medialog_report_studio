@@ -30,13 +30,13 @@ class SqlBatchParser {
           : null;
 
       if (directive != null) {
+        final repeatText = directive.group(1);
+        final repeatCount = repeatText == null ? 1 : int.parse(repeatText);
+        if (repeatCount < 1) {
+          throw FormatException('GO repeat count must be greater than zero.');
+        }
         final sql = buffer.toString().trim();
         if (sql.isNotEmpty) {
-          final repeatText = directive.group(1);
-          final repeatCount = repeatText == null ? 1 : int.parse(repeatText);
-          if (repeatCount < 1) {
-            throw FormatException('GO repeat count must be greater than zero.');
-          }
           batches.add(SqlBatch(sql: sql, repeatCount: repeatCount));
         }
         buffer.clear();
