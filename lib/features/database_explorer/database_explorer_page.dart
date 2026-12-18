@@ -727,7 +727,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   _openDefinition();
                 }
               },
-              icon: const Icon(Icons.code, size: 15), label: const Text('CREATE TABLE SQL'),
+              icon: const Icon(Icons.code, size: 15), label: Text(_isTableType(_objectType) ? 'Скрипт CREATE TABLE' : 'Открыть SQL'),
             ),
             if (_isTableType(_objectType)) OutlinedButton.icon(
               onPressed: () => widget.onOpenQuery(_script('select')),
@@ -847,7 +847,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         label: Text('Загрузить: $tab'),
       ));
     }
-    if (rows.isEmpty) return Center(child: Text('Нет данных для раздела «$tab» или недостаточно прав.'));
     if (tab == 'Данные') {
       final columns = rows.isEmpty
           ? _columns.map((row) => _str(row, 'COLUMN_NAME')).where((v) => v.isNotEmpty).toList()
@@ -954,6 +953,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ),
       ]);
     }
+    if (rows.isEmpty) return Center(child: Text('Нет данных для раздела «$tab» или недостаточно прав.'));
     return ListView(
       children: [
         for (final row in rows)
