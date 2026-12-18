@@ -638,8 +638,8 @@ class SqlServerConnectionService {
 
   Future<List<Map<String, dynamic>>> getDatabasePrincipals() {
     return _runExclusive(() => _executeRaw(
-      'SELECT principal_id, name, type_desc, authentication_type_desc, '
-      'default_schema_name, create_date, modify_date, rolep.name AS database_role '
+      'SELECT dp.principal_id, dp.name, dp.type_desc, dp.authentication_type_desc, '
+      'dp.default_schema_name, dp.create_date, dp.modify_date, rolep.name AS database_role '
       'FROM sys.database_principals dp '
       'LEFT JOIN sys.database_role_members drm ON drm.member_principal_id = dp.principal_id '
       'LEFT JOIN sys.database_principals rolep ON rolep.principal_id = drm.role_principal_id '
