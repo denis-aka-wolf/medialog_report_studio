@@ -508,6 +508,92 @@ class SqlServerConnectionService {
     ));
   }
 
+
+  /// Returns a filtered, sorted and paginated data page. Column identifiers
+  /// are resolved from sys.columns and never accepted directly from the UI.
+  Future<Map<String, dynamic>> getObjectDataPage({
+    required String schema,
+    required String objectName,
+    int pageIndex = 0,
+    int pageSize = 50,
+    String filter = '',
+    String? sortColumn,
+    bool descending = false,
+  }) {
+    final safeSchema = schema.replaceAll(']', ']]');
+    final safeObject = objectName.replaceAll(']', ']]');
+    final size = pageSize.clamp(1, 200).toInt();
+    final offset = pageIndex.clamp(0, 1000000).toInt() * size;
+    return _runExclusive(() async {
+      final columnRows = await _executeRaw(
+        'SELECT c.name AS column_name FROM sys.columns c '
+        'INNER JOIN sys.objects o ON o.object_id = c.object_id '
+        'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+        'WHERE s.name = ? AND o.name = ? ORDER BY c.column_id',
+        parameters: [schema, objectName],
+      );
+      final columns = columnRows
+          .map((row) => row['column_name']?.toString() ?? '')
+          .where((name) => name.isNotEmpty)
+          .toList();
+      if (columns.isEmpty) {
+        return <String, dynamic>{'rows': <Map<String, dynamic>>[], 'total': 0, 'columns': columns};
+      }
+      final selectedSort = columns.contains(sortColumn) ? sortColumn! : columns.first;
+      final parameters = <dynamic>[];
+      var whereSql = '';
+      final needle = filter.trim();
+      if (needle.isNotEmpty) {
+        final predicates = columns.map((column) =>
+          'TRY_CONVERT(nvarchar(max), [\${column.replaceAll(']', ']]')}]) LIKE ?'
+        ).toList();
+        whereSql = ' WHERE (\${predicates.join(' OR ')})';
+        for (var index = 0; index < columns.length; index++) {
+          parameters.add('%$needle%');
+        }
+      }
+      final countRows = await _executeRaw(
+        'SELECT COUNT_BIG(1) AS total_rows FROM [$safeSchema].[$safeObject]$whereSql',
+        parameters: parameters.isEmpty ? null : parameters,
+      );
+      final total = int.tryParse(countRows.firstOrNull?['total_rows']?.toString() ?? '') ?? 0;
+      final rows = await _executeRaw(
+        'SELECT * FROM [$safeSchema].[$safeObject]$whereSql '
+        'ORDER BY [\${selectedSort.replaceAll(']', ']]')}] \${descending ? 'DESC' : 'ASC'} '
+        'OFFSET $offset ROWS FETCH NEXT $size ROWS ONLY',
+        parameters: parameters.isEmpty ? null : parameters,
+      );
+      return <String, dynamic>{'rows': rows, 'total': total, 'columns': columns};
+    });
+  }
+
+  Future<void> executeDdl(String sql) async {
+    if (sql.trim().isEmpty) throw ArgumentError.value(sql, 'sql', 'SQL is empty.');
+    await _runExclusive(() async {
+      await _executeRaw(sql);
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getDatabasePrincipals() {
+    return _runExclusive(() => _executeRaw(
+      'SELECT principal_id, name, type_desc, authentication_type_desc, '
+      'default_schema_name, create_date, modify_date '
+      'FROM sys.database_principals '
+      'WHERE principal_id > 4 AND type IN (\\'S\\',\\'U\\',\\'G\\',\\'R\\',\\'E\\',\\'X\\') '
+      'ORDER BY type_desc, name',
+    ));
+  }
+
+  Future<List<Map<String, dynamic>>> getUserDefinedTypes() {
+    return _runExclusive(() => _executeRaw(
+      'SELECT t.user_type_id, SCHEMA_NAME(t.schema_id) AS schema_name, '
+      't.name AS type_name, t.is_table_type, t.is_user_defined, '
+      'TYPE_NAME(t.system_type_id) AS base_type, t.max_length, t.precision, t.scale '
+      'FROM sys.types t WHERE t.is_user_defined = 1 '
+      'ORDER BY SCHEMA_NAME(t.schema_id), t.name',
+    ));
+  }
+
   Future<String?> getObjectDefinition({
     required String schema, required String objectName,
   }) {
