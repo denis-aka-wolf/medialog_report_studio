@@ -47,11 +47,11 @@ class SqlStudioRepository {
     if (limit != null) {
       variables.add(Variable.withInt(limit));
     }
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT * FROM sql_documents $where ORDER BY $order'
       '${limit == null ? '' : ' LIMIT ?'}',
       variables: variables,
-    ).get();
+    );
     return rows.map(_documentFromRow).toList();
   }
 
@@ -72,7 +72,7 @@ class SqlStudioRepository {
     }
     variables.add(Variable.withInt(limit));
     final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT d.* FROM sql_documents d '
       'LEFT JOIN (SELECT document_id, MAX(started_at) AS last_executed '
       'FROM sql_query_history WHERE document_id IS NOT NULL GROUP BY document_id) h '
@@ -81,7 +81,7 @@ class SqlStudioRepository {
       'ORDER BY COALESCE(h.last_executed, 0) DESC, d.updated_at DESC, d.id DESC '
       'LIMIT ?',
       variables: variables,
-    ).get();
+    );
     return rows.map(_documentFromRow).toList();
   }
 
@@ -163,10 +163,10 @@ class SqlStudioRepository {
   }
 
   Future<SqlStudioDocument?> duplicateDocument(int id) async {
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT * FROM sql_documents WHERE id = ?',
       variables: [Variable.withInt(id)],
-    ).get();
+    );
     if (rows.isEmpty) return null;
     final source = _documentFromRow(rows.first);
     return createDocument(
@@ -191,9 +191,9 @@ class SqlStudioRepository {
   }
 
   Future<List<Map<String, dynamic>>> loadFolders() async {
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT * FROM sql_folders ORDER BY name COLLATE NOCASE',
-    ).get();
+    );
     return rows.map((row) => row.data).toList();
   }
 
@@ -247,10 +247,10 @@ class SqlStudioRepository {
   }
 
   Future<String?> loadSetting(String key) async {
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT value FROM sql_studio_settings WHERE key = ?',
       variables: [Variable.withString(key)],
-    ).get();
+    );
     return rows.isEmpty ? null : rows.first.read<String>('value');
   }
 
@@ -303,10 +303,10 @@ class SqlStudioRepository {
     }
     final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
     variables.add(Variable.withInt(limit));
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT * FROM sql_query_history $where ORDER BY started_at DESC LIMIT ?',
       variables: variables,
-    ).get();
+    );
     return rows.map((row) => row.data).toList();
   }
 
@@ -344,13 +344,13 @@ class SqlStudioRepository {
     required String title,
     required String sqlText,
   }) async {
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT 1 FROM sql_favorites WHERE title = ? AND sql_text = ? LIMIT 1',
       variables: [
         Variable.withString(title),
         Variable.withString(sqlText),
       ],
-    ).get();
+    );
     return rows.isNotEmpty;
   }
 
@@ -372,12 +372,12 @@ class SqlStudioRepository {
         ..add(Variable.withString(pattern));
     }
     final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT MIN(id) AS id, title, sql_text, MAX(folder_id) AS folder_id, '
       'MAX(created_at) AS created_at, MAX(updated_at) AS updated_at '
       'FROM sql_favorites $where GROUP BY title, sql_text ORDER BY MAX(updated_at) DESC',
       variables: variables,
-    ).get();
+    );
     return rows.map((row) => row.data).toList();
   }
 
@@ -392,21 +392,21 @@ class SqlStudioRepository {
     int documentId, {
     int limit = 50,
   }) async {
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT * FROM sql_document_versions '
       'WHERE document_id = ? ORDER BY created_at DESC LIMIT ?',
       variables: [
         Variable.withInt(documentId),
         Variable.withInt(limit),
       ],
-    ).get();
+    );
     return rows.map((row) => row.data).toList();
   }
 
   Future<List<Map<String, dynamic>>> loadLayouts() async {
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT * FROM sql_workspace_layouts ORDER BY is_default DESC, name',
-    ).get();
+    );
     return rows.map((row) => row.data).toList();
   }
 
@@ -423,11 +423,11 @@ class SqlStudioRepository {
 
   Future<List<Map<String, dynamic>>> loadSqlViews({String? search}) async {
     final q = search?.trim() ?? '';
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT * FROM sql_studio_views WHERE ? = \'\' OR title LIKE ? OR description LIKE ? OR category LIKE ? OR sql_text LIKE ? '
       'ORDER BY is_favorite DESC, category COLLATE NOCASE, title COLLATE NOCASE',
       variables: [Variable.withString(q), ...List.filled(4, Variable.withString('%$q%'))],
-    ).get();
+    );
     return rows.map((row) => row.data).toList();
   }
 
@@ -460,11 +460,11 @@ class SqlStudioRepository {
 
   Future<List<Map<String, dynamic>>> loadVisualViews({String? search}) async {
     final q = search?.trim() ?? '';
-    final rows = await database.customSelect(
+    final rows = await database.readSelect(
       'SELECT * FROM sql_studio_visual_views WHERE ? = \'\' OR title LIKE ? OR description LIKE ? OR category LIKE ? OR source_sql LIKE ? '
       'ORDER BY is_favorite DESC, category COLLATE NOCASE, title COLLATE NOCASE',
       variables: [Variable.withString(q), ...List.filled(4, Variable.withString('%$q%'))],
-    ).get();
+    );
     return rows.map((row) => row.data).toList();
   }
 
