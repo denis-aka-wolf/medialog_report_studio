@@ -11,6 +11,7 @@ import '../../data/models/sql_studio_document.dart';
 import '../../data/repositories/sql_studio_repository.dart';
 import '../../data/services/sql_server_connection_service.dart';
 import 'sql_studio_page.dart';
+import 'sql_views_catalog.dart';
 import 'docking/dock_layout.dart';
 import 'docking/docking_workspace.dart';
 import 'docking/floating_panel_window.dart';
@@ -948,6 +949,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         };
         final panels = <String, DockPanelBuilder>{
           'queryLibrary': (context) => _StudioSectionPanel(
+            service: widget.service,
             section: _section,
             isConnected: widget.isConnected,
             showObjectSidebar: showObjectSidebar,
@@ -1075,6 +1077,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
 class _StudioSectionPanel extends StatelessWidget {
   const _StudioSectionPanel({
+    required this.service,
     required this.section,
     required this.isConnected,
     required this.showObjectSidebar,
@@ -1092,6 +1095,7 @@ class _StudioSectionPanel extends StatelessWidget {
     required this.onTextDirectionChanged,
   });
 
+  final SqlServerConnectionService service;
   final _StudioSidebarSection section;
   final bool isConnected;
   final bool showObjectSidebar;
@@ -1130,6 +1134,7 @@ class _StudioSectionPanel extends StatelessWidget {
               key: ValueKey(section),
               section: section,
               isConnected: isConnected,
+              service: service,
               repository: repository,
               activeDocument: activeDocument,
               historyRevision: historyRevision,
@@ -1332,6 +1337,7 @@ class _StudioObjectSidebar extends StatefulWidget {
   const _StudioObjectSidebar({
     required this.section,
     required this.isConnected,
+    required this.service,
     required this.repository,
     required this.activeDocument,
     required this.historyRevision,
@@ -1344,6 +1350,7 @@ class _StudioObjectSidebar extends StatefulWidget {
 
   final _StudioSidebarSection section;
   final bool isConnected;
+  final SqlServerConnectionService service;
   final SqlStudioRepository repository;
   final _StudioSqlDocument activeDocument;
   final ValueListenable<int> historyRevision;
@@ -1943,6 +1950,14 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.section == _StudioSidebarSection.views) {
+      return SqlViewsCatalog(
+        repository: widget.repository,
+        service: widget.service,
+        isConnected: widget.isConnected,
+        onOpenSql: (sql) => widget.onOpenSql(sql, 'Представление'),
+      );
+    }
     final title = widget.section.title;
     final isQueries = widget.section == _StudioSidebarSection.queries;
     return Container(
@@ -2048,8 +2063,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                       _emptyState('Нет подключения к SQL Server.')
                     else
                       _emptyState('Подключение активно. Обозреватель объектов SQL Server будет подключён следующим этапом.'),
-                  ] else if (widget.section == _StudioSidebarSection.views) ...[
-                    _emptyState('Представления SQL Server пока не загружаются.'),
                   ] else ...[
                     _emptyState('Конвейеры пока не реализованы.'),
                   ],
