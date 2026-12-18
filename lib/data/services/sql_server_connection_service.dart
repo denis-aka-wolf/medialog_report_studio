@@ -283,7 +283,8 @@ class SqlServerConnectionService {
       'WHERE s.name = ? AND o.name = ? '
       'ORDER BY c.column_id',
       parameters: [schema, table],
-    ));
+      ),
+    );
   }
 
 
@@ -309,7 +310,8 @@ class SqlServerConnectionService {
       'SELECT s.name AS schema_name, s.schema_id '
       'FROM sys.schemas s WHERE s.name NOT IN (N\'sys\', N\'INFORMATION_SCHEMA\') '
       'ORDER BY s.name',
-    ));
+      ),
+    );
   }
 
   Future<List<Map<String, dynamic>>> getIndexes({
@@ -327,7 +329,8 @@ class SqlServerConnectionService {
       'WHERE s.name = ? AND o.name = ? AND i.name IS NOT NULL '
       'ORDER BY i.name, ic.key_ordinal, ic.index_column_id',
       parameters: [schema, objectName],
-    ));
+      ),
+    );
   }
 
   Future<List<Map<String, dynamic>>> getConstraints({
@@ -386,7 +389,8 @@ class SqlServerConnectionService {
       'WHERE referenced_entity_name IS NOT NULL '
       'ORDER BY referenced_schema, referenced_object',
       parameters: [schema, objectName, schema, objectName],
-    ));
+      ),
+    );
   }
 
   Future<String?> getObjectDefinition({
@@ -421,11 +425,6 @@ class SqlServerConnectionService {
       throw StateError('Нет активного подключения к SQL Server.');
     }
     return client;
-  }
-
-  String _sqlStringLiteral(String value) {
-    final escaped = value.replaceAll("'", "''");
-    return "N'$escaped'";
   }
 
   String _stringValue(dynamic value) => value?.toString() ?? '';
