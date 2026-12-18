@@ -201,6 +201,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (!force && (!_autoMetadataRefresh || cacheIsFresh)) return;
     }
 
+    if (force && repository != null && _metadataMode != 'direct' &&
+        server.isNotEmpty && databaseName.isNotEmpty) {
+      await repository.clearObjectDetails(
+        serverName: server,
+        databaseName: databaseName,
+      );
+    }
+
     if (mounted) {
       setState(() {
         _loading = cached == null;
