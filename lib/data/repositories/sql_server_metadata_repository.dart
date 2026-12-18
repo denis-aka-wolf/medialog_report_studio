@@ -98,6 +98,66 @@ class SqlServerMetadataRepository {
     );
   }
 
+
+  Future<({Map<String, dynamic> details, DateTime syncedAt})?> loadObjectDetails({
+    required String serverName,
+    required String databaseName,
+    required String schemaName,
+    required String objectName,
+  }) async {
+    final key = _objectCacheKey(serverName, databaseName, schemaName, objectName);
+    final rows = await database.customSelect(
+      'SELECT details_json, synced_at FROM sql_metadata_object_details WHERE cache_key = ?',
+      variables: [Variable.withString(key)],
+    ).get();
+    if (rows.isEmpty) return null;
+    try {
+      return (
+        details: Map<String, dynamic>.from(
+          jsonDecode(rows.first.read<String>('details_json')) as Map,
+        ),
+        syncedAt: DateTime.fromMillisecondsSinceEpoch(
+          rows.first.read<int>('synced_at'),
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveObjectDetails({
+    required String serverName,
+    required String databaseName,
+    required String schemaName,
+    required String objectName,
+    required Map<String, dynamic> details,
+  }) async {
+    final key = _objectCacheKey(serverName, databaseName, schemaName, objectName);
+    await database.customStatement(
+      'INSERT INTO sql_metadata_object_details '
+      '(cache_key, server_name, database_name, schema_name, object_name, details_json, synced_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET '
+      'details_json = excluded.details_json, synced_at = excluded.synced_at',
+      [
+        key,
+        serverName,
+        databaseName,
+        schemaName,
+        objectName,
+        jsonEncode(details, toEncodable: _encodeFallback),
+        DateTime.now().millisecondsSinceEpoch,
+      ],
+    );
+  }
+
+  String _objectCacheKey(
+    String server,
+    String database,
+    String schema,
+    String object,
+  ) =>
+      '${_cacheKey(server, database)}::${schema.trim().toLowerCase()}::${object.trim().toLowerCase()}';
+
   Future<String?> loadSetting(String key) async {
     final rows = await database.customSelect(
       'SELECT value FROM sql_metadata_settings WHERE key = ?',
