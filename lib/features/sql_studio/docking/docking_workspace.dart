@@ -41,6 +41,46 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
   String? _previewPathKey;
   double? _previewRatio;
   double _dragExtent = 0;
+  final Map<String, ScrollController> _tabScrollControllers = {};
+  final Map<String, bool> _tabHasOverflow = {};
+
+  ScrollController _tabScrollController(String key) {
+    return _tabScrollControllers.putIfAbsent(key, () {
+      final controller = ScrollController();
+      controller.addListener(() => _updateTabScrollState(key));
+      return controller;
+    });
+  }
+
+  void _updateTabScrollState(String key) {
+    final controller = _tabScrollControllers[key];
+    if (!mounted || controller == null || !controller.hasClients) return;
+    final hasOverflow = controller.position.maxScrollExtent > 0;
+    if (_tabHasOverflow[key] != hasOverflow) {
+      setState(() => _tabHasOverflow[key] = hasOverflow);
+    }
+  }
+
+  void _scrollTabs(String key, double direction) {
+    final controller = _tabScrollControllers[key];
+    if (controller == null || !controller.hasClients) return;
+    final position = controller.position;
+    final target = (position.pixels + direction * 220)
+        .clamp(0.0, position.maxScrollExtent);
+    controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _tabScrollControllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -266,7 +306,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
   }
 
   Widget _buildNode(DockNode node, List<int> path, BuildContext context) {
-    if (node is DockTabs) return _buildTabs(node, context);
+    if (node is DockTabs) return _buildTabs(node, context, path.join('.'));
     final split = node as DockSplit;
     final horizontal = split.axis == DockAxis.horizontal;
     final pathKey = path.join('.');
@@ -347,7 +387,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     );
   }
 
-  Widget _buildTabs(DockTabs tabs, BuildContext context) {
+  Widget _buildTabs(DockTabs tabs, BuildContext context, String pathKey) {\n    final tabScrollController = _tabScrollController(pathKey);
     final theme = Theme.of(context);
     return DragTarget<String>(
       onWillAcceptWithDetails: (details) =>
@@ -372,17 +412,66 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final id in tabs.panels)
-                              _panelTab(id, id == selected, context),
-                          ],
+                      child: Listener(
+                        onPointerSignal: (event) {
+                          if (event is PointerScrollEvent &&
+                              tabScrollController.hasClients) {
+                            final delta = event.scrollDelta.dy != 0
+                                ? event.scrollDelta.dy
+                                : event.scrollDelta.dx;
+                            if (delta != 0) {
+                              final position = tabScrollController.position;
+                              tabScrollController.jumpTo(
+                                (position.pixels + delta)
+                                    .clamp(0.0, position.maxScrollExtent),
+                              );
+                            }
+                          }
+                        },
+                        child: NotificationListener<ScrollMetricsNotification>(
+                          onNotification: (notification) {
+                            _updateTabScrollState(pathKey);
+                            return false;
+                          },
+                          child: SingleChildScrollView(
+                            controller: tabScrollController,
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final id in tabs.panels)
+                                  _panelTab(id, id == selected, context),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
+                    if (_tabHasOverflow[pathKey] == true) ...[
+                      IconButton(
+                        tooltip: 'Прокрутить вкладки влево',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(width: 28, height: 30),
+                        padding: EdgeInsets.zero,
+                        onPressed: tabScrollController.hasClients &&
+                                tabScrollController.position.pixels > 0
+                            ? () => _scrollTabs(pathKey, -1)
+                            : null,
+                        icon: const Icon(Icons.chevron_left, size: 19),
+                      ),
+                      IconButton(
+                        tooltip: 'Прокрутить вкладки вправо',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(width: 28, height: 30),
+                        padding: EdgeInsets.zero,
+                        onPressed: tabScrollController.hasClients &&
+                                tabScrollController.position.pixels <
+                                    tabScrollController.position.maxScrollExtent
+                            ? () => _scrollTabs(pathKey, 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_right, size: 19),
+                      ),
+                    ],
                     if (widget.onFloatPanel != null && selected == 'properties')
                       IconButton(
                         tooltip: 'Открепить в отдельное окно',
