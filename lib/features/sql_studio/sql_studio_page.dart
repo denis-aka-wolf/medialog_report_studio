@@ -187,8 +187,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   Future<void> _loadDatabases({bool force = false}) async {
     if (_hasLoadedDatabases && !force) return;
     try {
-      final currentDatabase = await widget.service.getCurrentDatabase();
-      final databases = await widget.service.getDatabases();
+      final databases = await widget.service.getExplorerOverview();
+      final currentDatabase = databases.isEmpty
+          ? ''
+          : _databaseName(databases.first);
       if (!mounted) return;
       setState(() {
         _currentDatabase = currentDatabase;
