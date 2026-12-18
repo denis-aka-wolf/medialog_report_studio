@@ -279,6 +279,127 @@ class SqlServerConnectionService {
     });
   }
 
+
+  /// Returns schemas and all user-visible object types in the active database.
+  Future<List<Map<String, dynamic>>> getDatabaseObjects({String? search}) {
+    return _runExclusive(() async {
+      final filter = search?.trim() ?? '';
+      return _executeRaw(
+        'SELECT s.name AS schema_name, o.name AS object_name, '
+        'o.type AS object_type, o.type_desc AS object_type_desc, '
+        'o.create_date, o.modify_date '
+        'FROM sys.objects o INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+        "WHERE o.is_ms_shipped = 0 AND o.type IN ('U','V','P','FN','IF','TF','TR') "
+        'AND (? = N\'\' OR o.name LIKE ? OR s.name LIKE ?) '
+        'ORDER BY s.name, o.type_desc, o.name',
+        parameters: [filter, '%$filter%', '%$filter%'],
+      );
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getSchemas() {
+    return _runExclusive(() => _executeRaw(
+      'SELECT s.name AS schema_name, s.schema_id '
+      'FROM sys.schemas s WHERE s.name NOT IN (N\'sys\', N\'INFORMATION_SCHEMA\') '
+      'ORDER BY s.name',
+    ));
+  }
+
+  Future<List<Map<String, dynamic>>> getIndexes({
+    required String schema, required String objectName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT i.name AS index_name, i.type_desc AS index_type, '
+      'i.is_primary_key, i.is_unique, i.is_disabled, '
+      'c.name AS column_name, ic.key_ordinal, ic.is_included_column '
+      'FROM sys.indexes i '
+      'INNER JOIN sys.objects o ON o.object_id = i.object_id '
+      'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+      'LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id '
+      'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
+      'WHERE s.name = ? AND o.name = ? AND i.name IS NOT NULL '
+      'ORDER BY i.name, ic.key_ordinal, ic.index_column_id',
+      parameters: [schema, objectName],
+    ));
+  }
+
+  Future<List<Map<String, dynamic>>> getConstraints({
+    required String schema, required String objectName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT kc.name AS constraint_name, kc.type_desc AS constraint_type, '
+      'c.name AS column_name '
+      'FROM sys.key_constraints kc '
+      'INNER JOIN sys.objects o ON o.object_id = kc.parent_object_id '
+      'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+      'LEFT JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id '
+      'AND ic.index_id = kc.unique_index_id AND ic.key_ordinal > 0 '
+      'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
+      'WHERE s.name = ? AND o.name = ? '
+      'UNION ALL '
+      'SELECT cc.name, N\'CHECK_CONSTRAINT\', NULL '
+      'FROM sys.check_constraints cc '
+      'INNER JOIN sys.objects o ON o.object_id = cc.parent_object_id '
+      'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+      'WHERE s.name = ? AND o.name = ? '
+      'ORDER BY constraint_type, constraint_name',
+      parameters: [schema, objectName, schema, objectName],
+    ));
+  }
+
+  Future<List<Map<String, dynamic>>> getForeignKeys({
+    required String schema, required String objectName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT fk.name AS foreign_key_name, pc.name AS column_name, '
+      'rs.name AS referenced_schema, ro.name AS referenced_object, '
+      'rc.name AS referenced_column, fk.delete_referential_action_desc, '
+      'fk.update_referential_action_desc '
+      'FROM sys.foreign_keys fk '
+      'INNER JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id '
+      'INNER JOIN sys.tables pt ON pt.object_id = fk.parent_object_id '
+      'INNER JOIN sys.schemas ps ON ps.schema_id = pt.schema_id '
+      'INNER JOIN sys.columns pc ON pc.object_id = pt.object_id AND pc.column_id = fkc.parent_column_id '
+      'INNER JOIN sys.tables ro ON ro.object_id = fk.referenced_object_id '
+      'INNER JOIN sys.schemas rs ON rs.schema_id = ro.schema_id '
+      'INNER JOIN sys.columns rc ON rc.object_id = ro.object_id AND rc.column_id = fkc.referenced_column_id '
+      'WHERE ps.name = ? AND pt.name = ? ORDER BY fk.name, fkc.constraint_column_id',
+      parameters: [schema, objectName],
+    ));
+  }
+
+  Future<List<Map<String, dynamic>>> getDependencies({
+    required String schema, required String objectName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'DECLARE @id int = OBJECT_ID(QUOTENAME(?) + N\'.\' + QUOTENAME(?)); '
+      'SELECT DISTINCT referenced_schema_name AS referenced_schema, '
+      'referenced_entity_name AS referenced_object, referenced_class_desc '
+      'FROM sys.dm_sql_referenced_entities(QUOTENAME(?) + N\'.\' + QUOTENAME(?), N\'OBJECT\') '
+      'WHERE referenced_entity_name IS NOT NULL '
+      'ORDER BY referenced_schema, referenced_object',
+      parameters: [schema, objectName, schema, objectName],
+    ));
+  }
+
+  Future<String?> getObjectDefinition({
+    required String schema, required String objectName,
+  }) {
+    return _runExclusive(() async {
+      final rows = await _executeRaw(
+        'SELECT sm.definition FROM sys.sql_modules sm '
+        'INNER JOIN sys.objects o ON o.object_id = sm.object_id '
+        'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+        'WHERE s.name = ? AND o.name = ?',
+        parameters: [schema, objectName],
+      );
+      return rows.isEmpty ? null : rows.first['definition']?.toString();
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> searchDatabaseObjects(String search) =>
+      getDatabaseObjects(search: search);
+
   Future<void> disconnect() => _runExclusive(_disconnectRaw);
 
   Future<void> _disconnectRaw() async {
