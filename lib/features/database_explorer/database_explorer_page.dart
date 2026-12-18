@@ -96,7 +96,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _metadataRefreshTimer?.cancel();
     if (!_autoMetadataRefresh) return;
     _metadataRefreshTimer = Timer.periodic(
-      Duration(seconds: _metadataIntervalSeconds.clamp(1, 86400)),
+      Duration(seconds: _metadataIntervalSeconds.clamp(1, 86400).toInt()),
       (_) {
         if (mounted && widget.isConnected && widget.isActive) _reload();
       },
@@ -247,6 +247,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     setState(() { _loading = true; _error = null; _clearSelection(); });
     try {
       final active = await widget.service.switchDatabase(name);
+      if (mounted) setState(() => _loading = false);
       await _reload(force: true);
       if (!mounted) return;
       setState(() { _database = active; });
