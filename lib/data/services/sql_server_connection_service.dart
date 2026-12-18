@@ -318,7 +318,7 @@ class SqlServerConnectionService {
         'o.type AS object_type, o.type_desc AS object_type_desc, '
         'o.create_date, o.modify_date '
         'FROM sys.all_objects o INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
-        "WHERE o.type IN ('U','S','V','P','PC','FN','IF','TF','TR','FS','FT','SN','SO') "
+        "WHERE o.type IN ('U','S','V','P','PC','FN','IF','TF','TR','FS','FT','SN','SO','AF','C','D','F','PK','UQ','IT','TT','SQ') "
         'AND (? = N\'\' OR o.name LIKE ? OR s.name LIKE ?) '
         'ORDER BY s.name, o.type_desc, o.name',
         parameters: [filter, '%$filter%', '%$filter%'],
@@ -556,7 +556,7 @@ class SqlServerConnectionService {
         'SELECT COUNT_BIG(1) AS total_rows FROM [$safeSchema].[$safeObject]$whereSql',
         parameters: parameters.isEmpty ? null : parameters,
       );
-      final total = int.tryParse(countRows.firstOrNull?['total_rows']?.toString() ?? '') ?? 0;
+      final total = int.tryParse(countRows.isEmpty ? '' : countRows.first['total_rows']?.toString() ?? '') ?? 0;
       final rows = await _executeRaw(
         'SELECT * FROM [$safeSchema].[$safeObject]$whereSql '
         'ORDER BY [${selectedSort.replaceAll(']', ']]')}] ${descending ? 'DESC' : 'ASC'} '
