@@ -453,10 +453,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(width: 28, height: 30),
                         padding: EdgeInsets.zero,
-                        onPressed: tabScrollController.hasClients &&
-                                tabScrollController.position.pixels > 0
-                            ? () => _scrollTabs(pathKey, -1)
-                            : null,
+                        onPressed: () => _scrollTabs(pathKey, -1),
                         icon: const Icon(Icons.chevron_left, size: 19),
                       ),
                       IconButton(
@@ -464,11 +461,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(width: 28, height: 30),
                         padding: EdgeInsets.zero,
-                        onPressed: tabScrollController.hasClients &&
-                                tabScrollController.position.pixels <
-                                    tabScrollController.position.maxScrollExtent
-                            ? () => _scrollTabs(pathKey, 1)
-                            : null,
+                        onPressed: () => _scrollTabs(pathKey, 1),
                         icon: const Icon(Icons.chevron_right, size: 19),
                       ),
                     ],
