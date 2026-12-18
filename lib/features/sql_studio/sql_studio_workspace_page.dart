@@ -116,7 +116,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   int _nextRequestId = 1;
   int _activeDocumentId = 0;
   int _lastExplorerRequestId = 0;
-  int _historyRevision = 0;
+  final ValueNotifier<int> _historyRevision = ValueNotifier<int>(0);
   SqlStudioRepository? _repository;
   Timer? _saveDebounce;
   Timer? _preferencesDebounce;
@@ -401,15 +401,13 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   void _handleServiceBusyChanged() {
     if (!mounted) return;
-    setState(() {
-      if (!widget.service.isBusy) {
-        for (var index = 0; index < _documents.length; index++) {
-          _documents[index] = _documents[index].copyWith(isExecuting: false);
-        }
+    if (!widget.service.isBusy) {
+      for (var index = 0; index < _documents.length; index++) {
+        _documents[index] = _documents[index].copyWith(isExecuting: false);
       }
-      _isBusy = widget.service.isBusy ||
-          _documents.any((document) => document.isExecuting);
-    });
+    }
+    _isBusy = widget.service.isBusy ||
+        _documents.any((document) => document.isExecuting);
     _refreshFloatingPanelSnapshot();
   }
 
@@ -621,7 +619,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       scrollOffset: edit.scrollOffset,
       isDirty: true,
     );
-    if (mounted) setState(() {});
     _refreshFloatingPanelSnapshot();
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 650), () {
@@ -641,7 +638,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         _documents.indexWhere((item) => item.id == documentId);
     if (latestIndex >= 0) {
       _documents[latestIndex] = _documents[latestIndex].copyWith(isDirty: false);
-      setState(() {});
     }
   }
 
@@ -660,11 +656,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   void _handleBusyChanged(int documentId, bool busy) {
     final index = _documents.indexWhere((document) => document.id == documentId);
     if (index < 0 || !mounted) return;
-    setState(() {
-      _documents[index] = _documents[index].copyWith(isExecuting: busy);
-      _isBusy = widget.service.isBusy ||
-          _documents.any((document) => document.isExecuting);
-    });
+    _documents[index] = _documents[index].copyWith(isExecuting: busy);
+    _isBusy = widget.service.isBusy ||
+        _documents.any((document) => document.isExecuting);
     _refreshFloatingPanelSnapshot();
   }
 
@@ -697,7 +691,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       }
     } finally {
       if (mounted) {
-        setState(() => _historyRevision++);
+        _historyRevision.value++;
       }
     }
   }
@@ -745,7 +739,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         _documents[currentIndex] =
             _documents[currentIndex].copyWith(isFavorite: isFavorite);
       }
-      _historyRevision++;
+      _historyRevision.value++;
     });
   }
 
@@ -907,6 +901,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     }
     _saveDebounce?.cancel();
     _preferencesDebounce?.cancel();
+    _historyRevision.dispose();
     unawaited(_flushPendingSaves());
     super.dispose();
   }
@@ -944,32 +939,35 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           for (final document in _documents) _editorPanelId(document.id): document.title,
         };
         final panels = <String, DockPanelBuilder>{
-          'queryLibrary': (context) => _StudioSectionPanel(
-            section: _section,
-            isConnected: widget.isConnected,
-            showObjectSidebar: showObjectSidebar,
-            tabsOnRight: _sectionTabsOnRight,
-            textBottomToTop: _sectionTextBottomToTop,
-            repository: _repository!,
-            activeDocument: _documents.firstWhere((d) => d.id == _activeDocumentId),
-            historyRevision: _historyRevision,
-            onOpenDocument: _openLibraryDocument,
-            onRenameDocument: _renameLibraryDocument,
-            onMoveDocument: _moveLibraryDocument,
-            onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
-            onSectionChanged: (section) {
-              setState(() => _section = section);
-              _refreshFloatingPanelSnapshot();
-              unawaited(_persistWorkspacePreferences());
-            },
-            onTabsSideChanged: (onRight) {
-              setState(() => _sectionTabsOnRight = onRight);
-              unawaited(_persistWorkspacePreferences());
-            },
-            onTextDirectionChanged: (bottomToTop) {
-              setState(() => _sectionTextBottomToTop = bottomToTop);
-              unawaited(_persistWorkspacePreferences());
-            },
+          'queryLibrary': (context) => ValueListenableBuilder<int>(
+            valueListenable: _historyRevision,
+            builder: (context, historyRevision, child) => _StudioSectionPanel(
+              section: _section,
+              isConnected: widget.isConnected,
+              showObjectSidebar: showObjectSidebar,
+              tabsOnRight: _sectionTabsOnRight,
+              textBottomToTop: _sectionTextBottomToTop,
+              repository: _repository!,
+              activeDocument: _documents.firstWhere((d) => d.id == _activeDocumentId),
+              historyRevision: historyRevision,
+              onOpenDocument: _openLibraryDocument,
+              onRenameDocument: _renameLibraryDocument,
+              onMoveDocument: _moveLibraryDocument,
+              onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
+              onSectionChanged: (section) {
+                setState(() => _section = section);
+                _refreshFloatingPanelSnapshot();
+                unawaited(_persistWorkspacePreferences());
+              },
+              onTabsSideChanged: (onRight) {
+                setState(() => _sectionTabsOnRight = onRight);
+                unawaited(_persistWorkspacePreferences());
+              },
+              onTextDirectionChanged: (bottomToTop) {
+                setState(() => _sectionTextBottomToTop = bottomToTop);
+                unawaited(_persistWorkspacePreferences());
+              },
+            ),
           ),
           'properties': (context) => _StudioPropertiesPanel(
             section: _section,
