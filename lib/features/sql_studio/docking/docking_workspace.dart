@@ -475,7 +475,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         icon: const Icon(Icons.chevron_right, size: 19),
                       ),
                     ],
-                    if (widget.onFloatPanel != null && selected == 'properties')
+                    if (widget.onFloatPanel != null &&
+                        (selected == 'properties' || selected == 'queryLibrary'))
                       IconButton(
                         tooltip: 'Открепить в отдельное окно',
                         visualDensity: VisualDensity.compact,
