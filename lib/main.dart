@@ -1542,7 +1542,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       TextEditingController(text: '5');
   final TextEditingController _directoryController = TextEditingController();
   bool _directoryChangeQueued = false;
-  String _loadedDirectory = '';
   bool _enabled = true;
   String _unit = 'minutes';
   String _mode = 'ram';
@@ -1580,7 +1579,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         _enabled = enabled != 'false';
         _mode = mode;
         _directoryController.text = dataDirectory;
-        _loadedDirectory = dataDirectory;
         if (interval % 60 == 0) {
           _unit = 'minutes';
           _intervalController.text = (interval ~/ 60).toString();
@@ -1606,8 +1604,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       if (selectedDirectory == null || !mounted) return;
       setState(() {
         _directoryController.text = selectedDirectory;
-        _directoryChangeQueued =
-            selectedDirectory != _loadedDirectory;
       });
     } catch (error) {
       if (!mounted) return;
@@ -1657,7 +1653,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       await SqlStudioDatabase.requestDataDirectoryChange(directory);
       if (!mounted) return;
       setState(() {
-        _loadedDirectory = directory;
         _directoryChangeQueued = true;
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1878,7 +1873,9 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: FilledButton.icon(
-                            onPressed: _moveDataDirectory,
+                            onPressed: _directoryChangeQueued
+                                ? null
+                                : _moveDataDirectory,
                             icon: const Icon(Icons.drive_file_move_outline),
                             label: const Text('Перенести в другой каталог'),
                           ),
