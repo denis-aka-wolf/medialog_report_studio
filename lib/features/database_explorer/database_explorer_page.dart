@@ -420,6 +420,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           databaseName: databaseName,
           rows: metadataRows,
         );
+        for (final row in metadataRows) {
+          final key = '${serverName.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${_str(row, 'schema_name').toLowerCase()}::${_str(row, 'object_name').toLowerCase()}';
+          _ramObjectDetails.remove(key);
+        }
         await Future<void>.delayed(const Duration(milliseconds: 120));
       }
     } catch (_) {
