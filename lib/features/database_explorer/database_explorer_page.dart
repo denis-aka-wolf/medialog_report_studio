@@ -1643,25 +1643,64 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     setState(() {
       _clearSelection();
       _selectedPrincipal = row;
-      _detailLoading = id != null;
+      _detailLoading = false;
       _principalPermissions = [];
       _principalPermissionsLoading = id != null;
     });
     if (id == null) return;
+    final server = widget.service.serverName;
+    final databaseName = widget.service.activeDatabaseName;
+    if (_metadataMode != 'direct' && server.isNotEmpty && databaseName.isNotEmpty) {
+      try {
+        final db = await SqlStudioDatabase.instance;
+        final repository = SqlServerMetadataRepository(db);
+        final cached = await repository.loadObjectDetails(
+          serverName: server, databaseName: databaseName,
+          schemaName: '__security', objectName: 'principal:$id',
+        );
+        if (!mounted || _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) return;
+        final permissions = cached?.details['permissions'];
+        if (permissions is List) {
+          setState(() {
+            _principalPermissions = permissions.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+            _principalPermissionsLoading = false;
+          });
+        }
+        final fresh = cached != null &&
+            DateTime.now().difference(cached.syncedAt).inSeconds < _metadataIntervalSeconds;
+        if (permissions is! List || (!fresh && _autoMetadataRefresh)) {
+          unawaited(_refreshPrincipalPermissions(id, server, databaseName));
+        }
+        return;
+      } catch (_) {
+        // Fall through to asynchronous hydration from SQL Server.
+      }
+    }
+    unawaited(_refreshPrincipalPermissions(id, server, databaseName));
+  }
+
+  Future<void> _refreshPrincipalPermissions(int id, String server, String databaseName) async {
     try {
       final permissions = await widget.service.getDatabasePrincipalPermissions(principalId: id);
       if (!mounted || _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) return;
       setState(() {
         _principalPermissions = permissions;
         _principalPermissionsLoading = false;
-        _detailLoading = false;
       });
+      if (_metadataMode != 'direct' && server.isNotEmpty && databaseName.isNotEmpty) {
+        final db = await SqlStudioDatabase.instance;
+        final repository = SqlServerMetadataRepository(db);
+        await repository.saveObjectDetails(
+          serverName: server, databaseName: databaseName,
+          schemaName: '__security', objectName: 'principal:$id',
+          details: {'permissions': permissions},
+        );
+      }
     } catch (error) {
       if (!mounted || _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) return;
       setState(() {
-        _error = 'Не удалось загрузить разрешения субъекта: $error';
+        _error = 'Не удалось обновить разрешения субъекта: $error';
         _principalPermissionsLoading = false;
-        _detailLoading = false;
       });
     }
   }
