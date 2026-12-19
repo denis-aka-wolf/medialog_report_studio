@@ -79,7 +79,7 @@ class AppBackupService {
         archive,
         'BACKUP_INFO.txt',
         'Medialog Report Studio full backup\n'
-        'Created: \${DateTime.now().toIso8601String()}\n'
+        'Created: ${DateTime.now().toIso8601String()}\n'
         'Contains a consistent SQLite snapshot and application data files.\n'
         'SQL Server passwords are not included. They remain in Windows '
         'secure storage.\n',
@@ -119,7 +119,7 @@ class AppBackupService {
       archive,
       'BACKUP_INFO.txt',
       'Medialog Report Studio SQL queries backup\n'
-      'Created: \${DateTime.now().toIso8601String()}\n'
+      'Created: ${DateTime.now().toIso8601String()}\n'
       'Contains query documents, folders, saved versions, favorites, '
       'and execution history.\n'
       'Does not contain database metadata cache, connection profiles, '
@@ -188,7 +188,7 @@ class AppBackupService {
     final storage = await AppStorage.directory;
     final staging = Directory(p.join(
       storage.path,
-      '.restore_pending_\${DateTime.now().millisecondsSinceEpoch}',
+      '.restore_pending_${DateTime.now().millisecondsSinceEpoch}',
     ));
     await staging.create(recursive: true);
     try {
@@ -214,7 +214,7 @@ class AppBackupService {
         await destination.parent.create(recursive: true);
         final content = entry.content;
         if (content is! List<int>) {
-          throw FormatException('Не удалось прочитать файл \${entry.name}.');
+          throw FormatException('Не удалось прочитать файл ${entry.name}.');
         }
         await destination.writeAsBytes(content, flush: true);
         if (normalized == 'sql_studio.sqlite') {
