@@ -641,7 +641,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
         child: Text('Для диаграммы поле Y должно содержать числовые значения.'),
       );
     }
-    final maxValue = numeric.fold<double>(0, (a, b) => b > a ? b : a);
+    final maxValue = numeric.fold<double>(0, (a, b) => b.abs() > a ? b.abs() : a);
     if (type == 'line') {
       return SizedBox(
         height: 190,
@@ -666,7 +666,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Container(
-                    height: maxValue <= 0 ? 2 : 150 * numeric[index] / maxValue,
+                    height: maxValue <= 0 ? 2 : 150 * numeric[index].abs() / maxValue,
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.primary,
                       borderRadius: const BorderRadius.vertical(
