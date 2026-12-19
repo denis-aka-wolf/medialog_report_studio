@@ -13,7 +13,7 @@ class SqlServerConnectionInfo {
     required this.databaseName,
     required this.loginName,
     required this.version,
-  });
+  },);
 
   final String serverName;
   final String databaseName;
@@ -65,7 +65,7 @@ class SqlServerConnectionService {
   Future<SqlServerConnectionInfo> connect(
     SqlServerConnectionProfile profile, {
     String? password,
-  }) {
+  },) {
     return _runExclusive(() async {
       await _disconnectRaw();
       final client = DartOdbc();
@@ -104,20 +104,20 @@ class SqlServerConnectionService {
         }
         rethrow;
       }
-    });
+    },);
   }
 
   Future<List<Map<String, dynamic>>> execute(
     String sql, {
     List<dynamic>? parameters,
-  }) {
+  },) {
     return _runExclusive(() => _executeRaw(sql, parameters: parameters));
   }
 
   Future<List<Map<String, dynamic>>> _executeRaw(
     String sql, {
     List<dynamic>? parameters,
-  }) async {
+  },) async {
     return _requireClient().execute(sql, params: parameters);
   }
 
@@ -126,7 +126,7 @@ class SqlServerConnectionService {
     List<dynamic>? parameters,
     int maxRows = 500,
     Duration timeout = const Duration(minutes: 2),
-  }) {
+  },) {
     if (maxRows < 1) {
       throw ArgumentError.value(maxRows, 'maxRows', 'Must be greater than 0.');
     }
@@ -187,7 +187,7 @@ class SqlServerConnectionService {
         elapsed: stopwatch.elapsed,
         truncated: truncated,
       );
-    });
+    },);
 
     return operation.timeout(
       timeout,
@@ -219,7 +219,7 @@ class SqlServerConnectionService {
         'SELECT CAST(SERVERPROPERTY(\'ServerName\') AS nvarchar(256)) AS server_name',
       );
       return rows.isEmpty ? '' : _stringValue(rows.first['server_name']);
-    });
+    },);
   }
 
   Future<String> getCurrentDatabase() {
@@ -227,7 +227,7 @@ class SqlServerConnectionService {
       final rows = await _executeRaw('SELECT DB_NAME() AS database_name');
       if (rows.isEmpty) return '';
       return _stringValue(rows.first['database_name']);
-    });
+    },);
   }
 
   Future<List<Map<String, dynamic>>> getDatabases() {
@@ -252,13 +252,13 @@ class SqlServerConnectionService {
       await _executeRaw('USE [$escapedName]');
       _activeDatabaseName = name;
       return name;
-    });
+    },);
   }
 
   Future<List<Map<String, dynamic>>> getTables({
     String? schema,
     String? tableName,
-  }) {
+  },) {
     return _runExclusive(() async {
       final filters = <String>[];
       final params = <dynamic>[];
@@ -282,13 +282,13 @@ class SqlServerConnectionService {
         'ORDER BY s.name, o.name',
         parameters: params.isEmpty ? null : params,
       );
-    });
+    },);
   }
 
   Future<List<Map<String, dynamic>>> getColumns({
     required String schema,
     required String table,
-  }) {
+  },) {
     return _runExclusive(
       () => _executeRaw(
         'SELECT c.name AS COLUMN_NAME, t.name AS DATA_TYPE, '
@@ -316,7 +316,7 @@ class SqlServerConnectionService {
   /// SQL Server versions/compatibility levels that do not support JSON queries.
   Future<List<Map<String, dynamic>>> getObjectMetadataBatch({
     required List<int> objectIds,
-  }) {
+  },) {
     if (objectIds.isEmpty) return Future.value(<Map<String, dynamic>>[]);
     return _runExclusive(() async {
       final placeholders = List.filled(objectIds.length, '?').join(', ');
@@ -357,15 +357,15 @@ class SqlServerConnectionService {
         String sql, {
         bool single = false,
         int parameterMultiplier = 1,
-      }) async {
+      },) async {
         final rows = await _executeRaw(sql.replaceAll('__IDS__', placeholders),
             parameters: List<dynamic>.filled(parameterMultiplier, parameters)
                 .expand((values) => values)
-                .toList());
+                .toList(),);
         final grouped = <int, List<Map<String, dynamic>>>{};
         for (final row in rows) {
           final id = int.tryParse(
-              (row['object_id'] ?? row['OBJECT_ID'] ?? '').toString());
+              (row['object_id'] ?? row['OBJECT_ID'] ?? '').toString(),);
           if (id == null || !result.containsKey(id)) continue;
           final value = Map<String, dynamic>.from(row)
             ..removeWhere((name, _) => name.toLowerCase() == 'object_id');
@@ -400,7 +400,7 @@ class SqlServerConnectionService {
               'FROM sys.columns c INNER JOIN sys.types t ON t.user_type_id = c.user_type_id '
               'LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id '
               'LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id '
-              'WHERE c.object_id IN (__IDS__) ORDER BY c.object_id, c.column_id');
+              'WHERE c.object_id IN (__IDS__) ORDER BY c.object_id, c.column_id',);
       await collect(
           'indexes',
           'SELECT i.object_id, i.name AS index_name, i.type_desc AS index_type, '
@@ -409,7 +409,7 @@ class SqlServerConnectionService {
               'FROM sys.indexes i LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id '
               'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
               'WHERE i.object_id IN (__IDS__) AND i.name IS NOT NULL '
-              'ORDER BY i.object_id, i.name, ic.key_ordinal, ic.index_column_id');
+              'ORDER BY i.object_id, i.name, ic.key_ordinal, ic.index_column_id',);
       await collect(
           'constraints',
           'SELECT kc.parent_object_id AS object_id, kc.name AS constraint_name, kc.type_desc AS constraint_type, '
@@ -427,7 +427,7 @@ class SqlServerConnectionService {
               ', col.name, dc.definition, NULL '
               'FROM sys.default_constraints dc INNER JOIN sys.columns col ON col.object_id = dc.parent_object_id AND col.column_id = dc.parent_column_id '
               'WHERE dc.parent_object_id IN (__IDS__)',
-          parameterMultiplier: 3);
+          parameterMultiplier: 3,);
       await collect(
           'foreign_keys',
           'SELECT fk.parent_object_id AS object_id, fk.name AS foreign_key_name, pc.name AS column_name, '
@@ -438,20 +438,20 @@ class SqlServerConnectionService {
               'INNER JOIN sys.objects ro ON ro.object_id = fkc.referenced_object_id '
               'INNER JOIN sys.schemas rs ON rs.schema_id = ro.schema_id '
               'INNER JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id '
-              'WHERE fk.parent_object_id IN (__IDS__) ORDER BY fk.parent_object_id, fk.name, fkc.constraint_column_id');
+              'WHERE fk.parent_object_id IN (__IDS__) ORDER BY fk.parent_object_id, fk.name, fkc.constraint_column_id',);
       await collect(
           'permissions',
           'SELECT dp.major_id AS object_id, dp.state_desc, dp.permission_name, dp.class_desc, '
               'grantee.name AS grantee_name, grantor.name AS grantor_name FROM sys.database_permissions dp '
               'INNER JOIN sys.database_principals grantee ON grantee.principal_id = dp.grantee_principal_id '
               'LEFT JOIN sys.database_principals grantor ON grantor.principal_id = dp.grantor_principal_id '
-              'WHERE dp.class = 1 AND dp.major_id IN (__IDS__) ORDER BY dp.major_id, grantee.name, dp.permission_name');
+              'WHERE dp.class = 1 AND dp.major_id IN (__IDS__) ORDER BY dp.major_id, grantee.name, dp.permission_name',);
       await collect(
           'parameters',
           'SELECT p.object_id, p.parameter_id, p.name AS parameter_name, TYPE_NAME(p.user_type_id) AS data_type, '
               'p.max_length, p.precision, p.scale, p.is_output, p.has_default_value, '
               'CONVERT(nvarchar(max), p.default_value) AS default_value FROM sys.parameters p '
-              'WHERE p.object_id IN (__IDS__) ORDER BY p.object_id, p.parameter_id');
+              'WHERE p.object_id IN (__IDS__) ORDER BY p.object_id, p.parameter_id',);
       await collect(
         'sql',
         'SELECT sm.object_id, sm.definition FROM sys.sql_modules sm WHERE sm.object_id IN (__IDS__)',
@@ -461,13 +461,13 @@ class SqlServerConnectionService {
           'triggers',
           'SELECT tr.parent_id AS object_id, tr.name AS trigger_name, tr.is_disabled, '
               'tr.is_instead_of_trigger, tr.create_date, tr.modify_date FROM sys.triggers tr '
-              'WHERE tr.parent_id IN (__IDS__) ORDER BY tr.parent_id, tr.name');
+              'WHERE tr.parent_id IN (__IDS__) ORDER BY tr.parent_id, tr.name',);
       await collect(
           'dependencies',
           'SELECT sed.referencing_id AS object_id, sed.referenced_schema_name AS referenced_schema, '
               'sed.referenced_entity_name AS referenced_object, sed.referenced_class_desc '
               'FROM sys.sql_expression_dependencies sed WHERE sed.referencing_id IN (__IDS__) '
-              'AND sed.referenced_entity_name IS NOT NULL ORDER BY sed.referencing_id, sed.referenced_schema_name, sed.referenced_entity_name');
+              'AND sed.referenced_entity_name IS NOT NULL ORDER BY sed.referencing_id, sed.referenced_schema_name, sed.referenced_entity_name',);
       await collect(
           'properties',
           'SELECT op.object_id, op.type, op.type_desc, op.create_date, op.modify_date, op.is_ms_shipped, '
@@ -488,14 +488,14 @@ class SqlServerConnectionService {
               'CONVERT(nvarchar(128), seq.minimum_value) AS minimum_value, CONVERT(nvarchar(128), seq.maximum_value) AS maximum_value, '
               'CONVERT(nvarchar(128), seq.current_value) AS current_value, seq.is_cycling, seq.is_cached, seq.cache_size '
               'FROM sys.sequences seq WHERE seq.object_id IN (__IDS__)',
-          single: true);
+          single: true,);
       await collect(
           'events',
           'SELECT te.object_id, te.type_desc AS event_type, te.event_group_type_desc '
-              'FROM sys.trigger_events te WHERE te.object_id IN (__IDS__) ORDER BY te.object_id, te.type_desc');
+              'FROM sys.trigger_events te WHERE te.object_id IN (__IDS__) ORDER BY te.object_id, te.type_desc',);
 
       return result.values.toList(growable: false);
-    });
+    },);
   }
 
   /// Returns schemas and all user-visible object types in the active database.
@@ -513,7 +513,7 @@ class SqlServerConnectionService {
         'ORDER BY s.name, o.type_desc, o.name',
         parameters: [filter, '%$filter%', '%$filter%'],
       );
-    });
+    },);
   }
 
   Future<List<Map<String, dynamic>>> getSchemas() {
@@ -529,7 +529,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getIndexes({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(
       () => _executeRaw(
         'SELECT i.name AS index_name, i.type_desc AS index_type, '
@@ -550,7 +550,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getConstraints({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(
       () => _executeRaw(
         'SELECT kc.name AS constraint_name, kc.type_desc AS constraint_type, '
@@ -577,7 +577,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getForeignKeys({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(
       () => _executeRaw(
         'SELECT fk.name AS foreign_key_name, pc.name AS column_name, '
@@ -601,7 +601,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getDependencies({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(
       () => _executeRaw(
         'DECLARE @id int = OBJECT_ID(QUOTENAME(?) + N\'.\' + QUOTENAME(?)); '
@@ -619,7 +619,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getObjectParameters({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(() => _executeRaw(
           'SELECT p.parameter_id, p.name AS parameter_name, '
           'TYPE_NAME(p.user_type_id) AS data_type, p.max_length, p.precision, '
@@ -630,14 +630,14 @@ class SqlServerConnectionService {
           'WHERE s.name = ? AND o.name = ? '
           'ORDER BY p.parameter_id',
           parameters: [schema, objectName],
-        ));
+        ),);
   }
 
   /// DML triggers attached to a table or view.
   Future<List<Map<String, dynamic>>> getTriggerEvents({
     required String schema,
     required String triggerName,
-  }) {
+  },) {
     return _runExclusive(() => _executeRaw(
           'SELECT tr.name AS trigger_name, tr.is_disabled, tr.is_instead_of_trigger, '
           'tr.parent_class_desc, OBJECT_SCHEMA_NAME(tr.parent_id) AS parent_schema, '
@@ -648,13 +648,13 @@ class SqlServerConnectionService {
           'LEFT JOIN sys.trigger_events te ON te.object_id = tr.object_id '
           'WHERE s.name = ? AND tr.name = ? ORDER BY te.type_desc',
           parameters: [schema, triggerName],
-        ));
+        ),);
   }
 
   Future<List<Map<String, dynamic>>> getObjectTriggers({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(() => _executeRaw(
           'SELECT tr.name AS trigger_name, tr.is_disabled, tr.is_instead_of_trigger, '
           'tr.create_date, tr.modify_date, OBJECTPROPERTY(tr.object_id, N\'ExecIsFirstInsertTrigger\') AS first_insert, '
@@ -667,7 +667,7 @@ class SqlServerConnectionService {
           'WHERE s.name = ? AND parent.name = ? '
           'ORDER BY tr.name',
           parameters: [schema, objectName],
-        ));
+        ),);
   }
 
   /// Effective explicit database permissions granted to or denied for principals
@@ -675,7 +675,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getObjectPermissions({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(() => _executeRaw(
           'SELECT dp.state_desc, dp.permission_name, dp.class_desc, '
           'grantee.name AS grantee_name, grantor.name AS grantor_name '
@@ -687,14 +687,14 @@ class SqlServerConnectionService {
           'WHERE s.name = ? AND o.name = ? '
           'ORDER BY grantee.name, dp.permission_name',
           parameters: [schema, objectName],
-        ));
+        ),);
   }
 
   /// General object metadata, including module options where available.
   Future<List<Map<String, dynamic>>> getObjectProperties({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(() => _executeRaw(
           'SELECT o.object_id, o.type, o.type_desc, o.create_date, o.modify_date, '
           'o.is_ms_shipped, sm.uses_ansi_nulls, sm.uses_quoted_identifier, '
@@ -705,7 +705,7 @@ class SqlServerConnectionService {
           'LEFT JOIN sys.sql_modules sm ON sm.object_id = o.object_id '
           'WHERE s.name = ? AND o.name = ?',
           parameters: [schema, objectName],
-        ));
+        ),);
   }
 
   /// A bounded preview only. Identifiers are escaped as SQL Server identifiers;
@@ -714,13 +714,13 @@ class SqlServerConnectionService {
     required String schema,
     required String objectName,
     int limit = 200,
-  }) {
+  },) {
     final safeSchema = schema.replaceAll(']', ']]');
     final safeObject = objectName.replaceAll(']', ']]');
     final safeLimit = limit.clamp(1, 500).toInt();
     return _runExclusive(() => _executeRaw(
           'SELECT TOP ($safeLimit) * FROM [$safeSchema].[$safeObject]',
-        ));
+        ),);
   }
 
   /// Returns a filtered, sorted and paginated data page. Column identifiers
@@ -733,7 +733,7 @@ class SqlServerConnectionService {
     String filter = '',
     String? sortColumn,
     bool descending = false,
-  }) {
+  },) {
     final safeSchema = schema.replaceAll(']', ']]');
     final safeObject = objectName.replaceAll(']', ']]');
     final size = pageSize.clamp(1, 200).toInt();
@@ -771,14 +771,14 @@ class SqlServerConnectionService {
         final column = entry.value.replaceAll(']', ']]');
         final direction = entry.key == 0 && descending ? 'DESC' : 'ASC';
         return '[$column] $direction';
-      }).join(', ');
+      },).join(', ');
       final parameters = <dynamic>[];
       var whereSql = '';
       final needle = filter.trim();
       if (needle.isNotEmpty) {
         final predicates = columns
             .map((column) =>
-                'TRY_CONVERT(nvarchar(max), [${column.replaceAll(']', ']]')}]) LIKE ?')
+                'TRY_CONVERT(nvarchar(max), [${column.replaceAll(']', ']]')}]) LIKE ?',)
             .toList();
         whereSql = ' WHERE (${predicates.join(' OR ')})';
         for (var index = 0; index < columns.length; index++) {
@@ -791,7 +791,7 @@ class SqlServerConnectionService {
       );
       final total = int.tryParse(countRows.isEmpty
               ? ''
-              : countRows.first['total_rows']?.toString() ?? '') ??
+              : countRows.first['total_rows']?.toString() ?? '',) ??
           0;
       final rows = await _executeRaw(
         'SELECT * FROM [$safeSchema].[$safeObject]$whereSql '
@@ -804,13 +804,13 @@ class SqlServerConnectionService {
         'total': total,
         'columns': columns
       };
-    });
+    },);
   }
 
   Future<List<String>> _getPrimaryKeyColumnsRaw({
     required String schema,
     required String objectName,
-  }) async {
+  },) async {
     final rows = await _executeRaw(
       'SELECT c.name AS column_name '
       'FROM sys.tables t '
@@ -826,7 +826,7 @@ class SqlServerConnectionService {
     );
     return rows
         .map((row) =>
-            (row['column_name'] ?? row['COLUMN_NAME'] ?? '').toString())
+            (row['column_name'] ?? row['COLUMN_NAME'] ?? '').toString(),)
         .where((name) => name.isNotEmpty)
         .toList();
   }
@@ -837,7 +837,7 @@ class SqlServerConnectionService {
   ) {
     if (primaryKeyColumns.isEmpty) {
       throw StateError(
-          'Редактирование и удаление требуют первичного ключа таблицы.');
+          'Редактирование и удаление требуют первичного ключа таблицы.',);
     }
     final suppliedColumns = keyValues.keys.toSet();
     final expectedColumns = primaryKeyColumns.toSet();
@@ -857,7 +857,7 @@ class SqlServerConnectionService {
     required String objectName,
     required Map<String, dynamic> keyValues,
     required Map<String, dynamic> values,
-  }) {
+  },) {
     if (keyValues.isEmpty || values.isEmpty) {
       throw ArgumentError('Для UPDATE нужны ключ и изменяемые значения.');
     }
@@ -877,7 +877,7 @@ class SqlServerConnectionService {
       );
       final known = knownRows
           .map((row) =>
-              (row['column_name'] ?? row['COLUMN_NAME'] ?? '').toString())
+              (row['column_name'] ?? row['COLUMN_NAME'] ?? '').toString(),)
           .where((name) => name.isNotEmpty)
           .toSet();
       if ([...keyValues.keys, ...values.keys]
@@ -900,14 +900,14 @@ class SqlServerConnectionService {
           ...primaryKeyColumns.map((name) => keyValues[name]),
         ],
       );
-    });
+    },);
   }
 
   Future<void> insertObjectRow({
     required String schema,
     required String objectName,
     required Map<String, dynamic> values,
-  }) {
+  },) {
     return _runExclusive(() async {
       final knownRows = await _executeRaw(
         'SELECT c.name AS column_name FROM sys.columns c '
@@ -921,7 +921,7 @@ class SqlServerConnectionService {
       }
       final known = knownRows
           .map((row) =>
-              (row['column_name'] ?? row['COLUMN_NAME'] ?? '').toString())
+              (row['column_name'] ?? row['COLUMN_NAME'] ?? '').toString(),)
           .where((name) => name.isNotEmpty)
           .toSet();
       if (values.keys.any((name) => !known.contains(name))) {
@@ -941,14 +941,14 @@ class SqlServerConnectionService {
         'INSERT INTO $target ($names) VALUES ($marks)',
         parameters: values.values.toList(),
       );
-    });
+    },);
   }
 
   Future<void> deleteObjectRow({
     required String schema,
     required String objectName,
     required Map<String, dynamic> keyValues,
-  }) {
+  },) {
     if (keyValues.isEmpty) {
       throw ArgumentError('Для DELETE необходим первичный ключ.');
     }
@@ -968,7 +968,7 @@ class SqlServerConnectionService {
         'DELETE FROM $target WHERE $whereSql',
         parameters: primaryKeyColumns.map((name) => keyValues[name]).toList(),
       );
-    });
+    },);
   }
 
   Future<void> executeDdl(String sql) async {
@@ -976,7 +976,7 @@ class SqlServerConnectionService {
       throw ArgumentError.value(sql, 'sql', 'SQL is empty.');
     await _runExclusive(() async {
       await _executeRaw(sql);
-    });
+    },);
   }
 
   Future<List<Map<String, dynamic>>> getDatabasePrincipals() {
@@ -988,12 +988,12 @@ class SqlServerConnectionService {
           'LEFT JOIN sys.database_principals rolep ON rolep.principal_id = drm.role_principal_id '
           'WHERE dp.principal_id > 4 AND dp.type IN (\'S\',\'U\',\'G\',\'R\',\'E\',\'X\') '
           'ORDER BY dp.type_desc, dp.name, rolep.name',
-        ));
+        ),);
   }
 
   Future<List<Map<String, dynamic>>> getDatabasePrincipalPermissions({
     required int principalId,
-  }) {
+  },) {
     return _runExclusive(() => _executeRaw(
           'SELECT dp.state_desc, dp.permission_name, dp.class_desc, '
           'CASE WHEN dp.class = 0 THEN DB_NAME() '
@@ -1005,7 +1005,7 @@ class SqlServerConnectionService {
           'WHERE dp.grantee_principal_id = ? '
           'ORDER BY dp.class_desc, dp.permission_name',
           parameters: [principalId],
-        ));
+        ),);
   }
 
   Future<List<Map<String, dynamic>>> getUserDefinedTypes() {
@@ -1015,25 +1015,25 @@ class SqlServerConnectionService {
           'TYPE_NAME(t.system_type_id) AS base_type, t.max_length, t.precision, t.scale '
           'FROM sys.types t WHERE t.is_user_defined = 1 '
           'ORDER BY SCHEMA_NAME(t.schema_id), t.name',
-        ));
+        ),);
   }
 
   Future<List<Map<String, dynamic>>> getSynonymDetails({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(() => _executeRaw(
           'SELECT sy.name AS synonym_name, sy.base_object_name '
           'FROM sys.synonyms sy INNER JOIN sys.schemas s ON s.schema_id = sy.schema_id '
           'WHERE s.name = ? AND sy.name = ?',
           parameters: [schema, objectName],
-        ));
+        ),);
   }
 
   Future<List<Map<String, dynamic>>> getSequenceDetails({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(() => _executeRaw(
           'SELECT seq.name AS sequence_name, TYPE_NAME(seq.user_type_id) AS data_type, '
           'seq.start_value, seq.increment, seq.minimum_value, seq.maximum_value, '
@@ -1041,13 +1041,13 @@ class SqlServerConnectionService {
           'FROM sys.sequences seq INNER JOIN sys.schemas s ON s.schema_id = seq.schema_id '
           'WHERE s.name = ? AND seq.name = ?',
           parameters: [schema, objectName],
-        ));
+        ),);
   }
 
   Future<String?> getObjectDefinition({
     required String schema,
     required String objectName,
-  }) {
+  },) {
     return _runExclusive(() async {
       final rows = await _executeRaw(
         'SELECT sm.definition FROM sys.sql_modules sm '
@@ -1057,7 +1057,7 @@ class SqlServerConnectionService {
         parameters: [schema, objectName],
       );
       return rows.isEmpty ? null : rows.first['definition']?.toString();
-    });
+    },);
   }
 
   Future<List<Map<String, dynamic>>> searchDatabaseObjects(String search) =>
