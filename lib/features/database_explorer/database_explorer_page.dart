@@ -172,14 +172,30 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            const Expanded(child: Text('Описание', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12))),
-            TextButton.icon(
-              onPressed: onEdit,
-              icon: Icon(hasDescription ? Icons.edit_outlined : Icons.add_comment_outlined, size: 15),
-              label: Text(hasDescription ? 'Изменить' : (suggestion == null ? 'Добавить' : 'Предложить')),
-            ),
-          ]),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Описание',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: onEdit,
+                icon: Icon(
+                  hasDescription
+                      ? Icons.edit_outlined
+                      : Icons.add_comment_outlined,
+                  size: 15,
+                ),
+                label: Text(
+                  hasDescription
+                      ? 'Изменить'
+                      : (suggestion == null ? 'Добавить' : 'Предложить'),
+                ),
+              ),
+            ],
+          ),
           if (hasDescription)
             SelectableText(current, style: const TextStyle(fontSize: 12))
           else
