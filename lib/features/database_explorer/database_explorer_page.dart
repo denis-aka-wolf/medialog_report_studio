@@ -1275,13 +1275,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       childrenPadding: const EdgeInsets.only(left: 14),
       leading: Icon(icon, size: 17),
       title: Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-      trailing: Text('$count', style: Theme.of(context).textTheme.labelSmall),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text('$count', style: Theme.of(context).textTheme.labelSmall),
+        const SizedBox(width: 4),
+        const Icon(Icons.expand_more, size: 16),
+      ]),
       onExpansionChanged: (expanded) { if (expanded) onExpand?.call(); },
       children: children,
     );
   }
 
-  Widget _buildSchemaTree(List<Map<String, dynamic>> objects, ThemeData theme) {
+  Widget _buildSchemaTree(List<Map<String, dynamic>> objects, ThemeData theme, {bool embedded = false}) {
     final groups = _groupObjectsBySchema(objects);
     final schemas = <String>{...groups.keys};
     if (_userDefinedTypes.isNotEmpty) {
@@ -1365,8 +1369,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ],
       ),
     ];
-    return ListView(
-      children: [
+    final treeChildren = <Widget>[
         ...schemaTiles,
         _catalogGroup(
           title: 'Безопасность',
@@ -1375,8 +1378,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           onExpand: () => _loadCatalogExtras(principals: true),
           children: securityChildren,
         ),
-      ],
-    );
+      ];
+    return embedded
+        ? Column(mainAxisSize: MainAxisSize.min, children: treeChildren)
+        : ListView(children: treeChildren);
   }
 
   Widget _userTypeTile(Map<String, dynamic> row) {
@@ -1481,6 +1486,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       selectedTileColor: theme.colorScheme.primaryContainer,
       leading: Icon(icon, size: 17),
       title: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+      subtitle: Text(_str(row, 'is_ms_shipped') == '1' || _str(row, 'is_ms_shipped').toLowerCase() == 'true' ? 'Системный объект · $schema' : 'Схема: $schema', style: const TextStyle(fontSize: 9)),
       trailing: PopupMenuButton<String>(
         tooltip: 'Действия',
         onSelected: (action) {
@@ -2219,7 +2225,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                   )
                 else
-                  _buildSchemaTree(objects, theme),
+                  _buildSchemaTree(objects, theme, embedded: true),
                 if (_object != null) ...[
                   const Divider(height: 1),
                   Padding(
