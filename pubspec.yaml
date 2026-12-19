@@ -24,6 +24,7 @@ dependencies:
   drift: 2.28.1
   sqlite3_flutter_libs: ^0.5.42
   path: ^1.9.1
+  file_picker: ^8.1.7
 
 dev_dependencies:
   flutter_test:
