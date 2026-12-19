@@ -1418,6 +1418,8 @@ class _MetadataCacheSettings extends StatefulWidget {
 class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
   final TextEditingController _intervalController =
       TextEditingController(text: '5');
+  final TextEditingController _directoryController = TextEditingController();
+  bool _directoryChangeQueued = false;
   bool _enabled = true;
   String _unit = 'minutes';
   String _mode = 'ram';
@@ -1432,6 +1434,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
   @override
   void dispose() {
     _intervalController.dispose();
+    _directoryController.dispose();
     super.dispose();
   }
 
@@ -1448,10 +1451,12 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
           ) ??
           300;
       final mode = await repository.loadSetting('cache_mode') ?? 'ram';
+      final dataDirectory = await SqlStudioDatabase.configuredDataDirectory();
       if (!mounted) return;
       setState(() {
         _enabled = enabled != 'false';
         _mode = mode;
+        _directoryController.text = dataDirectory;
         if (interval % 60 == 0) {
           _unit = 'minutes';
           _intervalController.text = (interval ~/ 60).toString();
@@ -1467,7 +1472,13 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
   }
 
   Future<void> _save() async {
-    final value = int.tryParse(_intervalController.text.trim()) ?? 5;
+    final value = int.tryParse(_intervalController.text.trim());
+    if (value == null || value < 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Укажите корректный интервал больше нуля.')),
+      );
+      return;
+    }
     final seconds = (value * (_unit == 'minutes' ? 60 : 1)).clamp(1, 86400);
     try {
       final repository = await _repository();
@@ -1485,6 +1496,27 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
           ),
         );
       }
+    }
+  }
+
+  Future<void> _queueDirectoryChange() async {
+    final path = _directoryController.text.trim();
+    if (path.isEmpty) return;
+    try {
+      await SqlStudioDatabase.requestDataDirectoryChange(path);
+      if (!mounted) return;
+      setState(() => _directoryChangeQueued = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Путь сохранён. Перезапустите приложение, чтобы перенести хранилище.'),
+          duration: Duration(seconds: 6),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось изменить путь хранилища: $error')),
+      );
     }
   }
 
@@ -1541,7 +1573,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                               border: OutlineInputBorder(),
                             ),
                             onSubmitted: (_) => _save(),
-                            onEditingComplete: _save,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -1605,6 +1636,60 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: _save,
+                        icon: const Icon(Icons.save_outlined, size: 18),
+                        label: const Text('Сохранить настройки'),
+                      ),
+                    ),
+                    const Divider(height: 28),
+                    const Text(
+                      'Хранилище данных',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Папка для базы SQLite, библиотеки запросов, истории и локальных метаданных. Изменение применяется после перезапуска.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _directoryController,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              labelText: 'Путь к папке данных',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: _queueDirectoryChange,
+                          icon: const Icon(Icons.folder_outlined, size: 18),
+                          label: const Text('Изменить'),
+                        ),
+                      ],
+                    ),
+                    if (_directoryChangeQueued)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Новый путь будет применён при следующем запуске.',
+                          style: TextStyle(
+                            color: scheme.primary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
         ),
