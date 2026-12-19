@@ -834,22 +834,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           databaseName: databaseName,
         );
         if (cachedSnapshot != null) {
-          final liveByKey = <String, Map<String, dynamic>>{
-            for (final row in objects)
-              '${_str(row, 'schema_name').toLowerCase()}::'
-                  '${_str(row, 'object_name').toLowerCase()}': row,
-          };
-          final refreshedObjects = cachedSnapshot.objects.map((cachedRow) {
-            final key = '${_str(cachedRow, 'schema_name').toLowerCase()}::'
-                '${_str(cachedRow, 'object_name').toLowerCase()}';
-            final live = liveByKey[key];
-            if (live == null) return Map<String, dynamic>.from(cachedRow);
-            return <String, dynamic>{
-              ...cachedRow,
-              'description': _str(live, 'description'),
-              'base_object_name': _str(live, 'base_object_name'),
-            };
-          }).toList();
+          // getDatabaseObjects already returned the complete live catalog,
+          // including current MS_Description values. Refresh the snapshot from
+          // that result so stale cached descriptions cannot mask SQL Server.
+          final refreshedObjects = objects;
           final refreshedSnapshot = SqlMetadataSnapshot(
             serverName: cachedSnapshot.serverName,
             databaseName: cachedSnapshot.databaseName,
