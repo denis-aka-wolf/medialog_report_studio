@@ -47,7 +47,7 @@ class SqlFormatter {
       trimSpaces();
       final current = output.toString();
       if (current.isNotEmpty && !current.endsWith('\n')) output.write('\n');
-      output.write('    ' * (parenDepth < 0 ? 0 : parenDepth));
+      output.write(List.filled(parenDepth, '    ').join());
     }
 
     while (index < source.length) {
