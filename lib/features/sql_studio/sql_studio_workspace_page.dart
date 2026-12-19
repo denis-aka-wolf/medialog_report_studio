@@ -1565,6 +1565,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   bool _loading = true;
   String? _loadError;
   String _search = '';
+  final TextEditingController _searchController = TextEditingController();
   String _queryView = 'all';
   String _historyView = 'all';
   Timer? _searchDebounce;
@@ -1605,6 +1606,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _searchController.dispose();
     _reloadGeneration++;
     widget.historyRevision.removeListener(_handleHistoryRevisionChanged);
     super.dispose();
@@ -1852,14 +1854,31 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
       child: SizedBox(
         height: 36,
         child: TextField(
+          controller: _searchController,
           onChanged: (value) {
             _search = value;
+            setState(() {});
             _searchDebounce?.cancel();
             _searchDebounce = Timer(const Duration(milliseconds: 250), _reload);
           },
           decoration: InputDecoration(
             hintText: 'Поиск запросов...',
             prefixIcon: const Icon(Icons.search, size: 17),
+            suffixIcon: _search.isNotEmpty
+                ? IconButton(
+                    tooltip: 'Очистить поиск',
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 16,
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      _searchController.clear();
+                      _searchDebounce?.cancel();
+                      setState(() => _search = '');
+                      _reload();
+                    },
+                    icon: const Icon(Icons.close),
+                  )
+                : null,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(vertical: 8),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(7)),
