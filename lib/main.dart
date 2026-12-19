@@ -352,9 +352,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
             child: Row(
               children: [
                 SizedBox(
-                  width: 112,
+                  width: 148,
                   child: NavigationRail(
-                    minWidth: 112,
+                    minWidth: 148,
                     selectedIndex: _section == StudioSection.settings
                         ? null
                         : StudioSection.values
@@ -380,7 +380,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                             icon: Icon(section.icon),
                             selectedIcon: Icon(section.icon),
                             label: SizedBox(
-                              width: 96,
+                              width: 132,
                               child: Text(
                                 section.title,
                                 maxLines: 2,
