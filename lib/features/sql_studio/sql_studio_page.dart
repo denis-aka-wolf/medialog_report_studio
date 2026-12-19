@@ -113,7 +113,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   double _editorScrollOffset = 0;
   bool _restoredEditorScroll = false;
   bool _hasLoadedDatabases = false;
-  bool _busyRefreshScheduled = false;
   bool _databaseLoadScheduled = false;
   bool _forceDatabaseLoadScheduled = false;
   double _resultsPaneRatio = 0.38;
@@ -132,7 +131,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     );
     _editorScrollOffset = widget.initialScrollOffset;
     _sqlController.addListener(_notifyDocumentChanged);
-    widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     if (widget.isConnected && widget.isActive) _scheduleDatabaseLoad();
   }
 
@@ -147,16 +145,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       if (mounted && widget.isConnected && widget.isActive) {
         unawaited(_loadDatabases(force: shouldForce));
       }
-    });
-  }
-
-  void _handleServiceBusyChanged() {
-    if (!mounted || !widget.isActive || _busyRefreshScheduled) return;
-    _busyRefreshScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _busyRefreshScheduled = false;
-      if (!mounted || !widget.isActive) return;
-      setState(() {});
     });
   }
 
@@ -209,7 +197,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       return;
     }
 
-    widget.onBusyChanged?.call(true);
     setState(() {
       _isChangingDatabase = true;
       _error = null;
@@ -227,7 +214,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     } finally {
       if (mounted) {
         setState(() => _isChangingDatabase = false);
-        widget.onBusyChanged?.call(widget.service.isBusy);
       }
     }
   }
@@ -236,9 +222,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   void didUpdateWidget(covariant SqlStudioPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.service != widget.service) {
-      oldWidget.service.busyListenable
-          .removeListener(_handleServiceBusyChanged);
-      widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     }
     if (widget.isConnected &&
         widget.isActive &&
@@ -282,14 +265,13 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
   @override
   void dispose() {
-    widget.service.busyListenable.removeListener(_handleServiceBusyChanged);
     _sqlController.removeListener(_notifyDocumentChanged);
     _sqlController.dispose();
     super.dispose();
   }
 
   Future<void> _execute() async {
-    if (!widget.isConnected || _isExecuting || widget.service.isBusy) return;
+    if (!widget.isConnected || _isExecuting) return;
 
     final sql = _sqlController.text.trim();
     if (sql.isEmpty) {
@@ -344,7 +326,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       }
       if (mounted) {
         setState(() => _isExecuting = false);
-        widget.onBusyChanged?.call(widget.service.isBusy);
+        widget.onBusyChanged?.call(false);
       }
     }
   }
@@ -500,7 +482,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       FilledButton.icon(
                         onPressed: !widget.isConnected ||
                                 _isExecuting ||
-                                widget.service.isBusy
                             ? null
                             : _execute,
                         icon: _isExecuting
@@ -527,7 +508,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                         ),
                         onPressed: !widget.isConnected ||
                                 _isExecuting ||
-                                widget.service.isBusy
                             ? null
                             : _execute,
                         icon: _isExecuting
@@ -709,7 +689,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                 controller: _sqlController,
                 enabled: widget.isConnected &&
                     !_isExecuting &&
-                    !widget.service.isBusy,
+                    
                 expands: true,
                 minLines: null,
                 maxLines: null,
