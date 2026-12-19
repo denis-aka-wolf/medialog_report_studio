@@ -1797,8 +1797,8 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       final filePath = await FilePicker.platform.saveFile(
         dialogTitle: 'Сохранить резервную копию',
         fileName: queriesOnly
-            ? 'Medialog_Queries_$stamp.zip'
-            : 'Medialog_Full_Backup_$stamp.zip',
+            ? 'Medialog_Report_Studio_Queries_$stamp.zip'
+            : 'Medialog_Report_Studio_Full_Backup_$stamp.zip',
         type: FileType.custom,
         allowedExtensions: ['zip'],
       );
