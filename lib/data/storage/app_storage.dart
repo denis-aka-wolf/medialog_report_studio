@@ -1,0 +1,194 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Owns the application's movable, user-visible data directory.
+///
+/// SharedPreferences is retained only as a small bootstrap store for the
+/// selected directory and pending-migration marker. Application preferences
+/// are stored in app_settings.json inside the movable directory.
+class AppStorage {
+  AppStorage._();
+
+  static const _directoryKey = 'app_data_directory';
+  static const _pendingKey = 'app_data_directory_pending';
+  static const _sourceKey = 'app_data_directory_source';
+  static const _settingsFileName = 'app_settings.json';
+
+  static Future<String> defaultDirectory() async {
+    return (await getApplicationSupportDirectory()).path;
+  }
+
+  static Future<String> directoryPath() async {
+    final preferences = await SharedPreferences.getInstance();
+    final configured = preferences.getString(_directoryKey)?.trim();
+    return configured == null || configured.isEmpty
+        ? defaultDirectory()
+        : p.normalize(configured);
+  }
+
+  static Future<Directory> get directory async =>
+      Directory(await directoryPath());
+
+  static Future<String?> readString(
+    String key, {
+    String? legacySharedPreferenceKey,
+  }) async {
+    final file = File(p.join(await directoryPath(), _settingsFileName));
+    if (await file.exists()) {
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is Map<String, dynamic> && decoded[key] is String) {
+        return decoded[key] as String;
+      }
+    }
+
+    if (legacySharedPreferenceKey == null) return null;
+    final preferences = await SharedPreferences.getInstance();
+    final legacyValue = preferences.getString(legacySharedPreferenceKey);
+    if (legacyValue != null) {
+      await writeString(key, legacyValue);
+    }
+    return legacyValue;
+  }
+
+  static Future<void> writeString(String key, String value) async {
+    final directory = await AppStorage.directory;
+    await directory.create(recursive: true);
+    final file = File(p.join(directory.path, _settingsFileName));
+    final values = <String, dynamic>{};
+    if (await file.exists()) {
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is Map<String, dynamic>) values.addAll(decoded);
+    }
+    values[key] = value;
+    final temporary = File('${file.path}.tmp');
+    await temporary.writeAsString(jsonEncode(values), flush: true);
+    if (await file.exists()) {
+      await file.delete();
+    }
+    await temporary.rename(file.path);
+  }
+
+  static Future<void> requestDirectoryMigration(String requestedPath) async {
+    final normalized = p.normalize(requestedPath.trim());
+    if (normalized.isEmpty || !p.isAbsolute(normalized)) {
+      throw ArgumentError('Укажите абсолютный путь к каталогу.');
+    }
+
+    final currentPath = await directoryPath();
+    if (p.equals(currentPath, normalized)) {
+      throw ArgumentError('Выбран текущий каталог данных.');
+    }
+    if (p.isWithin(currentPath, normalized)) {
+      throw ArgumentError(
+        'Нельзя переносить хранилище во вложенный каталог текущего хранилища.',
+      );
+    }
+
+    final target = Directory(normalized);
+    await target.create(recursive: true);
+    final knownFiles = [
+      'sql_studio.sqlite',
+      'connection_profiles.json',
+      _settingsFileName,
+    ];
+    for (final name in knownFiles) {
+      if (await File(p.join(target.path, name)).exists()) {
+        throw ArgumentError(
+          'В выбранном каталоге уже есть файл $name. Выберите пустой каталог.',
+        );
+      }
+    }
+
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_sourceKey, currentPath);
+    await preferences.setString(_directoryKey, normalized);
+    await preferences.setBool(_pendingKey, true);
+  }
+
+  /// Completes the copy before any database connection is opened.
+  /// Source files are retained as a safety copy.
+  static Future<void> completePendingMigration() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (preferences.getBool(_pendingKey) != true) return;
+
+    final destinationPath = await directoryPath();
+    final destination = Directory(destinationPath);
+    await destination.create(recursive: true);
+    final support = await getApplicationSupportDirectory();
+    final sourcePath = preferences.getString(_sourceKey) ?? support.path;
+
+    await _copyDirectoryContents(
+      support,
+      destination,
+      skipLegacyDatabaseFolder: true,
+    );
+    final source = Directory(sourcePath);
+    if (p.normalize(source.path) != p.normalize(support.path)) {
+      await _copyDirectoryContents(source, destination);
+    }
+
+    final databaseCandidates = [
+      File(p.join(sourcePath, 'sql_studio.sqlite')),
+      File(p.join(support.path, 'data', 'sql_studio.sqlite')),
+    ];
+    File? sourceDatabase;
+    for (final candidate in databaseCandidates) {
+      if (await candidate.exists()) {
+        sourceDatabase = candidate;
+        break;
+      }
+    }
+    if (sourceDatabase != null) {
+      final targetDatabase =
+          File(p.join(destination.path, 'sql_studio.sqlite'));
+      if (!await targetDatabase.exists()) {
+        await sourceDatabase.copy(targetDatabase.path);
+        for (final suffix in ['-wal', '-shm']) {
+          final sidecar = File('${sourceDatabase.path}$suffix');
+          if (await sidecar.exists()) {
+            await sidecar.copy('${targetDatabase.path}$suffix');
+          }
+        }
+      }
+    }
+
+    await preferences.setBool(_pendingKey, false);
+    await preferences.remove(_sourceKey);
+  }
+
+  static Future<void> _copyDirectoryContents(
+    Directory source,
+    Directory destination, {
+    bool skipLegacyDatabaseFolder = false,
+  }) async {
+    if (!await source.exists()) return;
+    await for (final entity in source.list(followLinks: false)) {
+      if (skipLegacyDatabaseFolder &&
+          entity is Directory &&
+          p.basename(entity.path) == 'data') {
+        continue;
+      }
+      if (entity is File && p.basename(entity.path) == 'sql_studio.sqlite.write.lock') {
+        continue;
+      }
+      final relative = p.relative(entity.path, from: source.path);
+      final targetPath = p.join(destination.path, relative);
+      if (entity is Directory) {
+        await _copyDirectoryContents(
+          entity,
+          Directory(targetPath),
+        );
+      } else if (entity is File) {
+        final target = File(targetPath);
+        if (!await target.exists()) {
+          await target.parent.create(recursive: true);
+          await entity.copy(target.path);
+        }
+      }
+    }
+  }
+}
