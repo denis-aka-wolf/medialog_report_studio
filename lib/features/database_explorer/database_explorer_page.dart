@@ -399,7 +399,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final db = await SqlStudioDatabase.instance;
       final repository = SqlServerMetadataRepository(db);
       final newerThan = force
-          ? DateTime.fromMillisecondsSinceEpoch(0)
+          ? DateTime.now().add(const Duration(days: 1))
           : _autoMetadataRefresh
               ? DateTime.now().subtract(Duration(seconds: _metadataIntervalSeconds))
               : DateTime.fromMillisecondsSinceEpoch(0);
