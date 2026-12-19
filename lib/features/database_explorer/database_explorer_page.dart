@@ -1568,7 +1568,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _ => Icons.folder_outlined,
   };
 
-  Widget _buildSchemaTree(List<Map<String, dynamic>> objects, ThemeData theme) {
+  Widget _buildSchemaTree(ThemeData theme) {
     final groups = _objectCategoriesBySchema;
     final schemas = <String>{...groups.keys};
     if (_userDefinedTypes.isNotEmpty) {
@@ -2507,7 +2507,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                             ),
                             Expanded(child: _loading && objects.isEmpty
                               ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-                              : _buildSchemaTree(objects, theme)),
+                              : _buildSchemaTree(theme)),
                           ],
                         ),
                       ) : const SizedBox.shrink(),
