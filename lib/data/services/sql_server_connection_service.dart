@@ -352,8 +352,12 @@ class SqlServerConnectionService {
       }
       if (result.isEmpty) return <Map<String, dynamic>>[];
 
-      Future<void> collect(String key, String sql,
-          {bool single = false, int parameterMultiplier = 1}) async {
+      Future<void> collect(
+        String key,
+        String sql, {
+        bool single = false,
+        int parameterMultiplier = 1,
+      }) async {
         final rows = await _executeRaw(sql.replaceAll('__IDS__', placeholders),
             parameters: List<dynamic>.filled(parameterMultiplier, parameters)
                 .expand((values) => values)
@@ -448,9 +452,11 @@ class SqlServerConnectionService {
               'p.max_length, p.precision, p.scale, p.is_output, p.has_default_value, '
               'CONVERT(nvarchar(max), p.default_value) AS default_value FROM sys.parameters p '
               'WHERE p.object_id IN (__IDS__) ORDER BY p.object_id, p.parameter_id');
-      await collect('sql',
-          'SELECT sm.object_id, sm.definition FROM sys.sql_modules sm WHERE sm.object_id IN (__IDS__)',
-          single: true);
+      await collect(
+        'sql',
+        'SELECT sm.object_id, sm.definition FROM sys.sql_modules sm WHERE sm.object_id IN (__IDS__)',
+        single: true,
+      );
       await collect(
           'triggers',
           'SELECT tr.parent_id AS object_id, tr.name AS trigger_name, tr.is_disabled, '
@@ -468,10 +474,13 @@ class SqlServerConnectionService {
               'sm.uses_ansi_nulls, sm.uses_quoted_identifier, sm.is_schema_bound, sm.execute_as_principal_id, '
               'USER_NAME(sm.execute_as_principal_id) AS execute_as_user FROM sys.objects op '
               'LEFT JOIN sys.sql_modules sm ON sm.object_id = op.object_id WHERE op.object_id IN (__IDS__)',
-          single: true);
-      await collect('synonym',
-          'SELECT sy.object_id, sy.base_object_name FROM sys.synonyms sy WHERE sy.object_id IN (__IDS__)',
-          single: true);
+          single: true,
+      );
+      await collect(
+        'synonym',
+        'SELECT sy.object_id, sy.base_object_name FROM sys.synonyms sy WHERE sy.object_id IN (__IDS__)',
+        single: true,
+      );
       await collect(
           'sequence',
           'SELECT seq.object_id, seq.name AS sequence_name, TYPE_NAME(seq.user_type_id) AS data_type, '
