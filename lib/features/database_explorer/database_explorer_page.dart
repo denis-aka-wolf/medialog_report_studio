@@ -376,6 +376,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _lastMetadataSync = snapshot.syncedAt;
         _clearSelection();
       },);
+      _notifyPropertiesChanged();
       if (_metadataMode != 'direct') {
         unawaited(_hydrateMissingObjectMetadata(force: force));
       }
@@ -425,6 +426,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _catalogPrincipalsLoading = false;
       _catalogTypesLoading = false;
     },);
+    _notifyPropertiesChanged();
     try {
       final active = await widget.service.switchDatabase(name);
       if (!mounted) return;
@@ -807,6 +809,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         }
         _extendedDetailsLoaded = true;
       },);
+      _notifyPropertiesChanged();
     } catch (error) {
       if (mounted && _object == name && _schema == schema) {
         setState(() => _error =
@@ -1912,6 +1915,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _dependencies = values[3];
         _extendedDetailsLoaded = true;
       },);
+      _notifyPropertiesChanged();
       if (_metadataMode != 'direct' &&
           widget.service.serverName.isNotEmpty &&
           widget.service.activeDatabaseName.isNotEmpty) {
@@ -3392,7 +3396,6 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final theme = Theme.of(context);
     final databaseQuery = _databaseSearch.toLowerCase();
     final objectQuery = _objectSearch.toLowerCase();
-    final detailQuery = _detailSearch.toLowerCase();
     final databases = _databases
         .where(
           (row) =>
@@ -3416,7 +3419,6 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             theme,
             databases,
             objects,
-            detailQuery,
           );
         }
         return Padding(
@@ -3629,7 +3631,6 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     ThemeData theme,
     List<Map<String, dynamic>> databases,
     List<Map<String, dynamic>> objects,
-    String detailQuery,
   ) {
     final activeDatabase =
         databases.any((row) => _str(row, 'name') == _database)
