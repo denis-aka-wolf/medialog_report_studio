@@ -2479,7 +2479,7 @@ class _StudioPropertiesPanel extends StatelessWidget {
                     valueListenable: databaseExplorerPropertiesRevision,
                     builder: (context, revision, _) {
                       final explorer = databaseExplorerKey.currentState;
-                      return explorer?.buildPropertiesContent() ??
+                      return explorer?.buildPropertiesContent(context) ??
                           const Center(
                             child: Text('Выберите объект в каталоге.'),
                           );
