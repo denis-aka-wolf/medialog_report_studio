@@ -527,25 +527,20 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               details.containsKey('dependencies');
         });
       }
-      final hasCore = details.containsKey('columns') && details.containsKey('properties');
+      const requiredKeys = [
+        'columns', 'indexes', 'constraints', 'foreignKeys', 'permissions',
+        'parameters', 'triggers', 'dependencies', 'events', 'properties',
+      ];
+      final hasCompleteDetails = requiredKeys.every(details.containsKey);
       final isFresh = cached != null &&
           DateTime.now().difference(cached.syncedAt).inSeconds < _metadataIntervalSeconds;
-      if (!hasCore || (!isFresh && _autoMetadataRefresh)) {
-        unawaited(_refreshObjectCoreDetails(schema, name, type));
-      }
-      final hasExtended = details.containsKey('indexes') &&
-          details.containsKey('constraints') &&
-          details.containsKey('foreignKeys') &&
-          details.containsKey('dependencies');
-      if (hasExtended && !isFresh && _autoMetadataRefresh) {
-        unawaited(_loadExtendedDetails(force: true));
-      }
-      // Warm less frequently used tabs in the background. The active workspace
-      // stays responsive and the next visit can read the complete local record.
-      if (!details.containsKey('permissions') ||
-          !details.containsKey('parameters') ||
-          !details.containsKey('sql')) {
-        unawaited(_warmObjectAuxiliaryDetails(schema, name, type));
+      final objectId = int.tryParse(_str(row, 'object_id'));
+      if (!hasCompleteDetails || (!isFresh && _autoMetadataRefresh)) {
+        if (objectId != null) {
+          unawaited(_refreshSingleObjectMetadata(objectId, schema, name));
+        } else {
+          unawaited(_refreshObjectCoreDetails(schema, name, type));
+        }
       }
     } catch (_) {
       // SQLite is an acceleration layer, not a reason to block the explorer.
@@ -588,86 +583,67 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
-  Future<void> _warmObjectAuxiliaryDetails(String schema, String name, String type) async {
+  Future<void> _refreshSingleObjectMetadata(int objectId, String schema, String name) async {
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
-    if (_metadataMode == 'direct' || server.isEmpty || databaseName.isEmpty) return;
     try {
+      final rows = await widget.service.getObjectMetadataBatch(objectIds: [objectId]);
+      if (rows.isEmpty) return;
       final db = await SqlStudioDatabase.instance;
       final repository = SqlServerMetadataRepository(db);
-      final cached = await repository.loadObjectDetails(
-        serverName: server, databaseName: databaseName,
-        schemaName: schema, objectName: name,
+      await repository.saveObjectDetailsBatch(
+        serverName: server,
+        databaseName: databaseName,
+        rows: rows,
       );
-      final details = Map<String, dynamic>.from(cached?.details ?? {});
-      final tabs = <String, Future<List<Map<String, dynamic>>> Function()>{
-        if (_isTabularType(type)) 'indexes': () => widget.service.getIndexes(schema: schema, objectName: name),
-        if (_isTabularType(type)) 'constraints': () => widget.service.getConstraints(schema: schema, objectName: name),
-        if (_isTabularType(type)) 'foreignKeys': () => widget.service.getForeignKeys(schema: schema, objectName: name),
-        if (_isTabularType(type)) 'dependencies': () => widget.service.getDependencies(schema: schema, objectName: name),
-        'permissions': () => widget.service.getObjectPermissions(schema: schema, objectName: name),
-        if (_isModuleType(type)) 'parameters': () => widget.service.getObjectParameters(schema: schema, objectName: name),
-        if (type == 'SYNONYM') 'synonym': () => widget.service.getSynonymDetails(schema: schema, objectName: name),
-        if (type == 'SEQUENCE_OBJECT') 'sequence': () => widget.service.getSequenceDetails(schema: schema, objectName: name),
-        if (type == 'SQL_TRIGGER' || type == 'CLR_TRIGGER') 'events': () => widget.service.getTriggerEvents(schema: schema, triggerName: name),
-        if (_isTabularType(type)) 'triggers': () => widget.service.getObjectTriggers(schema: schema, objectName: name),
-      };
-      var changed = false;
-      for (final entry in tabs.entries) {
-        if (details.containsKey(entry.key)) continue;
-        try {
-          details[entry.key] = await entry.value();
-          changed = true;
-        } catch (_) {
-          // A single unsupported metadata query must not abort the warm-up.
+      final cached = await repository.loadObjectDetails(
+        serverName: server,
+        databaseName: databaseName,
+        schemaName: schema,
+        objectName: name,
+      );
+      if (!mounted || _object != name || _schema != schema || cached == null) return;
+      final details = cached.details;
+      setState(() {
+        _columns = _rowsFromDetails(details, 'columns');
+        _indexes = _rowsFromDetails(details, 'indexes');
+        _constraints = _rowsFromDetails(details, 'constraints');
+        _foreignKeys = _rowsFromDetails(details, 'foreignKeys');
+        _dependencies = _rowsFromDetails(details, 'dependencies');
+        _definition = details['definition']?.toString();
+        for (final entry in <String, String>{
+          'properties': 'properties',
+          'Индексы': 'indexes',
+          'Ограничения': 'constraints',
+          'Связи': 'foreignKeys',
+          'Триггеры': 'triggers',
+          'События': 'events',
+          'Параметры': 'parameters',
+          'Права': 'permissions',
+          'SQL': 'sql',
+          'Зависимости': 'dependencies',
+          'Назначение': 'synonym',
+          'Параметры последовательности': 'sequence',
+        }.entries) {
+          if (details[entry.value] is List) {
+            _objectAuxiliary[entry.key] = _rowsFromDetails(details, entry.value);
+          }
         }
-      }
-      if (_isModuleType(type) && !details.containsKey('sql')) {
-        try {
-          final definition = await widget.service.getObjectDefinition(
-            schema: schema, objectName: name,
-          );
-          if (definition != null) {
-            details['definition'] = definition;
-            details['sql'] = [{'definition': definition}];
-            changed = true;
+        if (details['sql'] is List) {
+          final sqlRows = _rowsFromDetails(details, 'sql');
+          if (sqlRows.isNotEmpty) {
+            _objectAuxiliary['SQL'] = sqlRows;
+            _definition = sqlRows.first['definition']?.toString() ?? _definition;
           }
-        } catch (_) {}
+        }
+        _extendedDetailsLoaded = true;
+      });
+    } catch (error) {
+      if (mounted && _object == name && _schema == schema) {
+        setState(() => _error = 'Не удалось обновить локальные метаданные объекта: $error');
       }
-      if (changed) {
-        await repository.saveObjectDetails(
-          serverName: server, databaseName: databaseName,
-          schemaName: schema, objectName: name, details: details,
-        );
-      }
-      if (mounted && _schema == schema && _object == name) {
-        setState(() {
-          for (final entry in <String, String>{
-            'Индексы': 'indexes', 'Ограничения': 'constraints',
-            'Связи': 'foreignKeys', 'Зависимости': 'dependencies',
-            'Права': 'permissions', 'Параметры': 'parameters',
-            'Назначение': 'synonym', 'Параметры последовательности': 'sequence',
-            'События': 'events', 'Триггеры': 'triggers',
-          }.entries) {
-            if (details[entry.value] is List) {
-              _objectAuxiliary[entry.key] = _rowsFromDetails(details, entry.value);
-            }
-          }
-          _indexes = _rowsFromDetails(details, 'indexes');
-          _constraints = _rowsFromDetails(details, 'constraints');
-          _foreignKeys = _rowsFromDetails(details, 'foreignKeys');
-          _dependencies = _rowsFromDetails(details, 'dependencies');
-          _extendedDetailsLoaded = details.containsKey('indexes') &&
-              details.containsKey('constraints') &&
-              details.containsKey('foreignKeys') &&
-              details.containsKey('dependencies');
-        });
-      }
-    } catch (_) {
-      // Background hydration is best-effort; cached metadata remains usable.
     }
   }
-
 
   Future<void> _loadObjectTab(String tab) async {
     _metadataHydrationPauseUntil = DateTime.now().add(const Duration(seconds: 5));
