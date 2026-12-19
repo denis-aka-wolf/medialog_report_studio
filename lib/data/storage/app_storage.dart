@@ -220,6 +220,7 @@ class AppStorage {
     final preferences = await SharedPreferences.getInstance();
     if (preferences.getBool(_pendingBackupRestoreKey) == true) {
       await _completePendingBackupRestore(preferences);
+      return;
     }
     if (preferences.getBool(_pendingKey) != true) {
       // Older releases kept the default database in <support>/data.
