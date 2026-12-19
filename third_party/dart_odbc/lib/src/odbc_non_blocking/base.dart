@@ -147,10 +147,15 @@ class DartOdbc implements IDartOdbc {
       throw ODBCException('Error executing cursor: ${response.data}');
     }
 
-    final cursorId = (response as ResponsePayload).data as int;
+    final data = Map<String, dynamic>.from(
+      (response as ResponsePayload).data as Map,
+    );
     return _IndexedOdbcCursor(
       client: _isolateClient!,
-      cursorId: cursorId,
+      cursorId: data['cursorId'] as int,
+      resultSetInfo: OdbcResultSetInfo.fromMap(
+        Map<String, dynamic>.from(data['resultSetInfo'] as Map),
+      ),
     );
   }
 
@@ -223,10 +228,17 @@ class DartOdbc implements IDartOdbc {
 }
 
 class _IndexedOdbcCursor implements OdbcCursor {
-  _IndexedOdbcCursor({required this.client, required this.cursorId});
+  _IndexedOdbcCursor({
+    required this.client,
+    required this.cursorId,
+    required this.resultSetInfo,
+  });
 
   final IsolateClient client;
   final int cursorId;
+
+  @override
+  OdbcResultSetInfo resultSetInfo;
 
   final _log = Logger('_IndexedOdbcCursor');
 
@@ -242,6 +254,26 @@ class _IndexedOdbcCursor implements OdbcCursor {
     } on Object catch (e, st) {
       _log.warning('Error closing cursor with ID $cursorId', e, st);
     }
+  }
+
+  @override
+  Future<OdbcResultSetInfo?> nextResult() async {
+    final result = await client.request(
+      RequestPayload(
+        OdbcCommand.cursorNextResult.name,
+        {'cursorId': cursorId},
+      ),
+    );
+    if (result is ErrorPayload) {
+      _log.severe(null, null, result.stackTrace);
+      throw ODBCException('Error advancing ODBC result set: ${result.data}');
+    }
+    final data = (result as ResponsePayload).data;
+    if (data == null) return null;
+    resultSetInfo = OdbcResultSetInfo.fromMap(
+      Map<String, dynamic>.from(data as Map),
+    );
+    return resultSetInfo;
   }
 
   @override
