@@ -795,7 +795,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getUserDefinedTypes() {
     return _runExclusive(() => _executeRaw(
       'SELECT t.user_type_id, SCHEMA_NAME(t.schema_id) AS schema_name, '
-      't.name AS type_name, t.is_table_type, t.is_user_defined, '
+      't.name AS type_name, t.is_table_type, t.is_user_defined, t.is_nullable, '
       'TYPE_NAME(t.system_type_id) AS base_type, t.max_length, t.precision, t.scale '
       'FROM sys.types t WHERE t.is_user_defined = 1 '
       'ORDER BY SCHEMA_NAME(t.schema_id), t.name',
