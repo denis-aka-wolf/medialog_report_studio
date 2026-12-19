@@ -27,7 +27,7 @@ void main() {
 
     test('preserves line and block comments', () {
       final formatted = SqlFormatter.format(
-        'select 1 -- from hidden\\nfrom dbo.Users /* where hidden */;',
+        'select 1 -- from hidden\nfrom dbo.Users /* where hidden */;',
       );
 
       expect(formatted, contains('-- from hidden'));
