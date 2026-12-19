@@ -972,8 +972,9 @@ class SqlServerConnectionService {
   }
 
   Future<void> executeDdl(String sql) async {
-    if (sql.trim().isEmpty)
+    if (sql.trim().isEmpty) {
       throw ArgumentError.value(sql, 'sql', 'SQL is empty.');
+    }
     await _runExclusive(() async {
       await _executeRaw(sql);
     },);
