@@ -345,9 +345,12 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           ),
         );
       } else {
-        final start = _sqlController.selection.baseOffset
-            .clamp(0, source.length)
-            .toInt();
+        final currentSelection = _sqlController.selection;
+        final searchStart = currentSelection.isValid &&
+                !currentSelection.isCollapsed
+            ? currentSelection.extentOffset
+            : currentSelection.baseOffset;
+        final start = searchStart.clamp(0, source.length).toInt();
         var index = source.indexOf(query, start);
         if (index < 0) index = source.indexOf(query);
         if (index >= 0) {
