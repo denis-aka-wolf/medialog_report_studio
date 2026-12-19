@@ -51,6 +51,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
         _loading = true;
         _error = null;
       });
+    }
     try {
       final results = await Future.wait([
         widget.repository.loadSqlViews(search: _search),
