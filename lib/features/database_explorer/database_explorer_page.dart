@@ -1529,30 +1529,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _ => Icons.folder_outlined,
   };
 
-  Widget _catalogGroup({
-    required String title,
-    required IconData icon,
-    required int count,
-    required List<Widget> children,
-    VoidCallback? onExpand,
-  }) {
-    return ExpansionTile(
-      dense: true,
-      tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-      childrenPadding: const EdgeInsets.only(left: 14),
-      leading: Icon(icon, size: 17),
-      title: Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('$count', style: Theme.of(context).textTheme.labelSmall),
-        const SizedBox(width: 4),
-        const Icon(Icons.expand_more, size: 16),
-      ]),
-      onExpansionChanged: (expanded) { if (expanded) onExpand?.call(); },
-      children: children,
-    );
-  }
-
-  Widget _buildSchemaTree(List<Map<String, dynamic>> objects, ThemeData theme, {bool embedded = false}) {
+  Widget _buildSchemaTree(List<Map<String, dynamic>> objects, ThemeData theme) {
     final groups = _groupObjectsBySchema(objects);
     final schemas = <String>{...groups.keys};
     if (_userDefinedTypes.isNotEmpty) {
@@ -2663,7 +2640,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                   )
                 else
-                  _buildSchemaTree(objects, theme, embedded: true),
+                  _buildSchemaTree(objects, theme),
                 if (_selectedPrincipal != null || _selectedUserType != null) ...[
                   const Divider(height: 1),
                   SizedBox(
