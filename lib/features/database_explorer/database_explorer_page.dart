@@ -159,13 +159,21 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final name = _str(column, 'COLUMN_NAME');
     final dataType = _str(column, 'DATA_TYPE');
     final maxLength = int.tryParse(_str(column, 'max_length'));
-    final length = maxLength == null ? '' : maxLength == -1 ? 'MAX' :
-        ((dataType.toLowerCase() == 'nvarchar' || dataType.toLowerCase() == 'nchar')
-            ? (maxLength ~/ 2).toString() : maxLength.toString());
+    final lengthTypes = {'varchar', 'nvarchar', 'char', 'nchar', 'varbinary', 'binary'};
+    final length = maxLength == null || !lengthTypes.contains(dataType.toLowerCase())
+        ? ''
+        : maxLength == -1
+            ? 'MAX'
+            : (dataType.toLowerCase() == 'nvarchar' || dataType.toLowerCase() == 'nchar')
+                ? (maxLength ~/ 2).toString()
+                : maxLength.toString();
     final nullable = _str(column, 'IS_NULLABLE').toUpperCase() == 'YES' ||
-        _str(column, 'is_nullable') == '1' || _str(column, 'is_nullable').toLowerCase() == 'true';
-    final identity = _str(column, 'is_identity') == '1' || _str(column, 'is_identity').toLowerCase() == 'true';
-    final computed = _str(column, 'is_computed') == '1' || _str(column, 'is_computed').toLowerCase() == 'true';
+        _str(column, 'is_nullable') == '1' ||
+        _str(column, 'is_nullable').toLowerCase() == 'true';
+    final identity = _str(column, 'is_identity') == '1' ||
+        _str(column, 'is_identity').toLowerCase() == 'true';
+    final computed = _str(column, 'is_computed') == '1' ||
+        _str(column, 'is_computed').toLowerCase() == 'true';
     final entries = <({String label, String value})>[
       (label: 'Таблица / представление', value: '$_schema.$_object'),
       (label: 'Имя столбца', value: name),
@@ -198,10 +206,20 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final schema = _str(row, 'schema_name');
     final name = _str(row, 'object_name');
     final key = '${schema.toLowerCase()}::${name.toLowerCase()}';
-    if (_expandedTabularObjects.remove(key)) { setState(() {}); return; }
-    setState(() => _expandedTabularObjects.add(key));
-    if (_catalogColumnsByObject.containsKey(key) || _catalogColumnLoading.contains(key)) return;
+    if (_expandedTabularObjects.remove(key)) {
+      setState(() {});
+      return;
+    }
+    if (_catalogColumnsByObject.containsKey(key)) {
+      setState(() => _expandedTabularObjects.add(key));
+      return;
+    }
+    if (_catalogColumnLoading.contains(key)) {
+      setState(() => _expandedTabularObjects.add(key));
+      return;
+    }
     _catalogColumnLoading.add(key);
+    setState(() => _expandedTabularObjects.add(key));
     try {
       List<Map<String, dynamic>> columns;
       if (_schema == schema && _object == name && _columns.isNotEmpty) {
@@ -321,6 +339,9 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       // Expanded schema state belongs to one database, never carry it over.
       _expandedSchemas.clear();
       _expandedCatalogCategories.clear();
+      _expandedTabularObjects.clear();
+      _catalogColumnsByObject.clear();
+      _catalogColumnLoading.clear();
       _securityCatalogExpanded = false;
       _securityUsersExpanded = false;
       _securityRolesExpanded = false;
@@ -545,6 +566,9 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _error = null;
       _expandedSchemas.clear();
       _expandedCatalogCategories.clear();
+      _expandedTabularObjects.clear();
+      _catalogColumnsByObject.clear();
+      _catalogColumnLoading.clear();
       _securityCatalogExpanded = false;
       _securityUsersExpanded = false;
       _securityRolesExpanded = false;
@@ -2265,8 +2289,12 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               category: category.name,
               data: item
             ),);
+            final catalogColumns = _catalogColumnsByObject[objectKey] ?? const <Map<String, dynamic>>[];
+            final hasMatchingColumn = query.isNotEmpty && catalogColumns.any(
+              (column) => _str(column, 'COLUMN_NAME').toLowerCase().contains(query),
+            );
             if (_isTabularType(objectType) &&
-                _expandedTabularObjects.contains(objectKey)) {
+                (_expandedTabularObjects.contains(objectKey) || hasMatchingColumn)) {
               if (_catalogColumnLoading.contains(objectKey)) {
                 rows.add((kind: 'columnLoading', title: 'Загрузка столбцов…', count: 0, schema: schema, category: category.name, data: null),);
               }
@@ -2863,7 +2891,8 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _str(column, 'is_nullable').toLowerCase() == 'true';
     final selected = _object == _str(parent, 'object_name') &&
         _schema == _str(parent, 'schema_name') &&
-        _str(_selectedColumn ?? const {}, 'COLUMN_NAME') == name;
+        _selectedColumn != null &&
+        _str(_selectedColumn!, 'COLUMN_NAME') == name;
     return Material(
       color: Colors.transparent,
       child: ListTile(
