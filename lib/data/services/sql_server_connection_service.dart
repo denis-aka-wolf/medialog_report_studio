@@ -358,13 +358,16 @@ class SqlServerConnectionService {
         'c.max_length, c.precision, c.scale, c.collation_name, '
         'CONVERT(nvarchar(128), IDENT_SEED(QUOTENAME(s.name) + N\'.\' + QUOTENAME(o.name))) AS identity_seed, '
         'CONVERT(nvarchar(128), IDENT_INCR(QUOTENAME(s.name) + N\'.\' + QUOTENAME(o.name))) AS identity_increment, '
-        'dc.definition AS default_definition, cc.definition AS computed_definition, cc.is_persisted '
+        'dc.definition AS default_definition, cc.definition AS computed_definition, cc.is_persisted, '
+        'CONVERT(nvarchar(max), ep.value) AS description '
         'FROM sys.columns c '
         'INNER JOIN sys.all_objects o ON o.object_id = c.object_id '
         'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
         'INNER JOIN sys.types t ON t.user_type_id = c.user_type_id '
         'LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id '
         'LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id '
+        'LEFT JOIN sys.extended_properties ep ON ep.class = 1 AND ep.major_id = c.object_id '
+        'AND ep.minor_id = c.column_id AND ep.name = N\'MS_Description\' '
         'WHERE s.name = ? AND o.name = ? '
         'ORDER BY c.column_id',
         parameters: [schema, table],
@@ -457,12 +460,16 @@ class SqlServerConnectionService {
           ))) AS identity_increment,
           dc.definition AS default_definition,
           cc.definition AS computed_definition,
-          cc.is_persisted
+          cc.is_persisted,
+          CONVERT(nvarchar(max), ep.value) AS description
           FROM sys.columns c
           INNER JOIN sys.types t ON t.user_type_id = c.user_type_id
           LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
           LEFT JOIN sys.computed_columns cc
             ON cc.object_id = c.object_id AND cc.column_id = c.column_id
+          LEFT JOIN sys.extended_properties ep
+            ON ep.class = 1 AND ep.major_id = c.object_id
+            AND ep.minor_id = c.column_id AND ep.name = N'MS_Description'
           WHERE c.object_id IN (__IDS__)
           ORDER BY c.object_id, c.column_id''',
       );
@@ -580,9 +587,12 @@ class SqlServerConnectionService {
       return _executeRaw(
         'SELECT o.object_id, s.name AS schema_name, o.name AS object_name, '
         'o.type AS object_type, o.type_desc AS object_type_desc, '
-        'o.create_date, o.modify_date, o.is_ms_shipped, sy.base_object_name '
+        'o.create_date, o.modify_date, o.is_ms_shipped, sy.base_object_name, '
+        'CONVERT(nvarchar(max), ep.value) AS description '
         'FROM sys.all_objects o INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
         'LEFT JOIN sys.synonyms sy ON sy.object_id = o.object_id '
+        'LEFT JOIN sys.extended_properties ep ON ep.class = 1 '
+        'AND ep.major_id = o.object_id AND ep.minor_id = 0 AND ep.name = N\'MS_Description\' '
         "WHERE o.type IN ('U','S','V','P','PC','FN','IF','TF','TR','TA','FS','FT','SN','SO','AF','C','D','F','PK','UQ','IT','TT','SQ','R','RF','X','PG') "
         'AND (? = N\'\' OR o.name LIKE ? OR s.name LIKE ?) '
         'ORDER BY s.name, o.type_desc, o.name',
