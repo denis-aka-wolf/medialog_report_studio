@@ -381,26 +381,30 @@ class SqlServerConnectionService {
       }
 
       await collect(
-          'columns',
-          'SELECT c.object_id, c.name AS COLUMN_NAME, t.name AS DATA_TYPE, '
-              'CASE WHEN c.is_nullable = 1 THEN N'
-              'YES'
-              ' ELSE N'
-              'NO'
-              ' END AS IS_NULLABLE, '
-              'c.column_id AS ORDINAL_POSITION, c.is_identity, c.is_computed, c.max_length, '
-              'c.precision, c.scale, c.collation_name, '
-              'CONVERT(nvarchar(128), IDENT_SEED(QUOTENAME(OBJECT_SCHEMA_NAME(c.object_id)) + N'
-              '.'
-              ' + QUOTENAME(OBJECT_NAME(c.object_id)))) AS identity_seed, '
-              'CONVERT(nvarchar(128), IDENT_INCR(QUOTENAME(OBJECT_SCHEMA_NAME(c.object_id)) + N'
-              '.'
-              ' + QUOTENAME(OBJECT_NAME(c.object_id)))) AS identity_increment, '
-              'dc.definition AS default_definition, cc.definition AS computed_definition, cc.is_persisted '
-              'FROM sys.columns c INNER JOIN sys.types t ON t.user_type_id = c.user_type_id '
-              'LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id '
-              'LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id '
-              'WHERE c.object_id IN (__IDS__) ORDER BY c.object_id, c.column_id',);
+        'columns',
+        '''SELECT c.object_id, c.name AS COLUMN_NAME, t.name AS DATA_TYPE,
+          CASE WHEN c.is_nullable = 1 THEN N'YES' ELSE N'NO' END AS IS_NULLABLE,
+          c.column_id AS ORDINAL_POSITION, c.is_identity, c.is_computed,
+          c.max_length, c.precision, c.scale, c.collation_name,
+          CONVERT(nvarchar(128), IDENT_SEED(CONCAT(
+            QUOTENAME(OBJECT_SCHEMA_NAME(c.object_id)), N'.',
+            QUOTENAME(OBJECT_NAME(c.object_id))
+          ))) AS identity_seed,
+          CONVERT(nvarchar(128), IDENT_INCR(CONCAT(
+            QUOTENAME(OBJECT_SCHEMA_NAME(c.object_id)), N'.',
+            QUOTENAME(OBJECT_NAME(c.object_id))
+          ))) AS identity_increment,
+          dc.definition AS default_definition,
+          cc.definition AS computed_definition,
+          cc.is_persisted
+          FROM sys.columns c
+          INNER JOIN sys.types t ON t.user_type_id = c.user_type_id
+          LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
+          LEFT JOIN sys.computed_columns cc
+            ON cc.object_id = c.object_id AND cc.column_id = c.column_id
+          WHERE c.object_id IN (__IDS__)
+          ORDER BY c.object_id, c.column_id''',
+      );
       await collect(
           'indexes',
           'SELECT i.object_id, i.name AS index_name, i.type_desc AS index_type, '
@@ -411,23 +415,33 @@ class SqlServerConnectionService {
               'WHERE i.object_id IN (__IDS__) AND i.name IS NOT NULL '
               'ORDER BY i.object_id, i.name, ic.key_ordinal, ic.index_column_id',);
       await collect(
-          'constraints',
-          'SELECT kc.parent_object_id AS object_id, kc.name AS constraint_name, kc.type_desc AS constraint_type, '
-              'c.name AS column_name, CAST(NULL AS nvarchar(max)) AS definition, ic.key_ordinal AS ordinal '
-              'FROM sys.key_constraints kc LEFT JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id '
-              'AND ic.index_id = kc.unique_index_id AND ic.key_ordinal > 0 '
-              'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
-              'WHERE kc.parent_object_id IN (__IDS__) '
-              'UNION ALL SELECT cc.parent_object_id, cc.name, N'
-              'CHECK_CONSTRAINT'
-              ', NULL, cc.definition, NULL '
-              'FROM sys.check_constraints cc WHERE cc.parent_object_id IN (__IDS__) '
-              'UNION ALL SELECT dc.parent_object_id, dc.name, N'
-              'DEFAULT_CONSTRAINT'
-              ', col.name, dc.definition, NULL '
-              'FROM sys.default_constraints dc INNER JOIN sys.columns col ON col.object_id = dc.parent_object_id AND col.column_id = dc.parent_column_id '
-              'WHERE dc.parent_object_id IN (__IDS__)',
-          parameterMultiplier: 3,);
+        'constraints',
+        '''SELECT kc.parent_object_id AS object_id,
+          kc.name AS constraint_name, kc.type_desc AS constraint_type,
+          c.name AS column_name, CAST(NULL AS nvarchar(max)) AS definition,
+          ic.key_ordinal AS ordinal
+          FROM sys.key_constraints kc
+          LEFT JOIN sys.index_columns ic
+            ON ic.object_id = kc.parent_object_id
+            AND ic.index_id = kc.unique_index_id AND ic.key_ordinal > 0
+          LEFT JOIN sys.columns c
+            ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+          WHERE kc.parent_object_id IN (__IDS__)
+          UNION ALL
+          SELECT cc.parent_object_id, cc.name, N'CHECK_CONSTRAINT',
+            NULL, cc.definition, NULL
+          FROM sys.check_constraints cc
+          WHERE cc.parent_object_id IN (__IDS__)
+          UNION ALL
+          SELECT dc.parent_object_id, dc.name, N'DEFAULT_CONSTRAINT',
+            col.name, dc.definition, NULL
+          FROM sys.default_constraints dc
+          INNER JOIN sys.columns col
+            ON col.object_id = dc.parent_object_id
+            AND col.column_id = dc.parent_column_id
+          WHERE dc.parent_object_id IN (__IDS__)''',
+        parameterMultiplier: 3,
+      );
       await collect(
           'foreign_keys',
           'SELECT fk.parent_object_id AS object_id, fk.name AS foreign_key_name, pc.name AS column_name, '
