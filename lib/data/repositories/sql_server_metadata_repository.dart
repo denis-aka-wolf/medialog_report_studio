@@ -42,6 +42,7 @@ class SqlServerMetadataRepository {
   SqlServerMetadataRepository(this.database);
 
   static final ValueNotifier<int> settingsVersion = ValueNotifier(0);
+  static final ValueNotifier<int> descriptionCheckRequest = ValueNotifier(0);
 
   final SqlStudioDatabase database;
 
