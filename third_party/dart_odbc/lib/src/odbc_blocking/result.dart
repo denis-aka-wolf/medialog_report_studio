@@ -192,7 +192,7 @@ class _OdbcCursorImpl implements OdbcCursor {
 
   @override
   Future<CursorResult> next() async {
-    if (!_isOpen()) {
+    if (!_isOpen() || pColumnCount.value == 0) {
       return const CursorDone();
     }
 
