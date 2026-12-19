@@ -863,11 +863,14 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             now.difference(state.checkedAt) < interval) {
           continue;
         }
-        final group = groups.putIfAbsent(ownerKey, () => {
-          'schema': schema,
-          'table': ownerName,
-          'items': <Map<String, String>>[],
-        });
+        final group = groups.putIfAbsent(
+          ownerKey,
+          () => {
+            'schema': schema,
+            'table': ownerName,
+            'items': <Map<String, String>>[],
+          },
+        );
         if (triggerDescription != null) {
           if (_str(row, 'description').trim().isEmpty) {
             (group['items'] as List<Map<String, String>>).add({
@@ -881,7 +884,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           (group['items'] as List<Map<String, String>>).add({
             'object': name,
             'type': type,
-            'description': knownDescription,
+            'description': knownDescription!,
             'kind': 'object',
           });
         }
@@ -1018,7 +1021,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ),
       );
 
-      if (!isCurrentDatabase()) return;
+      if (!mounted || !isCurrentDatabase()) return;
       for (final entry in groups.entries) {
         if (!isCurrentDatabase()) return;
         final group = entry.value;
@@ -1279,7 +1282,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       unawaited(_checkKnownDescriptions(
         force: forceDescriptionCheck,
         catalog: objects,
-      ));
+      ),);
       if (_metadataMode != 'direct') {
         unawaited(_hydrateMissingObjectMetadata(force: force));
       }
