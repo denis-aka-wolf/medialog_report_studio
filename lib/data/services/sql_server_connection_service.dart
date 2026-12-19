@@ -260,10 +260,6 @@ class SqlServerConnectionService {
     );
   }
 
-  void _traceOdbc(String message) {
-    if (kDebugMode) debugPrint('[ODBC TRACE] $message');
-  }
-
   Future<List<Map<String, dynamic>>> getExplorerOverview() {
     return _runExclusive(
       () => _executeRaw(
