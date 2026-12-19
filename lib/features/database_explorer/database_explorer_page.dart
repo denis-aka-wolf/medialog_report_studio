@@ -2836,8 +2836,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final selectedObject = _object!;
     if (row != null) {
       await _loadExtendedDetails();
-      if (!mounted || _schema != selectedSchema || _object != selectedObject)
+      if (!mounted || _schema != selectedSchema || _object != selectedObject) {
         return;
+      }
       final primaryKeys = _indexes
           .where((item) =>
               item['is_primary_key'] == true ||
