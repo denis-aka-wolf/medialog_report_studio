@@ -10,8 +10,6 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'data/services/app_backup_service.dart';
-import 'package:screen_retriever/screen_retriever.dart';
-import 'package:window_manager/window_manager.dart';
 
 import 'data/models/sql_server_connection_profile.dart';
 import 'data/models/sql_studio_document.dart';
@@ -1705,6 +1703,82 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
     }
   }
 
+  Future<void> _restoreBackup() async {
+    if (_loading) return;
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        dialogTitle: 'Выберите ZIP-файл резервной копии',
+        type: FileType.custom,
+        allowedExtensions: ['zip'],
+      );
+      if (picked == null || picked.files.isEmpty || !mounted) return;
+      final selected = picked.files.single;
+      final bytes = selected.bytes ??
+          (selected.path == null
+              ? null
+              : await File(selected.path!).readAsBytes());
+      if (bytes == null || bytes.isEmpty) {
+        throw const FormatException('Не удалось прочитать выбранный ZIP-файл.');
+      }
+      final type = AppBackupService.detectBackupType(bytes);
+      final isFull = type == 'full';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(isFull
+              ? 'Восстановить полный бэкап?'
+              : 'Восстановить запросы?'),
+          content: Text(
+            isFull
+                ? 'Архив распознан как полный бэкап. При следующем запуске '
+                    'будет заменена локальная база SQLite и восстановлены '
+                    'файлы профилей и настроек из архива. Текущее содержимое '
+                    'будет сохранено в резервной папке перед заменой. '
+                    'Пароли Windows Secure Storage не затрагиваются. '
+                    'После подготовки восстановления приложение нужно перезапустить.'
+                : 'Архив содержит SQL-запросы, папки, версии, избранное '
+                    'историю выполнения и сохранённые SQL/визуальные представления. '
+                    'Эти данные будут заменены '
+                    'содержимым архива. Остальные настройки и метаданные '
+                    'останутся без изменений.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Восстановить'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      final database = await SqlStudioDatabase.instance;
+      final restoredType = await AppBackupService.restoreBackup(
+        bytes,
+        database,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            restoredType == 'full'
+                ? 'Полный бэкап подготовлен. Перезапустите приложение для завершения восстановления.'
+                : 'Запросы и связанные данные успешно восстановлены.',
+          ),
+          duration: const Duration(seconds: 8),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось восстановить бэкап: $error')),
+      );
+    }
+  }
+
   Future<void> _createBackup({required bool queriesOnly}) async {
     if (_loading) return;
     try {
@@ -1974,6 +2048,11 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                           onPressed: () => _createBackup(queriesOnly: true),
                           icon: const Icon(Icons.code),
                           label: const Text('Бэкап только запросов'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _restoreBackup,
+                          icon: const Icon(Icons.settings_backup_restore),
+                          label: const Text('Восстановить из бэкапа'),
                         ),
                       ],
                     ),

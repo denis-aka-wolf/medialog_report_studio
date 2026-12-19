@@ -17,6 +17,8 @@ class AppStorage {
   static const _pendingKey = 'app_data_directory_pending';
   static const _sourceKey = 'app_data_directory_source';
   static const _settingsFileName = 'app_settings.json';
+  static const _pendingBackupRestoreKey = 'app_backup_restore_pending';
+  static const _backupRestoreSourceKey = 'app_backup_restore_source';
 
   static Future<String> defaultDirectory() async {
     return (await getApplicationSupportDirectory()).path;
@@ -131,10 +133,95 @@ class AppStorage {
     await preferences.setBool(_pendingKey, true);
   }
 
+  /// Stages a full backup for replacement before SQLite is opened next time.
+  static Future<void> scheduleFullBackupRestore(Directory staging) async {
+    final preferences = await SharedPreferences.getInstance();
+    if (preferences.getBool(_pendingKey) == true ||
+        preferences.getBool(_pendingBackupRestoreKey) == true) {
+      throw StateError(
+        'Уже запланирована операция с хранилищем. Перезапустите приложение.',
+      );
+    }
+    final database = File(p.join(staging.path, 'sql_studio.sqlite'));
+    if (!await database.exists() || await database.length() == 0) {
+      throw StateError('В архиве отсутствует корректный файл SQLite.');
+    }
+    await preferences.setString(_backupRestoreSourceKey, staging.path);
+    await preferences.setBool(_pendingBackupRestoreKey, true);
+  }
+
+  static Future<void> _completePendingBackupRestore(
+    SharedPreferences preferences,
+  ) async {
+    final sourcePath = preferences.getString(_backupRestoreSourceKey);
+    if (sourcePath == null || sourcePath.isEmpty) {
+      throw StateError('Не найден подготовленный архив для восстановления.');
+    }
+    final staging = Directory(sourcePath);
+    final sourceDatabase = File(p.join(sourcePath, 'sql_studio.sqlite'));
+    if (!await sourceDatabase.exists() || await sourceDatabase.length() == 0) {
+      throw StateError('Подготовленный файл SQLite отсутствует или пуст.');
+    }
+
+    final current = await directory;
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final backupRoot = Directory(p.join(current.path, '.before_restore_$stamp'));
+    await backupRoot.create(recursive: true);
+
+    // Move the entire current user data set aside first. This makes a full
+    // restore a true replacement rather than leaving newer files behind.
+    await for (final entity in current.list(followLinks: false)) {
+      if (p.equals(p.normalize(entity.path), p.normalize(staging.path)) ||
+          p.equals(p.normalize(entity.path), p.normalize(backupRoot.path))) {
+        continue;
+      }
+      if (entity is File &&
+          p.basename(entity.path) == 'sql_studio.sqlite.write.lock') {
+        continue;
+      }
+      final target = p.join(backupRoot.path, p.basename(entity.path));
+      await entity.rename(target);
+    }
+
+    final stagedDatabase = File(p.join(staging.path, 'sql_studio.sqlite'));
+    await stagedDatabase.copy('${current.path}/sql_studio.sqlite.restore.tmp');
+    await File('${current.path}/sql_studio.sqlite.restore.tmp').rename(
+      p.join(current.path, 'sql_studio.sqlite'),
+    );
+
+    final archivedData = Directory(p.join(staging.path, 'application_data'));
+    if (await archivedData.exists()) {
+      await for (final entity in archivedData.list(
+        recursive: true,
+        followLinks: false,
+      )) {
+        final relative = p.relative(entity.path, from: archivedData.path);
+        final targetPath = p.join(current.path, relative);
+        if (entity is Directory) {
+          await Directory(targetPath).create(recursive: true);
+        } else if (entity is File) {
+          final target = File(targetPath);
+          await target.parent.create(recursive: true);
+          await entity.copy(target.path);
+        }
+      }
+    }
+
+    await preferences.setBool(_pendingBackupRestoreKey, false);
+    await preferences.remove(_backupRestoreSourceKey);
+    if (await staging.exists()) {
+      await staging.delete(recursive: true);
+    }
+  }
+
   /// Completes the copy before any database connection is opened.
   /// Source files are retained as a safety copy.
   static Future<void> completePendingMigration() async {
     final preferences = await SharedPreferences.getInstance();
+    if (preferences.getBool(_pendingBackupRestoreKey) == true) {
+      await _completePendingBackupRestore(preferences);
+      return;
+    }
     if (preferences.getBool(_pendingKey) != true) {
       // Older releases kept the default database in <support>/data.
       // Keep existing installations intact when upgrading without a move.
