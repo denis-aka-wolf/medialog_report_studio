@@ -1,26 +1,7 @@
 part 'cursor_result.dart';
 
-/// Metadata reported by ODBC for one statement result.
-///
-/// `affectedRows` is null when the driver does not report a row count.
-/// Represents a cursor that can pull items one at a time.
-///
-/// Usage example:
-/// ```dart
-/// try {
-///   while (true) {
-///     final CursorResult result = await cursor.next();
-///       if (result.isDone) {
-///         break;
-///     }
-///     final Map<String, dynamic> row = result.value!;
-///     // Process row
-///   }
-/// } finally {
-///   await cursor.close();
-/// }
-/// ```
 /// Metadata reported by ODBC for the current statement result.
+/// `affectedRows` is null when the driver does not report a row count.
 class OdbcResultSetInfo {
   const OdbcResultSetInfo({
     required this.columns,
