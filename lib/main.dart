@@ -13,6 +13,7 @@ import 'data/repositories/sql_studio_repository.dart';
 import 'data/repositories/sql_server_metadata_repository.dart';
 import 'data/services/sql_server_connection_service.dart';
 import 'features/connections/sql_server_connection_page.dart';
+import 'theme/app_theme_extensions.dart';
 import 'features/database_explorer/database_explorer_page.dart';
 import 'features/sql_studio/sql_studio_workspace_page.dart';
 import 'features/sql_studio/docking/floating_panel_window.dart';
@@ -196,6 +197,13 @@ class _ReportStudioAppState extends State<ReportStudioApp> {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
+      extensions: [
+        AppThemeColors(
+          catalogSearchMatch: isDark
+              ? const Color(0xFF8FB8FF)
+              : const Color(0xFF315FA8),
+        ),
+      ],
       scaffoldBackgroundColor:
           isDark ? const Color(0xFF121A26) : const Color(0xFFF3F6FA),
       canvasColor: scheme.surface,
