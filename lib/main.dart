@@ -1280,7 +1280,9 @@ class _DashboardPageState extends State<_DashboardPage> {
                                 index++) ...[
                               if (index > 0)
                                 Divider(
-                                    height: 1, color: scheme.outlineVariant),
+                                  height: 1,
+                                  color: scheme.outlineVariant,
+                                ),
                               ListTile(
                                 leading: const Icon(Icons.code),
                                 title: Text(
@@ -1458,14 +1460,16 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       final repository = await _repository();
       await repository.saveSetting('auto_refresh_enabled', _enabled.toString());
       await repository.saveSetting(
-          'refresh_interval_seconds', seconds.toString());
+        'refresh_interval_seconds',
+        seconds.toString(),
+      );
       await repository.saveSetting('cache_mode', _mode);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content:
-                  Text('Не удалось сохранить настройки метаданных: $error')),
+            content: Text('Не удалось сохранить настройки метаданных: $error'),
+          ),
         );
       }
     }
@@ -1502,7 +1506,8 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                       value: _enabled,
                       title: const Text('Автоматически обновлять метаданные'),
                       subtitle: const Text(
-                          'Не выполнять синхронизацию чаще заданного интервала'),
+                        'Не выполнять синхронизацию чаще заданного интервала',
+                      ),
                       onChanged: (value) {
                         setState(() => _enabled = value ?? false);
                         _save();
@@ -1537,9 +1542,13 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                             ),
                             items: const [
                               DropdownMenuItem(
-                                  value: 'seconds', child: Text('Секунд')),
+                                value: 'seconds',
+                                child: Text('Секунд'),
+                              ),
                               DropdownMenuItem(
-                                  value: 'minutes', child: Text('Минут')),
+                                value: 'minutes',
+                                child: Text('Минут'),
+                              ),
                             ],
                             onChanged: _enabled
                                 ? (value) {
@@ -1562,14 +1571,17 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                             ),
                             items: const [
                               DropdownMenuItem(
-                                  value: 'ram',
-                                  child: Text('Быстрый кэш (RAM)')),
+                                value: 'ram',
+                                child: Text('Быстрый кэш (RAM)'),
+                              ),
                               DropdownMenuItem(
                                   value: 'sqlite',
-                                  child: Text('Локальная SQLite')),
+                                  child: Text('Локальная SQLite'),
+                              ),
                               DropdownMenuItem(
                                   value: 'direct',
-                                  child: Text('Напрямую из SQL Server')),
+                                  child: Text('Напрямую из SQL Server'),
+                              ),
                             ],
                             onChanged: (value) {
                               if (value == null) return;
