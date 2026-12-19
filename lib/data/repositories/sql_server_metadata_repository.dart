@@ -145,9 +145,9 @@ class SqlServerMetadataRepository {
     required DateTime newerThan,
   }) async {
     final rows = await database.readSelect(
-      'SELECT schema_name, object_name, details_json FROM sql_metadata_object_details '
+      'SELECT schema_name, object_name FROM sql_metadata_object_details '
       'WHERE server_name = ? AND database_name = ? AND synced_at >= ? '
-      'AND schema_name NOT IN (?, ?)',
+      'AND metadata_complete = 1 AND schema_name NOT IN (?, ?)',
       variables: [
         Variable.withString(serverName),
         Variable.withString(databaseName),
@@ -156,23 +156,9 @@ class SqlServerMetadataRepository {
         Variable.withString('__security'),
       ],
     );
-    final complete = <String>{};
-    const requiredKeys = [
-      'columns', 'indexes', 'constraints', 'foreignKeys', 'permissions',
-      'parameters', 'triggers', 'dependencies', 'events', 'properties',
-    ];
-    for (final row in rows) {
-      try {
-        final details = Map<String, dynamic>.from(
-          jsonDecode(row.read<String>('details_json')) as Map,
-        );
-        if (!requiredKeys.every(details.containsKey)) continue;
-        complete.add(
-          '${row.read<String>('schema_name').toLowerCase()}::${row.read<String>('object_name').toLowerCase()}',
-        );
-      } catch (_) {}
-    }
-    return complete;
+    return rows.map((row) =>
+      '${row.read<String>('schema_name').toLowerCase()}::${row.read<String>('object_name').toLowerCase()}'
+    ).toSet();
   }
 
   Future<void> saveObjectDetailsBatch({
@@ -212,9 +198,9 @@ class SqlServerMetadataRepository {
         if (sequence != null) details['sequence'] = [sequence];
         await database.customStatement(
           'INSERT INTO sql_metadata_object_details '
-          '(cache_key, server_name, database_name, schema_name, object_name, details_json, synced_at) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET '
-          'details_json = excluded.details_json, synced_at = excluded.synced_at',
+          '(cache_key, server_name, database_name, schema_name, object_name, details_json, synced_at, metadata_complete) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT(cache_key) DO UPDATE SET '
+          'details_json = excluded.details_json, synced_at = excluded.synced_at, metadata_complete = 1',
           [
             _objectCacheKey(serverName, databaseName, schema, objectName),
             serverName,
