@@ -305,23 +305,44 @@ class AppBackupService {
       },
     };
 
-    for (final table in _queryTables) {
+    const requiredTables = [
+      'sql_folders',
+      'sql_documents',
+      'sql_document_versions',
+      'sql_favorites',
+      'sql_query_history',
+    ];
+    const optionalTables = ['sql_studio_views', 'sql_studio_visual_views'];
+    for (final table in requiredTables) {
       if (payload[table] is! List) {
         throw FormatException('В резервной копии отсутствует таблица $table.');
       }
     }
+    for (final table in optionalTables) {
+      if (payload.containsKey(table) && payload[table] is! List) {
+        throw FormatException('Таблица $table в резервной копии повреждена.');
+      }
+    }
+    final tablesToRestore = [
+      ...requiredTables,
+      ...optionalTables.where(payload.containsKey),
+    ];
 
     await SqliteWriteCoordinator.instance.run<void>(
       action: () => database.transaction(() async {
-        await database.customStatement('DELETE FROM sql_studio_visual_views');
-        await database.customStatement('DELETE FROM sql_studio_views');
+        if (payload.containsKey('sql_studio_visual_views')) {
+          await database.customStatement('DELETE FROM sql_studio_visual_views');
+        }
+        if (payload.containsKey('sql_studio_views')) {
+          await database.customStatement('DELETE FROM sql_studio_views');
+        }
         await database.customStatement('DELETE FROM sql_query_history');
         await database.customStatement('DELETE FROM sql_favorites');
         await database.customStatement('DELETE FROM sql_document_versions');
         await database.customStatement('DELETE FROM sql_documents');
         await database.customStatement('DELETE FROM sql_folders');
 
-        for (final table in _queryTables) {
+        for (final table in tablesToRestore) {
           final rows = payload[table] as List<dynamic>;
           for (final rawRow in rows) {
             if (rawRow is! Map<String, dynamic> || rawRow.isEmpty) {
