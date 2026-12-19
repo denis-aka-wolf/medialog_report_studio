@@ -110,6 +110,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   bool _isChangingDatabase = false;
   SqlQueryResult? _result;
   int? _selectedResultRowIndex;
+  int _selectedResultSetIndex = 0;
   double _editorScrollOffset = 0;
   bool _restoredEditorScroll = false;
   bool _hasLoadedDatabases = false;
@@ -202,6 +203,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       _error = null;
       _result = null;
       _selectedResultRowIndex = null;
+    _selectedResultSetIndex = 0;
+      _selectedResultSetIndex = 0;
     });
 
     try {
@@ -257,6 +260,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         _error = null;
         _result = null;
         _selectedResultRowIndex = null;
+        _selectedResultSetIndex = 0;
       }
     }
   }
@@ -290,7 +294,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     });
 
     try {
-      final result = await widget.service.executePreview(sql);
+      final result = await widget.service.executeScript(sql);
       executionResult = result;
       if (!mounted) return;
       setState(() => _result = result);
@@ -726,9 +730,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         ),
         const SizedBox(height: 6),
         Text(
-          'В текущем ODBC-адаптере отображается один результирующий набор. '
-          'Разделитель GO пока не обрабатывается. Не запускайте пакет с несколькими '
-          'результатами, пока не добавлена поддержка SQLMoreResults.',
+          'Поддерживаются разделители GO, повторение GO N и несколько наборов результатов. '
+          'Для каждого набора загружается не более 500 строк; остальные строки дочитываются '
+          'для корректного перехода к следующим результатам.',
           style: TextStyle(
             color: scheme.onSurfaceVariant,
             fontSize: 11,
@@ -803,13 +807,39 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           ],
         ),
         const Spacer(),
-        if (_result != null && _result!.rows.isNotEmpty) ...[
+        if (_result != null && _result!.allResultSets.isNotEmpty) ...[
+          DropdownButton<int>(
+            value: _selectedResultSetIndex.clamp(
+              0,
+              _result!.allResultSets.length - 1,
+            ),
+            underline: const SizedBox.shrink(),
+            isDense: true,
+            items: [
+              for (var index = 0; index < _result!.allResultSets.length; index++)
+                DropdownMenuItem(
+                  value: index,
+                  child: Text(
+                    _resultSetLabel(_result!.allResultSets[index], index),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+            ],
+            onChanged: (value) => setState(() {
+              _selectedResultSetIndex = value ?? 0;
+              _selectedResultRowIndex = null;
+            }),
+          ),
+          const SizedBox(width: 6),
+        ],
+        if (_activeResultSet?.rows.isNotEmpty == true) ...[
           _buildCopyMenu(context),
           const SizedBox(width: 8),
         ],
         if (_result != null)
           Text(
-            '${_result!.rows.length}${_result!.truncated ? '+' : ''} строк · '
+            '${_result!.totalRowCount} строк · '
+            '${_result!.totalAffectedRows} затронуто · '
             '${_result!.elapsed.inMilliseconds} мс',
             style: TextStyle(
               color: scheme.onSurfaceVariant,
@@ -866,7 +896,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     required bool includeHeaders,
     int? count,
   }) async {
-    final result = _result;
+    final result = _activeResultSet;
     if (result == null || result.rows.isEmpty) return;
 
     final rows = result.rows.take(count ?? result.rows.length).toList();
@@ -889,7 +919,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
   Future<void> _copySelectedRow({bool includeHeaders = false}) async {
     final index = _selectedResultRowIndex;
-    final result = _result;
+    final result = _activeResultSet;
     if (result == null || index == null || index >= result.rows.length) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Сначала выберите строку результата.')),
@@ -913,7 +943,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   }
 
   Future<void> _askAndCopyRows({required bool includeHeaders}) async {
-    final result = _result;
+    final result = _activeResultSet;
     if (result == null || result.rows.isEmpty) return;
 
     final controller = TextEditingController();
@@ -988,6 +1018,22 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         .replaceAll('\t', ' ');
   }
 
+  SqlResultSet? get _activeResultSet {
+    final result = _result;
+    if (result == null || result.allResultSets.isEmpty) return null;
+    return result.allResultSets[
+      _selectedResultSetIndex.clamp(0, result.allResultSets.length - 1)
+    ];
+  }
+
+  String _resultSetLabel(SqlResultSet set, int index) {
+    final rows = set.rows.length;
+    final rowLabel = set.columns.isEmpty
+        ? '${set.affectedRows ?? 0} изм.'
+        : '${rows}${set.truncated ? '+' : ''} строк';
+    return 'Пакет ${set.batchNumber} · набор ${set.resultNumber} · $rowLabel';
+  }
+
   Widget _buildResultArea(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (!widget.isConnected) {
@@ -1014,28 +1060,40 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       );
     }
 
-    if (result.columns.isEmpty) {
-      return const _ResultMessage(
+    final sets = result.allResultSets;
+    if (sets.isEmpty) {
+      return _ResultMessage(
         icon: Icons.check_circle_outline,
-        message:
-            'Запрос не вернул строк. Это может быть пустой SELECT или команда без результирующего набора.',
+        message: result.totalAffectedRows > 0
+            ? 'Выполнение завершено. Затронуто строк: ${result.totalAffectedRows}.'
+            : 'Выполнение завершено. Результирующих строк нет.',
+      );
+    }
+
+    final active = sets[_selectedResultSetIndex.clamp(0, sets.length - 1)];
+    if (active.columns.isEmpty) {
+      return _ResultMessage(
+        icon: Icons.check_circle_outline,
+        message: active.affectedRows == null
+            ? 'Пакет выполнен. Команда не вернула результирующий набор.'
+            : 'Команда выполнена. Затронуто строк: ${active.affectedRows}.',
       );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (result.truncated)
+        if (active.truncated)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
-              'Показаны первые 500 строк. Остальные строки не загружались.',
+              'Показаны первые 500 строк этого набора. Остальные строки дочитаны, но не сохранены.',
               style: TextStyle(color: scheme.tertiary, fontSize: 11),
             ),
           ),
         Expanded(
           child: _ResultGrid(
-            result: result,
+            result: active,
             selectedRowIndex: _selectedResultRowIndex,
             onRowSelected: (index) =>
                 setState(() => _selectedResultRowIndex = index),
@@ -1053,7 +1111,7 @@ class _ResultGrid extends StatefulWidget {
     required this.onRowSelected,
   });
 
-  final SqlQueryResult result;
+  final SqlResultSet result;
   final int? selectedRowIndex;
   final ValueChanged<int> onRowSelected;
 
