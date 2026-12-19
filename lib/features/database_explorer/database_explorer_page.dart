@@ -940,7 +940,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             rows = definition == null
                 ? []
                 : [
-                    {'definition': definition}
+                    {'definition': definition},
                   ];
           }
           break;
@@ -2777,8 +2777,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _confirmDropColumn(String columnName) async {
-    if (_schema == null || _object == null || _objectType != 'USER_TABLE')
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE') {
       return;
+    }
     final selectedSchema = _schema!;
     final selectedObject = _object!;
     final escaped = columnName.replaceAll(']', ']]');
@@ -2828,8 +2829,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _editDataRow(Map<String, dynamic>? row) async {
-    if (_schema == null || _object == null || _objectType != 'USER_TABLE')
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE') {
       return;
+    }
     final selectedSchema = _schema!;
     final selectedObject = _object!;
     if (row != null) {
@@ -2950,8 +2952,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _deleteDataRow(Map<String, dynamic> row) async {
-    if (_schema == null || _object == null || _objectType != 'USER_TABLE')
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE') {
       return;
+    }
     final selectedSchema = _schema!;
     final selectedObject = _object!;
     await _loadExtendedDetails();
@@ -2998,7 +3001,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (confirmed != true ||
         !mounted ||
         _schema != selectedSchema ||
-        _object != selectedObject) return;
+        _object != selectedObject) {
+      return;
+    }
     try {
       await widget.service.deleteObjectRow(
           schema: selectedSchema,
@@ -3670,7 +3675,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             onChanged: _loading
                 ? null
                 : (value) {
-                    if (value != null) _switchDatabase(value);
+                    if (value != null) {
+                      _switchDatabase(value);
+                    }
                   },
           ),
           const SizedBox(height: 6),
