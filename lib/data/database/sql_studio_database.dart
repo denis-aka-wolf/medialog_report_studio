@@ -51,7 +51,7 @@ class SqlStudioDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   /// Reads through the single Drift database instance. This avoids creating
   /// additional GeneratedDatabase instances for the same SQLite file.
@@ -217,10 +217,12 @@ class SqlStudioDatabase extends GeneratedDatabase {
               schema_name TEXT NOT NULL,
               object_name TEXT NOT NULL,
               details_json TEXT NOT NULL,
-              synced_at INTEGER NOT NULL
+              synced_at INTEGER NOT NULL,
+              metadata_complete INTEGER NOT NULL DEFAULT 0
             )
           ''');
           await customStatement('CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)');
+          await customStatement('CREATE INDEX idx_sql_metadata_object_details_fresh ON sql_metadata_object_details(server_name, database_name, metadata_complete, synced_at)');
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -288,6 +290,14 @@ class SqlStudioDatabase extends GeneratedDatabase {
               )
             ''');
             await customStatement('CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)');
+          }
+          if (from < 5) {
+            await customStatement(
+              'ALTER TABLE sql_metadata_object_details ADD COLUMN metadata_complete INTEGER NOT NULL DEFAULT 0',
+            );
+            await customStatement(
+              'CREATE INDEX idx_sql_metadata_object_details_fresh ON sql_metadata_object_details(server_name, database_name, metadata_complete, synced_at)',
+            );
           }
         },
         beforeOpen: (details) async {
