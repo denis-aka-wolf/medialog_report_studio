@@ -64,6 +64,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   bool _metadataRefreshing = false;
   bool _metadataHydrationRunning = false;
   DateTime? _metadataHydrationPauseUntil;
+  Future<void>? _activeObjectHydration;
   double _catalogWidth = 320;
   bool _catalogVisible = true;
   int _dataPageIndex = 0;
@@ -443,6 +444,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _selectObject(Map<String, dynamic> row) async {
+    _activeObjectHydration = null;
     _metadataHydrationPauseUntil = DateTime.now().add(const Duration(seconds: 5));
     final schema = _str(row, 'schema_name');
     final name = _str(row, 'object_name');
@@ -479,8 +481,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
-    if (_metadataMode == 'direct' || server.isEmpty || databaseName.isEmpty) {
-      unawaited(_refreshObjectCoreDetails(schema, name, type));
+      if (_metadataMode == 'direct' || server.isEmpty || databaseName.isEmpty) {
+      _activeObjectHydration = _refreshObjectCoreDetails(schema, name, type);
+      unawaited(_activeObjectHydration);
       return;
     }
 
@@ -546,9 +549,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final objectId = int.tryParse(_str(row, 'object_id'));
       if (!hasCompleteDetails || (!isFresh && _autoMetadataRefresh)) {
         if (objectId != null) {
-          unawaited(_refreshSingleObjectMetadata(objectId, schema, name));
+          _activeObjectHydration = _refreshSingleObjectMetadata(objectId, schema, name);
+          unawaited(_activeObjectHydration);
         } else {
-          unawaited(_refreshObjectCoreDetails(schema, name, type));
+          _activeObjectHydration = _refreshObjectCoreDetails(schema, name, type);
+          unawaited(_activeObjectHydration);
         }
       }
     } catch (_) {
@@ -673,6 +678,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _objectAuxiliary.containsKey(tab) ||
         _auxiliaryLoadingTabs.contains(tab)) {
       return;
+    }
+    final pendingHydration = _activeObjectHydration;
+    if (pendingHydration != null) {
+      await pendingHydration;
+      if (!mounted || _objectAuxiliary.containsKey(tab)) return;
+      _activeObjectHydration = null;
     }
     final schema = _schema!;
     final objectName = _object!;
@@ -1418,6 +1429,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _schema == null || _object == null) {
       return;
     }
+    final pendingHydration = _activeObjectHydration;
+    if (pendingHydration != null) await pendingHydration;
+    if (!force && _extendedDetailsLoaded) return;
     final schema = _schema!;
     final objectName = _object!;
     setState(() => _extendedDetailsLoading = true);
