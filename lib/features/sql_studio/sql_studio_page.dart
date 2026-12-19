@@ -289,9 +289,15 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   }
 
   Future<void> _showFindReplace({required bool replace}) async {
-    final find = TextEditingController(
-      text: _sqlController.selection.text,
-    );
+    final selection = _sqlController.selection;
+    final selectionStart = selection.start;
+    final selectionEnd = selection.end;
+    final selectedText = selectionStart >= 0 &&
+            selectionEnd <= _sqlController.text.length &&
+            selectionStart < selectionEnd
+        ? _sqlController.text.substring(selectionStart, selectionEnd)
+        : '';
+    final find = TextEditingController(text: selectedText);
     final replacement = TextEditingController();
     final action = await showDialog<String>(
       context: context,
