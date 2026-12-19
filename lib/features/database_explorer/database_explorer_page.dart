@@ -2301,6 +2301,58 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     );
   }
 
+  Text _catalogMatchText(
+    String value, {
+    required ThemeData theme,
+    double fontSize = 11,
+    int? maxLines,
+  }) {
+    final query = _objectSearch.trim();
+    final baseStyle = TextStyle(
+      fontSize: fontSize,
+      color: theme.colorScheme.onSurface,
+    );
+    if (query.isEmpty) {
+      return Text(
+        value,
+        maxLines: maxLines,
+        overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
+        style: baseStyle,
+      );
+    }
+
+    final lowerValue = value.toLowerCase();
+    final lowerQuery = query.toLowerCase();
+    final spans = <TextSpan>[];
+    var offset = 0;
+    while (offset < value.length) {
+      final matchIndex = lowerValue.indexOf(lowerQuery, offset);
+      if (matchIndex < 0) {
+        spans.add(TextSpan(text: value.substring(offset)));
+        break;
+      }
+      if (matchIndex > offset) {
+        spans.add(TextSpan(text: value.substring(offset, matchIndex)));
+      }
+      spans.add(TextSpan(
+        text: value.substring(matchIndex, matchIndex + query.length),
+        style: TextStyle(
+          fontSize: fontSize + 1.5,
+          fontWeight: FontWeight.w800,
+          color: theme.colorScheme.primary,
+        ),
+      ));
+      offset = matchIndex + query.length;
+    }
+
+    return Text.rich(
+      TextSpan(children: spans),
+      maxLines: maxLines,
+      overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
+      style: baseStyle,
+    );
+  }
+
   Widget _userTypeTile(Map<String, dynamic> row) {
     final selected = identical(_selectedUserType, row) ||
         (_selectedUserType != null &&
@@ -2312,7 +2364,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       selected: selected,
       leading: const Icon(Icons.data_object_outlined, size: 17),
-      title: Text(_str(row, 'type_name'), style: const TextStyle(fontSize: 11)),
+      title: _catalogMatchText(_str(row, 'type_name'), theme: Theme.of(context)),
       subtitle: Text(
           _str(row, 'is_table_type') == 'true' ||
                   _str(row, 'is_table_type') == '1'
@@ -2334,7 +2386,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       leading: Icon(
           isRole ? Icons.admin_panel_settings_outlined : Icons.person_outline,
           size: 17,),
-      title: Text(_str(row, 'name'), style: const TextStyle(fontSize: 11)),
+      title: _catalogMatchText(_str(row, 'name'), theme: Theme.of(context)),
       subtitle:
           Text(_str(row, 'type_desc'), style: const TextStyle(fontSize: 10)),
       onTap: () => _selectPrincipal(row),
@@ -2480,9 +2532,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         selected: selected,
         selectedTileColor: theme.colorScheme.primaryContainer,
         leading: Icon(icon, size: 17),
-        title: Text(name,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11),),
+        title: _catalogMatchText(
+          name,
+          theme: theme,
+          maxLines: 1,
+        ),
         subtitle: Text(
           type == 'SYNONYM'
               ? 'Синоним → ${_str(row, 'base_object_name')}'
