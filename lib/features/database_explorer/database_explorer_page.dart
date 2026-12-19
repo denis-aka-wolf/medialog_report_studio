@@ -265,8 +265,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         cached = _metadataMode == 'ram' ? _ramMetadata[key] : null;
         cached ??= await repository.loadSnapshot(
             serverName: server, databaseName: databaseName,);
-        if (cached != null && _metadataMode == 'ram')
+        if (cached != null && _metadataMode == 'ram') {
           _ramMetadata[key] = cached;
+        }
       }
     } catch (_) {
       // A cache read failure must not prevent a direct SQL Server refresh.
@@ -340,8 +341,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _lastMetadataSync = snapshot.syncedAt;
         _clearSelection();
       },);
-      if (_metadataMode != 'direct')
+      if (_metadataMode != 'direct') {
         unawaited(_hydrateMissingObjectMetadata(force: force));
+      }
     } catch (error) {
       if (repository != null && server.isNotEmpty && databaseName.isNotEmpty) {
         try {
@@ -460,8 +462,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         while (_metadataHydrationPauseUntil != null &&
             DateTime.now().isBefore(_metadataHydrationPauseUntil!)) {
           await Future<void>.delayed(const Duration(milliseconds: 250));
-          if (!mounted || widget.service.activeDatabaseName != databaseName)
+          if (!mounted || widget.service.activeDatabaseName != databaseName) {
             return;
+          }
         }
         final batch = missingIds.skip(offset).take(30).toList();
         final metadataRows =
@@ -775,8 +778,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (pendingHydration != null) {
       setState(() => _auxiliaryLoadingTabs.add(tab));
       await pendingHydration;
-      if (!mounted || _schema != requestedSchema || _object != requestedObject)
+      if (!mounted || _schema != requestedSchema || _object != requestedObject) {
         return;
+      }
       if (_objectAuxiliary.containsKey(tab)) {
         setState(() => _auxiliaryLoadingTabs.remove(tab));
         return;
@@ -912,9 +916,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (!mounted || _schema != schema || _object != objectName) return;
       setState(() {
         _objectAuxiliary[tab] = rows;
-        if (tab == 'SQL')
+        if (tab == 'SQL') {
           _definition =
               rows.isEmpty ? null : rows.first['definition']?.toString();
+        }
       },);
       if (_metadataMode != 'direct' && tab != 'Данные') {
         try {
@@ -2193,8 +2198,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               onTap: () {
                 setState(
                     () => _securityCatalogExpanded = !_securityCatalogExpanded,);
-                if (!_catalogPrincipalsLoaded)
+                if (!_catalogPrincipalsLoaded) {
                   _loadCatalogExtras(principals: true);
+                }
               },
             );
           case 'securityGroup':
@@ -2344,8 +2350,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           objectName: 'principal:$id',
         );
         if (!mounted ||
-            _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString())
+            _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) {
           return;
+        }
         final permissions = cached?.details['permissions'];
         if (permissions is List) {
           setState(() {
@@ -2375,8 +2382,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final permissions =
           await widget.service.getDatabasePrincipalPermissions(principalId: id);
       if (!mounted ||
-          _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString())
+          _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) {
         return;
+      }
       setState(() {
         _principalPermissions = permissions;
         _principalPermissionsLoading = false;
@@ -3213,9 +3221,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         widget.onOpenQuery(editableDefinition);
       }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Не удалось получить SQL-код: $error')),);
+          SnackBar(content: Text('Не удалось получить SQL-код: $error')),
+        );
+      }
     }
   }
 
