@@ -342,6 +342,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _loading = true;
       _error = null;
       _expandedSchemas.clear();
+      _expandedCatalogCategories.clear();
+      _securityCatalogExpanded = false;
+      _securityUsersExpanded = false;
+      _securityRolesExpanded = false;
       _clearSelection();
       _databasePrincipals = [];
       _userDefinedTypes = [];
