@@ -2,6 +2,7 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
@@ -1592,6 +1593,30 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
     }
   }
 
+  Future<void> _pickDataDirectory() async {
+    try {
+      final selectedDirectory = await FilePicker.platform.getDirectoryPath(
+        dialogTitle: 'Выберите каталог данных',
+        initialDirectory: _directoryController.text.trim().isEmpty
+            ? null
+            : _directoryController.text.trim(),
+      );
+      if (selectedDirectory == null || !mounted) return;
+      setState(() {
+        _directoryController.text = selectedDirectory;
+        _directoryChangeQueued =
+            selectedDirectory != _loadedDirectory;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось открыть выбор каталога: $error'),
+        ),
+      );
+    }
+  }
+
   Future<bool> _save() async {
     if (_loading) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1775,13 +1800,29 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    TextField(
-                      controller: _directoryController,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        labelText: 'Путь к папке данных',
-                        border: OutlineInputBorder(),
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _directoryController,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              labelText: 'Путь к папке данных',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: OutlinedButton.icon(
+                            onPressed: _pickDataDirectory,
+                            icon: const Icon(Icons.folder_open_outlined),
+                            label: const Text('Обзор...'),
+                          ),
+                        ),
+                      ],
                     ),
                     if (_directoryChangeQueued)
                       Padding(
