@@ -1638,12 +1638,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final description = _str(rows.first, 'description');
       setState(() {
         _objectAuxiliary['properties'] = rows;
-        if (description.isNotEmpty) {
-          for (final row in _objects) {
-            if (_str(row, 'schema_name') == schema &&
-                _str(row, 'object_name') == objectName) {
-              row['description'] = description;
-            }
+        for (final row in _objects) {
+          if (_str(row, 'schema_name') == schema &&
+              _str(row, 'object_name') == objectName) {
+            row['description'] = description;
           }
         }
       });
