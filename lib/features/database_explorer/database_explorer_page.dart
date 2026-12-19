@@ -3600,12 +3600,13 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                       ),
                     Expanded(
                       flex: 3,
-                      child: _ExplorerPanel(
-                        title: 'Рабочая область',
-                        count: 0,
-                        searchHint: 'Поиск по структуре...',
-                        searchText: '',
-                        onSearchChanged: (_) {},
+                      child: Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                         child: const Center(
                           child: Padding(
                             padding: EdgeInsets.all(24),
