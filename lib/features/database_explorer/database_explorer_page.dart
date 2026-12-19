@@ -3519,13 +3519,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                         final name = _str(row, 'name');
                                         final state = _str(row, 'state_desc');
                                         return DropdownMenuItem<String>(
-                                            value: name,
-                                            enabled: !_loading &&
-                                                state.toUpperCase() == 'ONLINE',
-                                            child: Text(
-                                              name,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
+                                          value: name,
+                                          enabled: !_loading &&
+                                              state.toUpperCase() == 'ONLINE',
+                                          child: Text(
+                                            name,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         );
                                       }).toList(),
