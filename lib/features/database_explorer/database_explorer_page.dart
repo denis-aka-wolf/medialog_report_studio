@@ -2815,12 +2815,16 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_isTabularType(type))
-              IconButton(
-                tooltip: _expandedTabularObjects.contains('${schema.toLowerCase()}::${name.toLowerCase()}') ? 'Свернуть столбцы' : 'Развернуть столбцы',
-                visualDensity: VisualDensity.compact,
-                iconSize: 17,
-                onPressed: () => _toggleObjectColumns(row),
-                icon: Icon(_expandedTabularObjects.contains('${schema.toLowerCase()}::${name.toLowerCase()}') ? Icons.expand_less : Icons.expand_more),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(
+                  _expandedTabularObjects.contains(
+                    '${schema.toLowerCase()}::${name.toLowerCase()}',
+                  )
+                      ? Icons.expand_less
+                      : Icons.expand_more,
+                  size: 17,
+                ),
               ),
             PopupMenuButton<String>(
           tooltip: 'Действия',
@@ -2877,7 +2881,14 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             ),
           ],
         ),
-        onTap: () => _selectObject(row),
+        onTap: () {
+          if (_isTabularType(type)) {
+            _toggleObjectColumns(row);
+          } else {
+            _selectObject(row);
+          }
+        },
+        onLongPress: _isTabularType(type) ? () => _selectObject(row) : null,
       ),
     );
   }
