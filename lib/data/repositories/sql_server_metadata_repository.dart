@@ -325,6 +325,65 @@ class SqlServerMetadataRepository {
     settingsVersion.value++;
   }
 
+
+  Future<Map<String, ({DateTime checkedAt, bool ignoreForever})>>
+      loadDescriptionCheckStates({
+    required String serverName,
+    required String databaseName,
+  }) async {
+    final rows = await database.readSelect(
+      'SELECT state_key, checked_at, ignore_forever '
+      'FROM sql_description_check_state WHERE server_name = ? AND database_name = ?',
+      variables: [
+        Variable.withString(serverName),
+        Variable.withString(databaseName),
+      ],
+    );
+    return {
+      for (final row in rows)
+        row.read<String>('state_key'): (
+          checkedAt: DateTime.fromMillisecondsSinceEpoch(
+            row.read<int>('checked_at'),
+          ),
+          ignoreForever: row.read<int>('ignore_forever') == 1,
+        ),
+    };
+  }
+
+  Future<void> saveDescriptionCheckState({
+    required String serverName,
+    required String databaseName,
+    required String schemaName,
+    required String objectName,
+    required DateTime checkedAt,
+    required bool ignoreForever,
+  }) async {
+    final key = [
+      serverName.trim().toLowerCase(),
+      databaseName.trim().toLowerCase(),
+      schemaName.trim().toLowerCase(),
+      objectName.trim().toLowerCase(),
+    ].join('::');
+    await _write(
+      () => database.customStatement(
+        'INSERT INTO sql_description_check_state '
+        '(state_key, server_name, database_name, schema_name, object_name, checked_at, ignore_forever) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(state_key) DO UPDATE SET '
+        'checked_at = excluded.checked_at, ignore_forever = excluded.ignore_forever',
+        [
+          key,
+          serverName,
+          databaseName,
+          schemaName,
+          objectName,
+          checkedAt.millisecondsSinceEpoch,
+          ignoreForever ? 1 : 0,
+        ],
+      ),
+      priority: SqliteOperationPriority.background,
+    );
+  }
+
   Object _encodeFallback(Object? value) => value?.toString() ?? '';
 
   List<Map<String, dynamic>> _decodeRows(String json) {
