@@ -155,6 +155,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (databaseRequestChanged) {
       // Expanded schema state belongs to one database, never carry it over.
       _expandedSchemas.clear();
+      _expandedCatalogCategories.clear();
+      _securityCatalogExpanded = false;
+      _securityUsersExpanded = false;
+      _securityRolesExpanded = false;
     }
     final skipLocalDatabaseReload =
         databaseRequestChanged && _skipNextDatabaseChangeReload;
@@ -416,6 +420,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       // next activation/reconnect continues with only missing objects.
     } finally {
       _metadataHydrationRunning = false;
+      if (mounted && widget.isConnected && widget.isActive &&
+          widget.service.activeDatabaseName != databaseName) {
+        Future<void>.delayed(const Duration(milliseconds: 350), () {
+          if (mounted && widget.isConnected && widget.isActive) {
+            return _hydrateMissingObjectMetadata();
+          }
+        });
+      }
     }
   }
 
