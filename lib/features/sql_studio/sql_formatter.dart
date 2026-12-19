@@ -23,7 +23,8 @@ class SqlFormatter {
     'select', 'from', 'where', 'having', 'group', 'order', 'union',
     'except', 'intersect', 'insert', 'update', 'delete', 'merge',
     'with', 'begin', 'commit', 'rollback', 'declare', 'create',
-    'alter', 'drop', 'exec', 'execute',
+    'alter', 'drop', 'exec', 'execute', 'inner', 'left', 'right', 'full',
+    'cross', 'and', 'or', 'on',
   };
 
   static String format(String source) {
