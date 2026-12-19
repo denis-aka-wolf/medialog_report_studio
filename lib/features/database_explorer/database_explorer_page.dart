@@ -70,6 +70,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   bool _extendedDetailsLoaded = false;
   bool _skipNextDatabaseChangeReload = false;
   Timer? _metadataRefreshTimer;
+  Timer? _descriptionCheckTimer;
+  bool _descriptionCheckRunning = false;
+  bool _descriptionCheckEnabled = true;
+  int _descriptionCheckIntervalHours = 168;
   final Map<String, SqlMetadataSnapshot> _ramMetadata = {};
   final Map<String, ({Map<String, dynamic> details, DateTime syncedAt})>
       _ramObjectDetails = {};
@@ -117,6 +121,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     SqlServerMetadataRepository.settingsVersion
         .removeListener(_onMetadataSettingsChanged);
     _metadataRefreshTimer?.cancel();
+    _descriptionCheckTimer?.cancel();
     _objectSearchController.dispose();
     super.dispose();
   }
@@ -726,13 +731,22 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final mode = await repository.loadSetting('cache_mode');
       final enabled = await repository.loadSetting('auto_refresh_enabled');
       final interval = await repository.loadSetting('refresh_interval_seconds');
+      final descriptionEnabled =
+          await repository.loadSetting('description_check_enabled');
+      final descriptionInterval = await repository.loadSetting(
+        'description_check_interval_hours',
+      );
       if (!mounted) return;
       setState(() {
         _metadataMode = mode ?? 'ram';
         _autoMetadataRefresh = enabled != 'false';
         _metadataIntervalSeconds = int.tryParse(interval ?? '') ?? 300;
+        _descriptionCheckEnabled = descriptionEnabled != 'false';
+        _descriptionCheckIntervalHours =
+            (int.tryParse(descriptionInterval ?? '') ?? 168).clamp(1, 8760);
       },);
       _scheduleMetadataRefresh();
+      _scheduleDescriptionCheck();
     } catch (_) {
       _scheduleMetadataRefresh();
     }
@@ -747,6 +761,287 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         if (mounted && widget.isConnected && widget.isActive) _reload();
       },
     );
+  }
+
+
+  void _scheduleDescriptionCheck() {
+    _descriptionCheckTimer?.cancel();
+    if (!_descriptionCheckEnabled) return;
+    _descriptionCheckTimer = Timer.periodic(
+      Duration(hours: _descriptionCheckIntervalHours),
+      (_) {
+        if (mounted && widget.isConnected && widget.isActive) {
+          unawaited(_checkKnownDescriptions());
+        }
+      },
+    );
+  }
+
+  String? _triggerDescription(String name, String type) {
+    final upper = name.toUpperCase();
+    if (type != 'SQL_TRIGGER' && type != 'CLR_TRIGGER') return null;
+    if (upper == 'TUD_KRN_SYS_TRACE' ||
+        upper == 'TUD_KRN_SYS_TRACE_LOG') {
+      return 'Системный триггер. Журнал защиты аудита: запрещает UPDATE и DELETE и выполняет ROLLBACK.';
+    }
+    if (upper.startsWith('TI_')) {
+      return 'Системный триггер DBKernel. Обрабатывает INSERT для таблицы ${upper.substring(3)}.';
+    }
+    if (upper.startsWith('TU_')) {
+      return 'Системный триггер DBKernel. Обрабатывает UPDATE для таблицы ${upper.substring(3)}.';
+    }
+    if (upper.startsWith('TD_')) {
+      return 'Системный триггер DBKernel. Обрабатывает DELETE для таблицы ${upper.substring(3)}.';
+    }
+    return null;
+  }
+
+  Future<void> _checkKnownDescriptions({
+    bool force = false,
+    List<Map<String, dynamic>>? catalog,
+  }) async {
+    if (_descriptionCheckRunning ||
+        !_descriptionCheckEnabled ||
+        !widget.isConnected ||
+        !widget.isActive) {
+      return;
+    }
+    final server = widget.service.serverName;
+    final databaseName = widget.service.activeDatabaseName;
+    if (server.isEmpty || databaseName.isEmpty) return;
+    _descriptionCheckRunning = true;
+    try {
+      final objects = catalog ?? await widget.service.getDatabaseObjects();
+      final db = await SqlStudioDatabase.instance;
+      final repository = SqlServerMetadataRepository(db);
+      final states = await repository.loadDescriptionCheckStates(
+        serverName: server,
+        databaseName: databaseName,
+      );
+      final now = DateTime.now();
+      final interval = Duration(hours: _descriptionCheckIntervalHours);
+      final groups = <String, Map<String, dynamic>>{};
+
+      for (final row in objects) {
+        final name = _str(row, 'object_name');
+        final schema = _str(row, 'schema_name');
+        final type = _str(row, 'object_type_desc');
+        if (name.isEmpty || schema.isEmpty) continue;
+        final knownDescription = _medialogTableDescriptions[name.toUpperCase()];
+        final triggerDescription = _triggerDescription(name, type);
+        if (knownDescription == null && triggerDescription == null) continue;
+        final ownerName = triggerDescription == null
+            ? name
+            : (name.toUpperCase().startsWith('TUD_')
+                ? name.substring(4)
+                : name.substring(3));
+        final ownerKey =
+            '${schema.toLowerCase()}::${ownerName.toLowerCase()}';
+        final stateKey = '${server.trim().toLowerCase()}::'
+            '${databaseName.trim().toLowerCase()}::'
+            '${schema.trim().toLowerCase()}::${ownerName.trim().toLowerCase()}';
+        final state = states[stateKey];
+        if (state?.ignoreForever == true) continue;
+        if (!force &&
+            state != null &&
+            now.difference(state.checkedAt) < interval) {
+          continue;
+        }
+        final group = groups.putIfAbsent(ownerKey, () => {
+          'schema': schema,
+          'table': ownerName,
+          'items': <Map<String, String>>[],
+        });
+        if (triggerDescription != null) {
+          if (_str(row, 'description').trim().isEmpty) {
+            (group['items'] as List<Map<String, String>>).add({
+              'object': name,
+              'type': type,
+              'description': triggerDescription,
+              'kind': 'trigger',
+            });
+          }
+        } else if (_str(row, 'description').trim().isEmpty) {
+          (group['items'] as List<Map<String, String>>).add({
+            'object': name,
+            'type': type,
+            'description': knownDescription,
+            'kind': 'object',
+          });
+        }
+      }
+
+      for (final entry in groups.entries.toList()) {
+        final group = entry.value;
+        final schema = group['schema'] as String;
+        final table = group['table'] as String;
+        final suggestions = _medialogColumnDescriptions.entries
+            .where((item) => item.key.toUpperCase().startsWith('${table.toUpperCase()}.'))
+            .toList();
+        if (suggestions.isNotEmpty) {
+          Map<String, dynamic>? tableRow;
+          for (final row in objects) {
+            if (_str(row, 'schema_name').toLowerCase() == schema.toLowerCase() &&
+                _str(row, 'object_name').toLowerCase() == table.toLowerCase() &&
+                _isTableType(_str(row, 'object_type_desc'))) {
+              tableRow = row;
+              break;
+            }
+          }
+          if (tableRow != null) {
+            final columns = await widget.service.getColumns(
+              schema: schema,
+              table: table,
+            );
+            for (final column in columns) {
+              final columnName = _str(column, 'COLUMN_NAME');
+              final suggestion = _suggestedColumnDescription(table, columnName);
+              if (suggestion != null &&
+                  _str(column, 'description').trim().isEmpty) {
+                (group['items'] as List<Map<String, String>>).add({
+                  'object': table,
+                  'type': _str(tableRow, 'object_type_desc'),
+                  'column': columnName,
+                  'description': suggestion,
+                  'kind': 'column',
+                });
+              }
+            }
+          }
+        }
+        if ((group['items'] as List).isEmpty) {
+          await repository.saveDescriptionCheckState(
+            serverName: server,
+            databaseName: databaseName,
+            schemaName: schema,
+            objectName: table,
+            checkedAt: now,
+            ignoreForever: false,
+          );
+          groups.remove(entry.key);
+        }
+      }
+
+      if (groups.isEmpty || !mounted) return;
+      final ignoreByTable = <String, bool>{
+        for (final key in groups.keys) key: false,
+      };
+      final accepted = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, updateDialog) => AlertDialog(
+            title: const Text('Найдены объекты без описаний'),
+            content: SizedBox(
+              width: 580,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 480),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    const Text(
+                      'В текущей базе найдены известные объекты Medialog, '
+                      'у которых отсутствует MS_Description. Заполнить автоматически?',
+                    ),
+                    const SizedBox(height: 12),
+                    for (final entry in groups.entries)
+                      Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${entry.value['schema']}.${entry.value['table']}',
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              for (final item in entry.value['items'] as List<Map<String, String>>)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4, left: 8),
+                                  child: Text(
+                                    item['kind'] == 'column'
+                                        ? 'Столбец ${item['column']}'
+                                        : item['kind'] == 'trigger'
+                                            ? 'Триггер ${item['object']}'
+                                            : 'Описание таблицы',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ),
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                value: ignoreByTable[entry.key] ?? false,
+                                title: const Text('Больше не спрашивать для этой таблицы'),
+                                onChanged: (value) => updateDialog(
+                                  () => ignoreByTable[entry.key] = value ?? false,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Не сейчас'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Заполнить автоматически'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      for (final entry in groups.entries) {
+        final group = entry.value;
+        final schema = group['schema'] as String;
+        final table = group['table'] as String;
+        final ignore = ignoreByTable[entry.key] ?? false;
+        if (accepted == true) {
+          for (final item in group['items'] as List<Map<String, String>>) {
+            final sql = _descriptionSql(
+              schema: schema,
+              objectName: item['object']!,
+              objectType: item['type']!,
+              value: item['description']!,
+              columnName: item['column'],
+            );
+            await widget.service.executeDdl(sql);
+          }
+        }
+        await repository.saveDescriptionCheckState(
+          serverName: server,
+          databaseName: databaseName,
+          schemaName: schema,
+          objectName: table,
+          checkedAt: DateTime.now(),
+          ignoreForever: ignore,
+        );
+      }
+      if (accepted == true && mounted) {
+        await _reload(force: true);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Описания добавлены.')),
+          );
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось проверить описания: $error')),
+        );
+      }
+    } finally {
+      _descriptionCheckRunning = false;
+    }
   }
 
   @override
@@ -899,6 +1194,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           _loading = false;
         },);
       }
+      unawaited(_checkKnownDescriptions(catalog: cached?.objects));
       if (!force &&
           cacheHasObjectIds &&
           (!_autoMetadataRefresh || cacheIsFresh)) {
@@ -948,6 +1244,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _clearSelection();
       },);
       _notifyPropertiesChanged();
+      unawaited(_checkKnownDescriptions(force: force, catalog: objects));
       if (_metadataMode != 'direct') {
         unawaited(_hydrateMissingObjectMetadata(force: force));
       }
