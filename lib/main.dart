@@ -200,8 +200,8 @@ class _ReportStudioAppState extends State<ReportStudioApp> {
       extensions: [
         AppThemeColors(
           catalogSearchMatch: isDark
-              ? const Color(0xFF8FB8FF)
-              : const Color(0xFF315FA8),
+              ? const Color.fromARGB(255, 17, 80, 190)
+              : const Color.fromARGB(255, 28, 62, 116),
         ),
       ],
       scaffoldBackgroundColor:
