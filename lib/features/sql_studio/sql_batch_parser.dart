@@ -33,7 +33,8 @@ class SqlBatchParser {
         final repeatCount = repeatText == null ? 1 : int.parse(repeatText);
         if (repeatCount < 1) {
           throw const FormatException(
-              'GO repeat count must be greater than zero.');
+            'GO repeat count must be greater than zero.',
+          );
         }
         final sql = buffer.toString().trim();
         if (sql.isNotEmpty) {
