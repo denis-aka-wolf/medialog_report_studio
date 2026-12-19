@@ -19,6 +19,8 @@ class AppBackupService {
     'sql_document_versions',
     'sql_favorites',
     'sql_query_history',
+    'sql_studio_views',
+    'sql_studio_visual_views',
   ];
 
   static Future<Uint8List> createFullBackup(
@@ -279,6 +281,28 @@ class AppBackupService {
         'success',
         'error_text',
       },
+      'sql_studio_views': {
+        'id',
+        'title',
+        'description',
+        'category',
+        'sql_text',
+        'is_favorite',
+        'created_at',
+        'updated_at',
+      },
+      'sql_studio_visual_views': {
+        'id',
+        'title',
+        'description',
+        'category',
+        'visualization_type',
+        'source_sql',
+        'config_json',
+        'is_favorite',
+        'created_at',
+        'updated_at',
+      },
     };
 
     for (final table in _queryTables) {
@@ -289,6 +313,8 @@ class AppBackupService {
 
     await SqliteWriteCoordinator.instance.run<void>(
       action: () => database.transaction(() async {
+        await database.customStatement('DELETE FROM sql_studio_visual_views');
+        await database.customStatement('DELETE FROM sql_studio_views');
         await database.customStatement('DELETE FROM sql_query_history');
         await database.customStatement('DELETE FROM sql_favorites');
         await database.customStatement('DELETE FROM sql_document_versions');
