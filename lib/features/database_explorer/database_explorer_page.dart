@@ -1357,8 +1357,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       principalById.putIfAbsent(_str(row, 'principal_id'), () => row);
     }
     final uniquePrincipals = principalById.values.toList();
-    final users = uniquePrincipals.where((row) => _str(row,'type_desc') != 'DATABASE_ROLE').toList();
-    final roles = uniquePrincipals.where((row) => _str(row,'type_desc') == 'DATABASE_ROLE').toList();
+    final users = uniquePrincipals.where((row) =>
+      _str(row,'type_desc') != 'DATABASE_ROLE' &&
+      (query.isEmpty || _str(row,'name').toLowerCase().contains(query))
+    ).toList();
+    final roles = uniquePrincipals.where((row) =>
+      _str(row,'type_desc') == 'DATABASE_ROLE' &&
+      (query.isEmpty || _str(row,'name').toLowerCase().contains(query))
+    ).toList();
     final securityChildren = <Widget>[
       _catalogGroup(
         title: 'Пользователи',
@@ -1496,7 +1502,16 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       selectedTileColor: theme.colorScheme.primaryContainer,
       leading: Icon(icon, size: 17),
       title: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
-      subtitle: Text(_str(row, 'is_ms_shipped') == '1' || _str(row, 'is_ms_shipped').toLowerCase() == 'true' ? 'Системный объект · $schema' : 'Схема: $schema', style: const TextStyle(fontSize: 9)),
+      subtitle: Text(
+        type == 'SYNONYM'
+            ? 'Синоним → ${_str(row, 'base_object_name')}'
+            : (_str(row, 'is_ms_shipped') == '1' || _str(row, 'is_ms_shipped').toLowerCase() == 'true'
+                ? 'Системный объект · $schema'
+                : 'Схема: $schema'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 9),
+      ),
       trailing: PopupMenuButton<String>(
         tooltip: 'Действия',
         onSelected: (action) {
