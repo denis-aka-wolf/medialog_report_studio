@@ -2419,7 +2419,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             current: objectDescription,
             suggestion: _suggestedObjectDescription(),
             onEdit: () => _editDescription(
-              current: _str(objectRow, 'description'),
+              current: objectDescription,
               schema: _schema ?? '',
               objectName: _object ?? '',
               objectType: _objectType,
