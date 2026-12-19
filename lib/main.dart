@@ -1593,6 +1593,12 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
   }
 
   Future<bool> _save() async {
+    if (_loading) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Дождитесь загрузки текущих настроек.')),
+      );
+      return false;
+    }
     final value = int.tryParse(_intervalController.text.trim());
     if (value == null || value < 1) {
       ScaffoldMessenger.of(context).showSnackBar(
