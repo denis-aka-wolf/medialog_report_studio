@@ -458,37 +458,30 @@ class _StudioHomePageState extends State<StudioHomePage> {
                             'Сохранённые SQL-запросы, источники данных и шаблоны отчётов.',
                         stage: 'Этап 5 · Повторное использование',
                       ),
-                      Column(
-                        children: [
-                          _AppearanceSettings(
-                            themeMode: widget.themeMode,
-                            onChanged: widget.onThemeModeChanged,
-                          ),
-                          const _MetadataCacheSettings(),
-                          Expanded(
-                            child: SqlServerConnectionPage(
-                              key: _connectionPageKey,
-                              service: _connectionService,
-                              onConnectionChanged: (value) {
-                                setState(() => _isConnected = value);
-                              },
-                              onProfilesChanged: (profiles) {
-                                setState(() => _profiles = profiles);
-                              },
-                              onSelectedProfileChanged: (id) {
-                                setState(() => _selectedProfileId = id);
-                              },
-                              onConnectionBusyChanged: (value) {
-                                setState(() => _isConnecting = value);
-                              },
-                              onConnectionError: (message) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(message)),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
+                      _SettingsPage(
+                        themeMode: widget.themeMode,
+                        onThemeModeChanged: widget.onThemeModeChanged,
+                        connectionSettings: SqlServerConnectionPage(
+                          key: _connectionPageKey,
+                          service: _connectionService,
+                          onConnectionChanged: (value) {
+                            setState(() => _isConnected = value);
+                          },
+                          onProfilesChanged: (profiles) {
+                            setState(() => _profiles = profiles);
+                          },
+                          onSelectedProfileChanged: (id) {
+                            setState(() => _selectedProfileId = id);
+                          },
+                          onConnectionBusyChanged: (value) {
+                            setState(() => _isConnecting = value);
+                          },
+                          onConnectionError: (message) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(message)),
+                            );
+                          },
+                        ),
                       ),
                     ],
                   ),
@@ -936,6 +929,132 @@ class _AppearanceSettings extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SettingsPage extends StatefulWidget {
+  const _SettingsPage({
+    required this.themeMode,
+    required this.onThemeModeChanged,
+    required this.connectionSettings,
+  });
+
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeModeChanged;
+  final Widget connectionSettings;
+
+  @override
+  State<_SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<_SettingsPage>
+    with SingleTickerProviderStateMixin {
+  final GlobalKey<_MetadataCacheSettingsState> _metadataKey =
+      GlobalKey<_MetadataCacheSettingsState>();
+  late final TabController _tabController;
+  late ThemeMode _draftThemeMode = widget.themeMode;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SettingsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.themeMode != widget.themeMode) {
+      _draftThemeMode = widget.themeMode;
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveSettings() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final metadataSaved = await _metadataKey.currentState?._save() ?? false;
+      if (!metadataSaved || !mounted) return;
+      await widget.onThemeModeChanged(_draftThemeMode);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Настройки сохранены.')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: TabBar(
+            controller: _tabController,
+            tabs: const [
+              Tab(text: 'Подключение', icon: Icon(Icons.storage_outlined)),
+              Tab(text: 'Общие настройки', icon: Icon(Icons.tune)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              widget.connectionSettings,
+              Column(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _AppearanceSettings(
+                            themeMode: _draftThemeMode,
+                            onChanged: (mode) {
+                              setState(() => _draftThemeMode = mode);
+                            },
+                          ),
+                          _MetadataCacheSettings(key: _metadataKey),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(28, 8, 28, 16),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.icon(
+                        onPressed: _saving ? null : _saveSettings,
+                        icon: _saving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.save_outlined, size: 18),
+                        label: const Text('Сохранить настройки'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1420,6 +1539,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       TextEditingController(text: '5');
   final TextEditingController _directoryController = TextEditingController();
   bool _directoryChangeQueued = false;
+  String _loadedDirectory = '';
   bool _enabled = true;
   String _unit = 'minutes';
   String _mode = 'ram';
@@ -1457,6 +1577,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         _enabled = enabled != 'false';
         _mode = mode;
         _directoryController.text = dataDirectory;
+        _loadedDirectory = dataDirectory;
         if (interval % 60 == 0) {
           _unit = 'minutes';
           _intervalController.text = (interval ~/ 60).toString();
@@ -1471,13 +1592,13 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
     }
   }
 
-  Future<void> _save() async {
+  Future<bool> _save() async {
     final value = int.tryParse(_intervalController.text.trim());
     if (value == null || value < 1) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Укажите корректный интервал больше нуля.')),
       );
-      return;
+      return false;
     }
     final seconds = (value * (_unit == 'minutes' ? 60 : 1)).clamp(1, 86400);
     try {
@@ -1488,42 +1609,25 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         seconds.toString(),
       );
       await repository.saveSetting('cache_mode', _mode);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Настройки метаданных сохранены.')),
-        );
+      final directory = _directoryController.text.trim();
+      if (directory != _loadedDirectory) {
+        await SqlStudioDatabase.requestDataDirectoryChange(directory);
+        _loadedDirectory = directory;
+        if (mounted) setState(() => _directoryChangeQueued = true);
       }
+      return true;
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Не удалось сохранить настройки метаданных: $error'),
+            content: Text('Не удалось сохранить настройки: $error'),
           ),
         );
       }
+      return false;
     }
   }
 
-  Future<void> _queueDirectoryChange() async {
-    final path = _directoryController.text.trim();
-    if (path.isEmpty) return;
-    try {
-      await SqlStudioDatabase.requestDataDirectoryChange(path);
-      if (!mounted) return;
-      setState(() => _directoryChangeQueued = true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Путь сохранён. Перезапустите приложение, чтобы перенести хранилище.'),
-          duration: Duration(seconds: 6),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось изменить путь хранилища: $error')),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1560,7 +1664,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                       ),
                       onChanged: (value) {
                         setState(() => _enabled = value ?? false);
-                        _save();
                       },
                     ),
                     Wrap(
@@ -1581,7 +1684,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                               isDense: true,
                               border: OutlineInputBorder(),
                             ),
-                            onSubmitted: (_) => _save(),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -1607,7 +1709,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                                 ? (value) {
                                     if (value == null) return;
                                     setState(() => _unit = value);
-                                    _save();
                                   }
                                 : null,
                           ),
@@ -1638,21 +1739,12 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                             onChanged: (value) {
                               if (value == null) return;
                               setState(() => _mode = value);
-                              _save();
                             },
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: _save,
-                        icon: const Icon(Icons.save_outlined, size: 18),
-                        label: const Text('Сохранить настройки'),
-                      ),
-                    ),
                     const Divider(height: 28),
                     const Text(
                       'Хранилище данных',
@@ -1667,25 +1759,13 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _directoryController,
-                            decoration: const InputDecoration(
-                              isDense: true,
-                              labelText: 'Путь к папке данных',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton.icon(
-                          onPressed: _queueDirectoryChange,
-                          icon: const Icon(Icons.folder_outlined, size: 18),
-                          label: const Text('Изменить'),
-                        ),
-                      ],
+                    TextField(
+                      controller: _directoryController,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        labelText: 'Путь к папке данных',
+                        border: OutlineInputBorder(),
+                      ),
                     ),
                     if (_directoryChangeQueued)
                       Padding(
