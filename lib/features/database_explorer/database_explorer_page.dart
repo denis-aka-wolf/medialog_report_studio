@@ -3707,19 +3707,16 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 (type != 'SYNONYM' ||
                     _str(row, 'base_object_name').isEmpty)
             ? null
-            : Text(
+            : _catalogMatchText(
                 [
                   if (_str(row, 'description').trim().isNotEmpty)
                     _str(row, 'description').trim(),
                   if (type == 'SYNONYM')
                     'Синоним → ${_str(row, 'base_object_name')}',
                 ].join(' · '),
+                theme: theme,
+                fontSize: 9,
                 maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 9,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
               ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
