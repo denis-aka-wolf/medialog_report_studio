@@ -871,21 +871,13 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             'items': <Map<String, String>>[],
           },
         );
-        if (triggerDescription != null) {
-          if (_str(row, 'description').trim().isEmpty) {
-            (group['items'] as List<Map<String, String>>).add({
-              'object': name,
-              'type': type,
-              'description': triggerDescription,
-              'kind': 'trigger',
-            });
-          }
-        } else if (_str(row, 'description').trim().isEmpty) {
+        final suggestedDescription = triggerDescription ?? knownDescription!;
+        if (_str(row, 'description').trim() != suggestedDescription.trim()) {
           (group['items'] as List<Map<String, String>>).add({
             'object': name,
             'type': type,
-            'description': knownDescription!,
-            'kind': 'object',
+            'description': suggestedDescription,
+            'kind': triggerDescription == null ? 'object' : 'trigger',
           });
         }
       }
@@ -918,7 +910,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               final columnName = _str(column, 'COLUMN_NAME');
               final suggestion = _suggestedColumnDescription(table, columnName);
               if (suggestion != null &&
-                  _str(column, 'description').trim().isEmpty) {
+                  _str(column, 'description').trim() != suggestion.trim()) {
                 (group['items'] as List<Map<String, String>>).add({
                   'object': table,
                   'type': _str(tableRow, 'object_type_desc'),
@@ -962,8 +954,9 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   children: [
                     Text(
                       'База данных: $databaseName\\n'
-                      'Найдены известные объекты Medialog без MS_Description. '
-                      'Заполнить отсутствующие описания автоматически?',
+                      'Найдены известные объекты Medialog с отсутствующими '
+                      'или отличающимися описаниями. Применить системные описания? '
+                      'Подтверждение заменит текущие описания для перечисленных объектов и столбцов.',
                     ),
                     const SizedBox(height: 12),
                     for (final entry in groups.entries)
@@ -1014,7 +1007,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Заполнить автоматически'),
+                child: const Text('Применить системные описания'),
               ),
             ],
           ),
@@ -1054,7 +1047,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         await _reload(force: true);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Описания добавлены.')),
+            const SnackBar(content: Text('Системные описания применены.')),
           );
         }
       }
@@ -1498,6 +1491,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _error = null;
     },);
     _notifyPropertiesChanged();
+    unawaited(_refreshSelectedObjectDescription(schema, name));
 
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
@@ -1595,6 +1589,36 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     } catch (_) {
       // SQLite is an acceleration layer, not a reason to block the explorer.
       unawaited(_refreshObjectCoreDetails(schema, name, type));
+    }
+  }
+
+  Future<void> _refreshSelectedObjectDescription(
+    String schema,
+    String objectName,
+  ) async {
+    try {
+      final rows = await widget.service.getObjectProperties(
+        schema: schema,
+        objectName: objectName,
+      );
+      if (!mounted || _schema != schema || _object != objectName || rows.isEmpty) {
+        return;
+      }
+      final description = _str(rows.first, 'description');
+      setState(() {
+        _objectAuxiliary['properties'] = rows;
+        if (description.isNotEmpty) {
+          for (final row in _objects) {
+            if (_str(row, 'schema_name') == schema &&
+                _str(row, 'object_name') == objectName) {
+              row['description'] = description;
+            }
+          }
+        }
+      });
+      _notifyPropertiesChanged();
+    } catch (_) {
+      // Keep the catalog snapshot available if live property lookup fails.
     }
   }
 
@@ -2310,6 +2334,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final propertiesRows = _objectAuxiliary['properties'] ?? [];
       final properties =
           propertiesRows.isEmpty ? <String, dynamic>{} : propertiesRows.first;
+      final catalogDescription = _str(objectRow, 'description').trim();
+      final objectDescription = catalogDescription.isNotEmpty
+          ? catalogDescription
+          : _str(properties, 'description');
       final values = <String, String>{
         'Схема': _schema ?? '',
         'Имя': _object ?? '',
@@ -2359,7 +2387,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           ],),
           const SizedBox(height: 8),
           _descriptionEditor(
-            current: _str(objectRow, 'description'),
+            current: objectDescription,
             suggestion: _suggestedObjectDescription(),
             onEdit: () => _editDescription(
               current: _str(objectRow, 'description'),
