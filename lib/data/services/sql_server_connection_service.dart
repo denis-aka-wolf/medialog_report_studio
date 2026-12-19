@@ -365,7 +365,9 @@ class SqlServerConnectionService {
           grouped.putIfAbsent(id, () => <Map<String, dynamic>>[]).add(value);
         }
         for (final entry in grouped.entries) {
-          result[entry.key]['${key}_json'] =
+          final target = result[entry.key];
+          if (target == null) continue;
+          target['${key}_json'] =
               single ? (entry.value.isEmpty ? null : jsonEncode(entry.value.first))
                   : jsonEncode(entry.value);
         }
