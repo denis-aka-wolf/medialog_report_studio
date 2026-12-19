@@ -262,10 +262,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           _loading = false;
         });
       }
-      if (cacheHasObjectIds && _metadataMode != 'direct') {
-        unawaited(_hydrateMissingObjectMetadata());
+      if (!force && (!_autoMetadataRefresh || cacheIsFresh)) {
+        if (cacheHasObjectIds && _metadataMode != 'direct') {
+          unawaited(_hydrateMissingObjectMetadata());
+        }
+        return;
       }
-      if (!force && (!_autoMetadataRefresh || cacheIsFresh)) return;
     }
 
     if (mounted) {
