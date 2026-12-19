@@ -385,9 +385,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     try {
       final db = await SqlStudioDatabase.instance;
       final repository = SqlServerMetadataRepository(db);
+      final newerThan = _autoMetadataRefresh
+          ? DateTime.now().subtract(Duration(seconds: _metadataIntervalSeconds))
+          : DateTime.fromMillisecondsSinceEpoch(0);
       final cachedKeys = await repository.loadCachedObjectKeys(
         serverName: serverName,
         databaseName: databaseName,
+        newerThan: newerThan,
       );
       final missingIds = <int>[];
       for (final row in _objects) {
