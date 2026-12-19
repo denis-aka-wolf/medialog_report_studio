@@ -75,6 +75,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   bool _catalogPrincipalsLoaded = false;
   bool _catalogTypesLoaded = false;
   bool _catalogExtrasLoading = false;
+  Map<String, dynamic>? _selectedPrincipal;
+  Map<String, dynamic>? _selectedUserType;
+  List<Map<String, dynamic>> _principalPermissions = [];
+  bool _principalPermissionsLoading = false;
 
   @override
   void initState() {
@@ -161,6 +165,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   void _clearSelection() {
     _schema = null;
     _object = null;
+    _selectedPrincipal = null;
+    _selectedUserType = null;
+    _principalPermissions = [];
+    _principalPermissionsLoading = false;
     _objectType = '';
     _columns = [];
     _indexes = [];
@@ -698,6 +706,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Widget _buildObjectWorkspace(String detailQuery) {
+    if (_selectedPrincipal != null) return _buildPrincipalWorkspace();
+    if (_selectedUserType != null) return _buildUserTypeWorkspace();
     if (_object == null) {
       return const Center(
         child: Padding(
@@ -743,6 +753,85 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ],
       ),
     );
+  }
+
+  Widget _buildPrincipalWorkspace() {
+    final principal = _selectedPrincipal!;
+    final isRole = _str(principal, 'type_desc') == 'DATABASE_ROLE';
+    final id = _str(principal, 'principal_id');
+    final memberships = _databasePrincipals.where((row) =>
+      _str(row, 'principal_id') == id && _str(row, 'database_role').isNotEmpty
+    ).map((row) => _str(row, 'database_role')).toSet().toList()..sort();
+    final members = _databasePrincipals.where((row) =>
+      _str(row, 'database_role') == _str(principal, 'name')
+    ).map((row) => _str(row, 'name')).toSet().toList()..sort();
+    final tabs = ['Обзор', isRole ? 'Участники' : 'Членство в ролях', 'Разрешения'];
+    return DefaultTabController(
+      key: ValueKey('principal-$id'),
+      length: tabs.length,
+      child: Column(children: [
+        Material(color: Colors.transparent, child: TabBar(
+          isScrollable: true,
+          tabs: [for (final tab in tabs) Tab(text: tab)],
+        )),
+        const Divider(height: 1),
+        Expanded(child: TabBarView(children: [
+          ListView(padding: const EdgeInsets.all(12), children: [
+            Text(_str(principal, 'name'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            for (final entry in <String,String>{
+              'Идентификатор': id,
+              'Тип субъекта': _str(principal, 'type_desc'),
+              'Аутентификация': _str(principal, 'authentication_type_desc'),
+              'Схема по умолчанию': _str(principal, 'default_schema_name'),
+              'Создан': _str(principal, 'create_date'),
+              'Изменён': _str(principal, 'modify_date'),
+            }.entries.where((e) => e.value.isNotEmpty))
+              ListTile(dense: true, title: Text(entry.key, style: const TextStyle(fontSize: 10)), subtitle: Text(entry.value)),
+          ]),
+          ListView(children: [
+            for (final name in (isRole ? members : memberships))
+              ListTile(dense: true, leading: Icon(isRole ? Icons.person_outline : Icons.admin_panel_settings_outlined, size: 17), title: Text(name)),
+            if ((isRole ? members : memberships).isEmpty)
+              const ListTile(title: Text('Членство не найдено в доступных метаданных.')),
+          ]),
+          _principalPermissionsLoading
+            ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+            : _principalPermissions.isEmpty
+              ? const Center(child: Text('Явные разрешения не найдены или недоступны текущей учётной записи.'))
+              : ListView(children: [
+                  for (final row in _principalPermissions)
+                    ListTile(
+                      dense: true,
+                      leading: Icon(_str(row,'state_desc').toUpperCase().contains('DENY') ? Icons.block_outlined : Icons.verified_user_outlined, size: 17),
+                      title: Text(_str(row,'permission_name')),
+                      subtitle: Text('${_str(row,'state_desc')} · ${_str(row,'class_desc')} · ${_str(row,'securable_name')}'),
+                    ),
+                ]),
+        ])),
+      ]),
+    );
+  }
+
+  Widget _buildUserTypeWorkspace() {
+    final row = _selectedUserType!;
+    final isTable = _str(row, 'is_table_type') == 'true' || _str(row, 'is_table_type') == '1';
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      Text('${_str(row,'schema_name')}.${_str(row,'type_name')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      for (final entry in <String,String>{
+        'Схема': _str(row,'schema_name'),
+        'Имя типа': _str(row,'type_name'),
+        'Идентификатор': _str(row,'user_type_id'),
+        'Категория': isTable ? 'Пользовательский табличный тип' : 'Пользовательский скалярный тип',
+        'Базовый тип': _str(row,'base_type'),
+        'Максимальная длина': _str(row,'max_length'),
+        'Точность': _str(row,'precision'),
+        'Scale': _str(row,'scale'),
+      }.entries.where((e) => e.value.isNotEmpty))
+        ListTile(dense: true, title: Text(entry.key, style: const TextStyle(fontSize: 10)), subtitle: Text(entry.value)),
+      const SizedBox(height: 8),
+      const Text('Свойства приведены из sys.types. Дополнительные ограничения и использование типа зависят от прав текущего подключения.', style: TextStyle(fontSize: 11)),
+    ]);
   }
 
   Widget _buildObjectTabBody(String tab, String detailQuery) {
@@ -1148,65 +1237,214 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   final Set<String> _expandedSchemas = <String>{};
 
-  /// A single virtualized list for schema headers and visible objects.
-  /// Expanding a large schema adds rows to the item model without laying
-  /// out every child at once or creating a nested shrink-wrapped ListView.
-  Widget _buildSchemaTree(
-    List<Map<String, dynamic>> objects,
-    ThemeData theme,
-  ) {
-    final groups = _groupObjectsBySchema(objects);
-    final schemas = groups.keys.toList()..sort();
-    final visibleRows = <({String schema, Map<String, dynamic>? object})>[];
+  String _catalogCategory(Map<String, dynamic> row) {
+    final type = _str(row, 'object_type_desc');
+    if (type == 'USER_TABLE' || type == 'SYSTEM_TABLE' || type == 'INTERNAL_TABLE') return 'Таблицы';
+    if (type == 'VIEW' || type == 'SYSTEM_VIEW') return 'Представления';
+    if (type.contains('STORED_PROCEDURE')) return 'Хранимые процедуры';
+    if (type.contains('FUNCTION') || type == 'SQL_AGGREGATE') return 'Функции';
+    if (type.contains('TRIGGER')) return 'Триггеры';
+    if (type == 'SYNONYM') return 'Синонимы';
+    if (type == 'SEQUENCE_OBJECT') return 'Последовательности';
+    if (type.contains('CONSTRAINT')) return 'Ограничения и ключи';
+    return 'Другие объекты';
+  }
 
-    for (final schema in schemas) {
-      visibleRows.add((schema: schema, object: null));
-      if (_expandedSchemas.contains(schema)) {
-        for (final object in groups[schema]!) {
-          visibleRows.add((schema: schema, object: object));
-        }
+  IconData _categoryIcon(String category) => switch (category) {
+    'Таблицы' => Icons.table_chart_outlined,
+    'Представления' => Icons.visibility_outlined,
+    'Хранимые процедуры' => Icons.play_circle_outline,
+    'Функции' => Icons.functions,
+    'Триггеры' => Icons.bolt_outlined,
+    'Синонимы' => Icons.shortcut_outlined,
+    'Последовательности' => Icons.format_list_numbered_outlined,
+    'Ограничения и ключи' => Icons.rule_outlined,
+    _ => Icons.folder_outlined,
+  };
+
+  Widget _catalogGroup({
+    required String title,
+    required IconData icon,
+    required int count,
+    required List<Widget> children,
+    VoidCallback? onExpand,
+  }) {
+    return ExpansionTile(
+      dense: true,
+      tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+      childrenPadding: const EdgeInsets.only(left: 14),
+      leading: Icon(icon, size: 17),
+      title: Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+      trailing: Text('$count', style: Theme.of(context).textTheme.labelSmall),
+      onExpansionChanged: (expanded) { if (expanded) onExpand?.call(); },
+      children: children,
+    );
+  }
+
+  Widget _buildSchemaTree(List<Map<String, dynamic>> objects, ThemeData theme) {
+    final groups = _groupObjectsBySchema(objects);
+    final schemas = <String>{...groups.keys};
+    if (_userDefinedTypes.isNotEmpty) {
+      schemas.addAll(_userDefinedTypes.map((row) => _str(row, 'schema_name')));
+    }
+    final sortedSchemas = schemas.where((s) => s.isNotEmpty).toList()..sort();
+    final query = _objectSearch.trim().toLowerCase();
+    final schemaTiles = <Widget>[];
+
+    for (final schema in sortedSchemas) {
+      final schemaObjects = (groups[schema] ?? [])
+          .where((row) => query.isEmpty ||
+              _str(row, 'object_name').toLowerCase().contains(query) ||
+              schema.toLowerCase().contains(query) ||
+              _str(row, 'object_type_desc').toLowerCase().contains(query))
+          .toList();
+      final byCategory = <String, List<Map<String, dynamic>>>{};
+      for (final row in schemaObjects) {
+        (byCategory[_catalogCategory(row)] ??= []).add(row);
       }
+      final typeRows = _userDefinedTypes.where((row) =>
+        _str(row, 'schema_name') == schema &&
+        (query.isEmpty || _str(row, 'type_name').toLowerCase().contains(query) || schema.toLowerCase().contains(query))
+      ).toList()..sort((a,b) => _str(a,'type_name').compareTo(_str(b,'type_name')));
+      final categoryOrder = ['Таблицы','Представления','Хранимые процедуры','Функции','Триггеры','Синонимы','Последовательности','Ограничения и ключи','Другие объекты'];
+      final categoryTiles = <Widget>[];
+      for (final category in categoryOrder) {
+        final rows = byCategory[category];
+        if (rows == null || rows.isEmpty) continue;
+        rows.sort((a,b) => _str(a,'object_name').toLowerCase().compareTo(_str(b,'object_name').toLowerCase()));
+        categoryTiles.add(_catalogGroup(
+          title: category,
+          icon: _categoryIcon(category),
+          count: rows.length,
+          children: [for (final row in rows) _objectTile(row, theme)],
+        ));
+      }
+      if (typeRows.isNotEmpty || (!_catalogTypesLoaded && _catalogExtrasLoading)) {
+        categoryTiles.add(_catalogGroup(
+          title: 'Пользовательские типы данных',
+          icon: Icons.data_object_outlined,
+          count: typeRows.length,
+          onExpand: () => _loadCatalogExtras(principals: false),
+          children: [
+            if (_catalogExtrasLoading && !_catalogTypesLoaded) const LinearProgressIndicator(minHeight: 2),
+            for (final row in typeRows) _userTypeTile(row),
+          ],
+        ));
+      }
+      if (categoryTiles.isEmpty && _catalogTypesLoaded) continue;
+      schemaTiles.add(_catalogGroup(
+        title: schema,
+        icon: Icons.folder_outlined,
+        count: schemaObjects.length + typeRows.length,
+        onExpand: () {
+          if (!_catalogTypesLoaded) _loadCatalogExtras(principals: false);
+        },
+        children: categoryTiles,
+      ));
     }
 
-    return ListView.builder(
-      itemCount: visibleRows.length,
-      itemExtent: 40,
-      addAutomaticKeepAlives: false,
-      itemBuilder: (context, index) {
-        final row = visibleRows[index];
-        if (row.object == null) {
-          final expanded = _expandedSchemas.contains(row.schema);
-          return Material(
-            color: Colors.transparent,
-            child: ListTile(
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                        leading: Icon(
-                          expanded ? Icons.folder_open_outlined : Icons.folder_outlined,
-                          size: 18,
-                        ),
-                        title: Text(
-                          row.schema,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                        ),
-                        trailing: Text(
-                          '${groups[row.schema]!.length}',
-                          style: theme.textTheme.labelSmall,
-                        ),
-                        onTap: () => setState(() {
-                          if (expanded) {
-                            _expandedSchemas.remove(row.schema);
-                          } else {
-                            _expandedSchemas.add(row.schema);
-                          }
-                        }),
-                      )
-          );
-        }
-        return _objectTile(row.object!, theme);
-      },
+    final users = _databasePrincipals.where((row) => _str(row,'type_desc') != 'DATABASE_ROLE').toList();
+    final roles = _databasePrincipals.where((row) => _str(row,'type_desc') == 'DATABASE_ROLE').toList();
+    final securityChildren = <Widget>[
+      _catalogGroup(
+        title: 'Пользователи',
+        icon: Icons.person_outline,
+        count: users.map((r) => _str(r,'principal_id')).toSet().length,
+        children: [
+          if (_catalogExtrasLoading && !_catalogPrincipalsLoaded) const LinearProgressIndicator(minHeight: 2),
+          for (final row in users) _principalTile(row, isRole: false),
+        ],
+      ),
+      _catalogGroup(
+        title: 'Роли',
+        icon: Icons.admin_panel_settings_outlined,
+        count: roles.length,
+        children: [
+          if (_catalogExtrasLoading && !_catalogPrincipalsLoaded) const LinearProgressIndicator(minHeight: 2),
+          for (final row in roles) _principalTile(row, isRole: true),
+        ],
+      ),
+    ];
+    return ListView(
+      children: [
+        ...schemaTiles,
+        _catalogGroup(
+          title: 'Безопасность',
+          icon: Icons.security_outlined,
+          count: users.map((r) => _str(r,'principal_id')).toSet().length + roles.length,
+          onExpand: () => _loadCatalogExtras(principals: true),
+          children: securityChildren,
+        ),
+      ],
     );
+  }
+
+  Widget _userTypeTile(Map<String, dynamic> row) {
+    final selected = identical(_selectedUserType, row) ||
+        (_selectedUserType != null && _str(_selectedUserType!, 'user_type_id') == _str(row, 'user_type_id'));
+    return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      selected: selected,
+      leading: const Icon(Icons.data_object_outlined, size: 17),
+      title: Text(_str(row, 'type_name'), style: const TextStyle(fontSize: 11)),
+      subtitle: Text(_str(row, 'is_table_type') == 'true' || _str(row, 'is_table_type') == '1'
+          ? 'Табличный тип'
+          : 'Базовый: ${_str(row, 'base_type')}', style: const TextStyle(fontSize: 10)),
+      onTap: () => _selectUserType(row),
+    );
+  }
+
+  Widget _principalTile(Map<String, dynamic> row, {required bool isRole}) {
+    final selected = _selectedPrincipal != null &&
+        _str(_selectedPrincipal!, 'principal_id') == _str(row, 'principal_id');
+    return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      selected: selected,
+      leading: Icon(isRole ? Icons.admin_panel_settings_outlined : Icons.person_outline, size: 17),
+      title: Text(_str(row, 'name'), style: const TextStyle(fontSize: 11)),
+      subtitle: Text(_str(row, 'type_desc'), style: const TextStyle(fontSize: 10)),
+      onTap: () => _selectPrincipal(row),
+    );
+  }
+
+  Future<void> _selectUserType(Map<String, dynamic> row) async {
+    setState(() {
+      _clearSelection();
+      _selectedUserType = row;
+      _detailLoading = false;
+    });
+  }
+
+  Future<void> _selectPrincipal(Map<String, dynamic> row) async {
+    final id = int.tryParse(_str(row, 'principal_id'));
+    setState(() {
+      _clearSelection();
+      _selectedPrincipal = row;
+      _detailLoading = id != null;
+      _principalPermissions = [];
+      _principalPermissionsLoading = id != null;
+    });
+    if (id == null) return;
+    try {
+      final permissions = await widget.service.getDatabasePrincipalPermissions(principalId: id);
+      if (!mounted || _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) return;
+      setState(() {
+        _principalPermissions = permissions;
+        _principalPermissionsLoading = false;
+        _detailLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) return;
+      setState(() {
+        _error = 'Не удалось загрузить разрешения субъекта: $error';
+        _principalPermissionsLoading = false;
+        _detailLoading = false;
+      });
+    }
   }
 
   Widget _objectTile(Map<String, dynamic> row, ThemeData theme) {
@@ -1837,49 +2075,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                             ),
                             Expanded(child: _loading && objects.isEmpty
                               ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-                              : objects.isEmpty
-                                ? const Center(child: Padding(padding: EdgeInsets.all(12), child: Text('В этой базе пока не найдено объектов.', textAlign: TextAlign.center)))
-                                : _buildSchemaTree(objects, theme)),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxHeight: 180),
-                              child: SingleChildScrollView(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                              ExpansionTile(
-                                dense: true,
-                                leading: const Icon(Icons.security_outlined, size: 17),
-                                title: const Text('Пользователи и роли', style: TextStyle(fontSize: 11)),
-                                onExpansionChanged: (expanded) { if (expanded) _loadCatalogExtras(principals: true); },
-                                children: [
-                                  if (_catalogExtrasLoading && !_catalogPrincipalsLoaded) const LinearProgressIndicator(minHeight: 2),
-                                  for (final principal in _databasePrincipals)
-                                    ListTile(dense: true, leading: const Icon(Icons.person_outline, size: 16),
-                                      title: Text(_str(principal, 'name'), style: const TextStyle(fontSize: 11)),
-                                      subtitle: Text([_str(principal, 'type_desc'), if (_str(principal, 'database_role').isNotEmpty) 'Роль: ${_str(principal, 'database_role')}'].join(' · '), style: const TextStyle(fontSize: 10))),
-                                  if (_catalogPrincipalsLoaded && _databasePrincipals.isEmpty)
-                                    const ListTile(dense: true, title: Text('Пользователи и роли не найдены.', style: TextStyle(fontSize: 10))),
-                                ],
-                              ),
-                              ExpansionTile(
-                                dense: true,
-                                leading: const Icon(Icons.data_object_outlined, size: 17),
-                                title: const Text('Пользовательские типы', style: TextStyle(fontSize: 11)),
-                                onExpansionChanged: (expanded) { if (expanded) _loadCatalogExtras(principals: false); },
-                                children: [
-                                  if (_catalogExtrasLoading && !_catalogTypesLoaded) const LinearProgressIndicator(minHeight: 2),
-                                  for (final item in _userDefinedTypes)
-                                    ListTile(dense: true, leading: const Icon(Icons.label_outline, size: 16),
-                                      title: Text('${_str(item, 'schema_name')}.${_str(item, 'type_name')}', style: const TextStyle(fontSize: 11)),
-                                      subtitle: Text(_str(item, 'is_table_type') == 'true' || _str(item, 'is_table_type') == '1' ? 'Табличный тип' : 'Базовый тип: ${_str(item, 'base_type')}', style: const TextStyle(fontSize: 10))),
-                                  if (_catalogTypesLoaded && _userDefinedTypes.isEmpty)
-                                    const ListTile(dense: true, title: Text('Пользовательские типы не найдены.', style: TextStyle(fontSize: 10))),
-                                ],
-                              ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                              : _buildSchemaTree(objects, theme)),
                           ],
                         ),
                       ) : const SizedBox.shrink(),
@@ -1931,46 +2127,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         );
       },
     );
-  }
-
-  List<Widget> _buildCompactSchemaTiles(
-    List<Map<String, dynamic>> objects,
-    ThemeData theme,
-  ) {
-    final groups = _groupObjectsBySchema(objects);
-    final schemas = groups.keys.toList()..sort();
-    final rows = <Widget>[];
-    for (final schema in schemas) {
-      final expanded = _expandedSchemas.contains(schema);
-      rows.add(ListTile(
-        dense: true,
-        visualDensity: VisualDensity.compact,
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(
-          expanded ? Icons.folder_open_outlined : Icons.folder_outlined,
-          size: 17,
-        ),
-        title: Text(
-          schema,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-        trailing: Text('${groups[schema]!.length}', style: theme.textTheme.labelSmall),
-        onTap: () => setState(() {
-          if (expanded) {
-            _expandedSchemas.remove(schema);
-          } else {
-            _expandedSchemas.add(schema);
-          }
-        }),
-      ),
-    );
-      if (expanded) {
-        for (final row in groups[schema]!) {
-          rows.add(_objectTile(row, theme));
-        }
-      }
-    }
-    return rows;
   }
 
   Widget _buildCompactExplorer(
@@ -2062,13 +2218,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     padding: EdgeInsets.all(18),
                     child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                   )
-                else if (objects.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Text('В этой базе пока не найдено объектов.', textAlign: TextAlign.center),
-                  )
                 else
-                  ..._buildCompactSchemaTiles(objects, theme),
+                  _buildSchemaTree(objects, theme),
                 if (_object != null) ...[
                   const Divider(height: 1),
                   Padding(
