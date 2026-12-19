@@ -157,6 +157,41 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     );
   }
 
+  Widget _descriptionEditor({
+    required String current,
+    required VoidCallback onEdit,
+    String? suggestion,
+  }) {
+    final hasDescription = current.trim().isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const Expanded(child: Text('Описание', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12))),
+            TextButton.icon(
+              onPressed: onEdit,
+              icon: Icon(hasDescription ? Icons.edit_outlined : Icons.add_comment_outlined, size: 15),
+              label: Text(hasDescription ? 'Изменить' : (suggestion == null ? 'Добавить' : 'Предложить')),
+            ),
+          ]),
+          if (hasDescription)
+            SelectableText(current, style: const TextStyle(fontSize: 12))
+          else
+            Text(
+              suggestion == null ? 'Описание не задано.' : 'Нет описания. Предложение: $suggestion',
+              style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildColumnProperties(BuildContext context) {
     final column = _selectedColumn!;
     final theme = Theme.of(context);
@@ -224,6 +259,19 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   padding: const EdgeInsets.all(12),
                   children: [
                     Row(children: [Icon(Icons.view_column_outlined, color: theme.colorScheme.primary), const SizedBox(width: 8), Expanded(child: Text(name, style: theme.textTheme.titleMedium))]),
+                    const SizedBox(height: 8),
+                    _descriptionEditor(
+                      current: _str(column, 'description'),
+                      suggestion: _suggestedColumnDescription(_object ?? '', name),
+                      onEdit: () => _editDescription(
+                        current: _str(column, 'description'),
+                        schema: _schema ?? '',
+                        objectName: _object ?? '',
+                        objectType: _objectType,
+                        columnName: name,
+                        suggestion: _suggestedColumnDescription(_object ?? '', name),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     for (final entry in entries) ListTile(dense: true, title: Text(entry.label, style: theme.textTheme.labelSmall), subtitle: SelectableText(entry.value), contentPadding: const EdgeInsets.symmetric(horizontal: 4)),
                   ],
@@ -389,6 +437,200 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _columnUsageError = null;
     });
     _notifyPropertiesChanged();
+  }
+
+  static const Map<String, String> _medialogTableDescriptions = {
+    'METATABLE': 'Системная. Реестр таблиц и объектов.',
+    'METAFIELD': 'Системная. Реестр полей.',
+    'TABLELINK': 'Системная. Описание отношений между таблицами.',
+    'META_MACRO': 'Системная. Макросы ядра.',
+    'CACHESYS': 'Системная. Версии кэшируемых наборов.',
+    'VERSION': 'Системная. Версии модулей.',
+    'ID_VALUES': 'Системная. Генератор идентификаторов.',
+    'DBROLE': 'Системная. Роли.',
+    'DBUSER': 'Системная. Пользователи DBKernel.',
+    'ROLEPERM': 'Системная. Разрешения.',
+    'USERROLE': 'Системная. Назначение ролей.',
+    'REC_VERSION': 'Системная. Версионирование и отслеживание изменений.',
+    '_KRN_SYS_FLAGS': 'Системная. Системные флаги.',
+  };
+
+  static const Map<String, String> _medialogColumnDescriptions = {
+    'METATABLE.TABLE_NAME': 'Имя объекта.',
+    'METATABLE.KEY_FIELDS': 'Ключевые поля объекта.',
+    'METATABLE.SYSTEM': 'Признак системного объекта.',
+    'METATABLE.CUSTOM': 'Дополнительные свойства объекта.',
+    'METATABLE.OWNER_NAME': 'Владелец объекта.',
+    'METATABLE.INSERT_HEAD': 'Заголовок INSERT-скрипта.',
+    'METATABLE.INSERT_BODY': 'Тело INSERT-скрипта.',
+    'METATABLE.UPDATE_HEAD': 'Заголовок UPDATE-скрипта.',
+    'METATABLE.UPDATE_BODY': 'Тело UPDATE-скрипта.',
+    'METATABLE.DELETE_HEAD': 'Заголовок DELETE-скрипта.',
+    'METATABLE.DELETE_BODY': 'Тело DELETE-скрипта.',
+    'METATABLE.REPL': 'Признак или настройки репликации.',
+    'METATABLE.BASE_TABLE': 'Базовая таблица объекта.',
+    'METATABLE.OBJECT_KIND': 'Вид объекта.',
+    'METATABLE.ISLOOKUP': 'Признак lookup-объекта.',
+    'METATABLE.TRACE_LOG': 'Настройка аудита объекта.',
+    'METAFIELD.TABLE_NAME': 'Имя родительского объекта.',
+    'METAFIELD.FIELD_NAME': 'Имя поля.',
+    'METAFIELD.REQUIRED': 'Признак обязательности поля.',
+    'METAFIELD.VISIBLE': 'Признак видимости поля.',
+    'METAFIELD.METATYPE': 'Метатип поля, определяющий его представление или поведение в интерфейсе.',
+    'METAFIELD.CUSTOM': 'Расширенные свойства поля.',
+    'METAFIELD.DATATYPE': 'Логический тип данных поля.',
+    'METAFIELD.FSIZE': 'Размер поля.',
+    'METAFIELD.FPREC': 'Точность поля.',
+    'METAFIELD.ORD': 'Порядок поля.',
+    'METAFIELD.ORIGIN': 'Источник поля.',
+    'METAFIELD.NATIVE_NAME': 'Исходное имя поля в физической структуре.',
+    'TABLELINK.PARENT': 'Родительская таблица связи.',
+    'TABLELINK.CHILD': 'Дочерняя таблица связи.',
+    'TABLELINK.KEY_FIELDS': 'Ключевые поля родительской таблицы.',
+    'TABLELINK.REF_FIELDS': 'Ссылочные поля дочерней таблицы.',
+    'TABLELINK.DEL_ACT': 'Действие при удалении родительской записи.',
+    'TABLELINK.CUSTOM': 'Дополнительные свойства связи.',
+  };
+
+  String? _suggestedObjectDescription() =>
+      _medialogTableDescriptions[_object?.toUpperCase() ?? ''];
+
+  String? _suggestedColumnDescription(String table, String column) =>
+      _medialogColumnDescriptions['${table.toUpperCase()}.${column.toUpperCase()}'];
+
+  String _sqlLiteral(String value) => "N'${value.replaceAll("'", "''")}'";
+
+  String _descriptionSql({
+    required String schema,
+    required String objectName,
+    required String objectType,
+    required String value,
+    String? columnName,
+    required bool hasDescription,
+  }) {
+    final schemaLiteral = _sqlLiteral(schema);
+    final objectLiteral = _sqlLiteral(objectName);
+    final columnLiteral = columnName == null ? null : _sqlLiteral(columnName);
+    final levelType = switch (objectType) {
+      'USER_TABLE' || 'SYSTEM_TABLE' || 'INTERNAL_TABLE' => 'TABLE',
+      'VIEW' || 'SYSTEM_VIEW' => 'VIEW',
+      'SQL_STORED_PROCEDURE' || 'CLR_STORED_PROCEDURE' => 'PROCEDURE',
+      'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' ||
+      'SQL_INLINE_TABLE_VALUED_FUNCTION' || 'CLR_SCALAR_FUNCTION' ||
+      'CLR_TABLE_VALUED_FUNCTION' => 'FUNCTION',
+      'SQL_TRIGGER' || 'CLR_TRIGGER' => 'TRIGGER',
+      'SYNONYM' => 'SYNONYM',
+      'SEQUENCE_OBJECT' => 'SEQUENCE',
+      _ => 'TABLE',
+    };
+    final targetLevels = [
+      "@level0type=N'SCHEMA', @level0name=$schemaLiteral",
+      "@level1type=N'$levelType', @level1name=$objectLiteral",
+      if (columnName != null)
+        "@level2type=N'COLUMN', @level2name=$columnLiteral",
+    ].join(', ');
+    final exists = columnName == null
+        ? "ep.major_id = OBJECT_ID(QUOTENAME($schemaLiteral) + N'.' + QUOTENAME($objectLiteral)) AND ep.minor_id = 0"
+        : "ep.major_id = OBJECT_ID(QUOTENAME($schemaLiteral) + N'.' + QUOTENAME($objectLiteral)) AND ep.minor_id = COLUMNPROPERTY(OBJECT_ID(QUOTENAME($schemaLiteral) + N'.' + QUOTENAME($objectLiteral)), $columnLiteral, 'ColumnId')";
+    if (value.trim().isEmpty) {
+      return "EXEC sys.sp_dropextendedproperty @name=N'MS_Description', $targetLevels;";
+    }
+    final procedure = hasDescription
+        ? 'sp_updateextendedproperty'
+        : 'sp_addextendedproperty';
+    return "IF EXISTS (SELECT 1 FROM sys.extended_properties ep WHERE ep.class=1 AND ep.name=N'MS_Description' AND $exists)\n"
+        "  EXEC sys.$procedure @name=N'MS_Description', @value=${_sqlLiteral(value)}, $targetLevels;\n"
+        "ELSE\n"
+        "  EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=${_sqlLiteral(value)}, $targetLevels;";
+  }
+
+  Future<void> _editDescription({
+    required String current,
+    required String schema,
+    required String objectName,
+    required String objectType,
+    String? columnName,
+    String? suggestion,
+  }) async {
+    final controller = TextEditingController(text: current.isNotEmpty ? current : (suggestion ?? ''));
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(columnName == null ? 'Описание объекта' : 'Описание столбца'),
+        content: SizedBox(
+          width: 480,
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            minLines: 3,
+            maxLines: 8,
+            decoration: InputDecoration(
+              labelText: 'Описание (MS_Description)',
+              hintText: 'Введите комментарий к объекту базы данных',
+              helperText: suggestion != null && current.isEmpty
+                  ? 'Предложение Medialog. Его можно изменить перед сохранением.'
+                  : null,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Продолжить')),
+        ],
+      ),
+    );
+    final proposed = controller.text;
+    controller.dispose();
+    if (value == null || !mounted || _schema != schema || _object != objectName) return;
+    final sql = _descriptionSql(
+      schema: schema,
+      objectName: objectName,
+      objectType: objectType,
+      value: value,
+      columnName: columnName,
+      hasDescription: current.trim().isNotEmpty,
+    );
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(value.isEmpty ? 'Удалить описание?' : 'Сохранить описание?'),
+        content: SizedBox(width: 560, child: SingleChildScrollView(child: SelectableText(sql))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Выполнить')),
+        ],
+      ),
+    );
+    if (apply != true || !mounted || _schema != schema || _object != objectName) return;
+    try {
+      await widget.service.executeDdl(sql);
+      if (!mounted || _schema != schema || _object != objectName) return;
+      setState(() {
+        if (columnName == null) {
+          for (final row in _objects) {
+            if (_str(row, 'schema_name') == schema && _str(row, 'object_name') == objectName) {
+              row['description'] = value;
+            }
+          }
+        } else {
+          for (final row in _columns) {
+            if (_str(row, 'COLUMN_NAME') == columnName) row['description'] = value;
+          }
+          final key = '${schema.toLowerCase()}::${objectName.toLowerCase()}';
+          for (final row in _catalogColumnsByObject[key] ?? <Map<String, dynamic>>[]) {
+            if (_str(row, 'COLUMN_NAME') == columnName) row['description'] = value;
+          }
+          if (_selectedColumn != null && _str(_selectedColumn!, 'COLUMN_NAME') == columnName) {
+            _selectedColumn!['description'] = value;
+          }
+        }
+      });
+      _notifyPropertiesChanged();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Описание сохранено.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось сохранить описание: $error')));
+    }
   }
 
   void _clearObjectSearch() {
@@ -1722,6 +1964,18 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             ),
           ],),
           const SizedBox(height: 8),
+          _descriptionEditor(
+            current: _str(objectRow, 'description'),
+            suggestion: _suggestedObjectDescription(),
+            onEdit: () => _editDescription(
+              current: _str(objectRow, 'description'),
+              schema: _schema ?? '',
+              objectName: _object ?? '',
+              objectType: _objectType,
+              suggestion: _suggestedObjectDescription(),
+            ),
+          ),
+          const SizedBox(height: 8),
           for (final entry in values.entries.where((e) => e.value.isNotEmpty))
             ListTile(
               dense: true,
@@ -1794,6 +2048,8 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                 'DEFAULT ${_str(row, 'default_definition')}',
                               if (_str(row, 'computed_definition').isNotEmpty)
                                 'AS ${_str(row, 'computed_definition')}',
+                              if (_str(row, 'description').isNotEmpty)
+                                _str(row, 'description'),
                             ].join(' · '),
                             style: const TextStyle(fontSize: 10),),
                         trailing: _objectType == 'USER_TABLE' &&
@@ -2339,9 +2595,12 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 .where((row) =>
                     _str(row, 'object_name').toLowerCase().contains(query) ||
                     _str(row, 'object_type_desc').toLowerCase().contains(query) ||
+                    _str(row, 'description').toLowerCase().contains(query) ||
                     (_isTabularType(_str(row, 'object_type_desc')) &&
                         (_catalogColumnsByObject['${schema.toLowerCase()}::${_str(row, 'object_name').toLowerCase()}'] ?? const <Map<String, dynamic>>[])
-                            .any((column) => _str(column, 'COLUMN_NAME').toLowerCase().contains(query))),)
+                            .any((column) =>
+                              _str(column, 'COLUMN_NAME').toLowerCase().contains(query) ||
+                              _str(column, 'description').toLowerCase().contains(query))),)
                 .toList();
         if (filteredRows.isEmpty) continue;
         schemaObjectCount += filteredRows.length;
@@ -2421,6 +2680,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 final columnName = _str(column, 'COLUMN_NAME');
                 if (query.isNotEmpty &&
                     !columnName.toLowerCase().contains(query) &&
+                    !_str(column, 'description').toLowerCase().contains(query) &&
                     !objectName.toLowerCase().contains(query) &&
                     !schema.toLowerCase().contains(query)) continue;
                 rows.add((
@@ -2919,13 +3179,16 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           maxLines: 1,
         ),
         subtitle: Text(
-          type == 'SYNONYM'
-              ? 'Синоним → ${_str(row, 'base_object_name')}'
-              : (_str(row, 'is_ms_shipped') == '1' ||
+          [
+            if (_str(row, 'description').isNotEmpty) _str(row, 'description'),
+            if (type == 'SYNONYM') 'Синоним → ${_str(row, 'base_object_name')}',
+            if (_str(row, 'description').isEmpty)
+              (_str(row, 'is_ms_shipped') == '1' ||
                       _str(row, 'is_ms_shipped').toLowerCase() == 'true'
                   ? 'Системный объект · $schema'
                   : 'Схема: $schema'),
-          maxLines: 1,
+          ].join(' · '),
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 9),
         ),
@@ -3033,7 +3296,15 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         selectedTileColor: theme.colorScheme.primaryContainer,
         leading: Icon(Icons.view_column_outlined, size: 15, color: theme.colorScheme.onSurfaceVariant),
         title: _catalogMatchText(name, theme: theme, fontSize: 10, maxLines: 1),
-        subtitle: Text('$type${nullable ? ' · NULL' : ' · NOT NULL'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9)),
+        subtitle: Text(
+          [
+            '$type${nullable ? ' · NULL' : ' · NOT NULL'}',
+            if (_str(column, 'description').isNotEmpty) _str(column, 'description'),
+          ].join(' · '),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 9),
+        ),
         onTap: () => _selectCatalogColumn(parent, column),
       ),
     );
