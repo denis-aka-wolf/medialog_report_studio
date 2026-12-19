@@ -123,7 +123,7 @@ class AppBackupService {
       'Medialog Report Studio SQL queries backup\n'
       'Created: ${DateTime.now().toIso8601String()}\n'
       'Contains query documents, folders, saved versions, favorites, '
-      'and execution history.\n'
+      'execution history, and saved SQL/visual views.\n'
       'Does not contain database metadata cache, connection profiles, '
       'or passwords.\n',
     );
