@@ -267,7 +267,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (!widget.isConnected ||
         !widget.isActive ||
         _loading ||
-        _metadataRefreshing) return;
+        _metadataRefreshing) {
+      return;
+    }
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
     SqlServerMetadataRepository? repository;
@@ -453,7 +455,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (_metadataMode == 'direct' ||
         !widget.isConnected ||
         !widget.isActive ||
-        _objects.isEmpty) return;
+        _objects.isEmpty) {
+      return;
+    }
     final serverName = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
     if (serverName.isEmpty || databaseName.isEmpty) return;
@@ -485,7 +489,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         if (!mounted ||
             !widget.isConnected ||
             !widget.isActive ||
-            widget.service.activeDatabaseName != databaseName) return;
+            widget.service.activeDatabaseName != databaseName) {
+          return;
+        }
         while (_metadataHydrationPauseUntil != null &&
             DateTime.now().isBefore(_metadataHydrationPauseUntil!)) {
           await Future<void>.delayed(const Duration(milliseconds: 250));
@@ -896,7 +902,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             rows = definition == null
                 ? []
                 : [
-                    {'definition': definition}
+                    {'definition': definition},
                   ];
           } else if (objectType == 'SEQUENCE_OBJECT') {
             final details = _objectAuxiliary['Параметры последовательности'] ??
@@ -923,7 +929,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               final definition =
                   'CREATE SEQUENCE $target AS $dataType START WITH $start INCREMENT BY $increment MINVALUE $minimum MAXVALUE $maximum ${cycling ? 'CYCLE' : 'NO CYCLE'} ${cached ? 'CACHE ${cacheSize.isEmpty ? '1' : cacheSize}' : 'NO CACHE'};';
               rows = [
-                {'definition': definition}
+                {'definition': definition},
               ];
             }
           } else {
@@ -1000,7 +1006,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   Future<void> _loadCatalogExtras({required bool principals}) async {
     if (principals
         ? (_catalogPrincipalsLoaded || _catalogPrincipalsLoading)
-        : (_catalogTypesLoaded || _catalogTypesLoading)) return;
+        : (_catalogTypesLoaded || _catalogTypesLoading)) {
+      return;
+    }
     final databaseName = widget.service.activeDatabaseName;
     final serverName = widget.service.serverName;
     if (_metadataMode != 'direct' &&
@@ -1159,7 +1167,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         'Ограничения',
         'Связи',
         'Триггеры',
-        'Данные'
+        'Данные',
       ],);
     } else if (_objectType == 'SYNONYM') {
       tabs.add('Назначение');
@@ -1251,7 +1259,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final tabs = [
       'Обзор',
       isRole ? 'Участники' : 'Членство в ролях',
-      'Разрешения'
+      'Разрешения',
     ];
     return DefaultTabController(
       key: ValueKey('principal-$id'),
@@ -1509,8 +1517,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
     if (tab == 'SQL') {
       final loading = _auxiliaryLoadingTabs.contains(tab);
-      if (loading)
+      if (loading) {
         return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+      }
       if (!_objectAuxiliary.containsKey(tab)) {
         return Center(
             child: OutlinedButton.icon(
@@ -1520,10 +1529,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ),);
       }
       final sql = _definition ?? '';
-      if (sql.isEmpty)
+      if (sql.isEmpty) {
         return const Center(
             child: Text(
-                'SQL definition недоступен. Возможны ограничения прав или объект не является SQL-модулем.',),);
+                'SQL definition недоступен. Возможны ограничения прав или объект не является SQL-модулем.',
+              ),
+            );
+      }
       return Column(
         children: [
           Align(
@@ -1552,8 +1564,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           label: const Text('Загрузить метаданные'),
         ),);
       }
-      if (_extendedDetailsLoading)
+      if (_extendedDetailsLoading) {
         return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+      }
       final rows = tab == 'Индексы'
           ? _indexes
           : tab == 'Ограничения'
@@ -1561,8 +1574,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               : tab == 'Связи'
                   ? [..._foreignKeys, ..._dependencies]
                   : _dependencies;
-      if (rows.isEmpty)
+      if (rows.isEmpty) {
         return Center(child: Text('Для объекта нет данных в разделе «$tab».'));
+      }
       return ListView(children: [
         for (final row in rows)
           ListTile(
@@ -1760,9 +1774,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ),
       ],);
     }
-    if (rows.isEmpty)
+    if (rows.isEmpty) {
       return Center(
-          child: Text('Нет данных для раздела «$tab» или недостаточно прав.'),);
+        child: Text('Нет данных для раздела «$tab» или недостаточно прав.'),
+      );
+    }
     return ListView(
       children: [
         for (final row in rows)
@@ -1946,7 +1962,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final type = _str(row, 'object_type_desc');
     if (type == 'USER_TABLE' ||
         type == 'SYSTEM_TABLE' ||
-        type == 'INTERNAL_TABLE') return 'Таблицы';
+        type == 'INTERNAL_TABLE') {
+      return 'Таблицы';
+    }
     if (type == 'VIEW' || type == 'SYSTEM_VIEW') return 'Представления';
     if (type.contains('STORED_PROCEDURE')) return 'Хранимые процедуры';
     if (type.contains('FUNCTION') || type == 'SQL_AGGREGATE') return 'Функции';
@@ -2191,8 +2209,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               depth: 0,
               onTap: () {
                 setState(() {
-                  if (!_expandedSchemas.add(row.schema))
+                  if (!_expandedSchemas.add(row.schema)) {
                     _expandedSchemas.remove(row.schema);
+                  }
                 },);
                 if (!_catalogTypesLoaded) _loadCatalogExtras(principals: false);
               },
@@ -2207,8 +2226,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               depth: 1,
               onTap: () {
                 setState(() {
-                  if (!_expandedCatalogCategories.add(key))
+                  if (!_expandedCatalogCategories.add(key)) {
                     _expandedCatalogCategories.remove(key);
+                  }
                 },);
                 if (row.title == 'Пользовательские типы данных' &&
                     !_catalogTypesLoaded) {
@@ -2618,8 +2638,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _showAddColumnDialog() async {
-    if (_schema == null || _object == null || _objectType != 'USER_TABLE')
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE') {
       return;
+    }
     final selectedSchema = _schema!;
     final selectedObject = _object!;
     final selectedTarget = _qualifiedName();
@@ -2703,9 +2724,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     nameController.dispose();
     defaultController.dispose();
     if (name.isEmpty) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Укажите имя столбца.')),);
+          const SnackBar(content: Text('Укажите имя столбца.')),
+        );
+      }
       return;
     }
     final escapedName = name.replaceAll(']', ']]');
@@ -2730,7 +2753,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (apply != true ||
         !mounted ||
         _schema != selectedSchema ||
-        _object != selectedObject) return;
+        _object != selectedObject) {
+      return;
+    }
     try {
       await widget.service.executeDdl(sql);
       await _reload(force: true);
@@ -2779,7 +2804,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (confirmed != true ||
         !mounted ||
         _schema != selectedSchema ||
-        _object != selectedObject) return;
+        _object != selectedObject) {
+      return;
+    }
     try {
       await widget.service.executeDdl(sql);
       await _reload(force: true);
@@ -2898,7 +2925,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             .where((name) => name.isNotEmpty)
             .toSet();
         final keyValues = <String, dynamic>{
-          for (final key in keyColumns) key: row[key]
+          for (final key in keyColumns) key: row[key],
         };
         await widget.service.updateObjectRow(
             schema: selectedSchema,
@@ -2948,7 +2975,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       return;
     }
     final keyValues = <String, dynamic>{
-      for (final key in keyColumns) key: row[key]
+      for (final key in keyColumns) key: row[key],
     };
     final confirmed = await showDialog<bool>(
       context: context,
@@ -3036,8 +3063,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       definitions.add(
           '  [$name] $typeSql${identity ? ' IDENTITY($identitySeed,$identityIncrement)' : ''}${nullable ? ' NULL' : ' NOT NULL'}${defaultValue.isEmpty ? '' : ' DEFAULT $defaultValue'}',);
     }
-    if (definitions.isEmpty)
+    if (definitions.isEmpty) {
       return 'CREATE TABLE [dbo].[NewTable] ([Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY);';
+    }
     final constraintGroups = <String, List<Map<String, dynamic>>>{};
     for (final constraint in _constraints) {
       final name = _str(constraint, 'constraint_name');
@@ -3061,8 +3089,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             '  CONSTRAINT [$name] UNIQUE (${columns.map((value) => '[${value.replaceAll(']', ']]')}]').join(', ')})',);
       } else if (kind == 'CHECK_CONSTRAINT') {
         final expression = _str(rows.first, 'definition');
-        if (expression.isNotEmpty)
+        if (expression.isNotEmpty) {
           definitions.add('  CONSTRAINT [$name] CHECK $expression');
+        }
       }
     }
     final schema = (_schema ?? 'dbo').replaceAll(']', ']]');
@@ -3485,9 +3514,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                             value: name,
                                             enabled: !_loading &&
                                                 state.toUpperCase() == 'ONLINE',
-                                            child: Text(name,
-                                                overflow:
-                                                    TextOverflow.ellipsis,));
+                                            child: Text(
+                                              name,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
                                       },).toList(),
                                       onChanged: _loading
                                           ? null
@@ -3648,7 +3678,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             key: const ValueKey('compact-explorer-search'),
             controller: _objectSearchController,
             onChanged: (value) => setState(() => _objectSearch = value),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Поиск объектов...',
               prefixIcon: Icon(Icons.search, size: 17),
               suffixIcon: _objectSearch.isNotEmpty
