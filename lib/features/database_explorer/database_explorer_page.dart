@@ -1242,8 +1242,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     return value.map((row) => Map<String, dynamic>.from(row as Map)).toList();
   }
 
-  Future<void> _loadExtendedDetails() async {
-    if (_extendedDetailsLoaded || _extendedDetailsLoading ||
+  Future<void> _loadExtendedDetails({bool force = false}) async {
+    if ((!force && _extendedDetailsLoaded) || _extendedDetailsLoading ||
         _schema == null || _object == null) {
       return;
     }
