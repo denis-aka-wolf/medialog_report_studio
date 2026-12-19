@@ -236,6 +236,7 @@ class _IndexedOdbcCursor implements OdbcCursor {
 
   final IsolateClient client;
   final int cursorId;
+  bool _isClosed = false;
 
   @override
   OdbcResultSetInfo resultSetInfo;
@@ -244,6 +245,8 @@ class _IndexedOdbcCursor implements OdbcCursor {
 
   @override
   Future<void> close() async {
+    if (_isClosed) return;
+    _isClosed = true;
     try {
       await client.request(
         RequestPayload(
@@ -258,6 +261,7 @@ class _IndexedOdbcCursor implements OdbcCursor {
 
   @override
   Future<OdbcResultSetInfo?> nextResult() async {
+    if (_isClosed) return null;
     final result = await client.request(
       RequestPayload(
         OdbcCommand.cursorNextResult.name,
@@ -269,7 +273,10 @@ class _IndexedOdbcCursor implements OdbcCursor {
       throw ODBCException('Error advancing ODBC result set: ${result.data}');
     }
     final data = (result as ResponsePayload).data;
-    if (data == null) return null;
+    if (data == null) {
+      _isClosed = true;
+      return null;
+    }
     resultSetInfo = OdbcResultSetInfo.fromMap(
       Map<String, dynamic>.from(data as Map),
     );
@@ -278,6 +285,7 @@ class _IndexedOdbcCursor implements OdbcCursor {
 
   @override
   Future<CursorResult> next() async {
+    if (_isClosed) return const CursorDone();
     final result = await client.request(
       RequestPayload(
         OdbcCommand.cursorNext.name,
