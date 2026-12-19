@@ -319,9 +319,11 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       if (!mounted) return;
       setState(() => _sqlPreviewRows[id] = result.rows);
     } catch (error) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Ошибка выполнения: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ошибка выполнения: $error')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _running.remove(-id));
     }
