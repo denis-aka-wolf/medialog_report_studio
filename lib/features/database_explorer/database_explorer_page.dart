@@ -622,7 +622,9 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         (value.isEmpty && current.trim().isEmpty) ||
         !mounted ||
         _schema != schema ||
-        _object != objectName) return;
+        _object != objectName) {
+      return;
+    }
     final sql = _descriptionSql(
       schema: schema,
       objectName: objectName,
@@ -2721,14 +2723,16 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     !columnName.toLowerCase().contains(query) &&
                     !_str(column, 'description').toLowerCase().contains(query) &&
                     !objectName.toLowerCase().contains(query) &&
-                    !schema.toLowerCase().contains(query)) continue;
+                    !schema.toLowerCase().contains(query)) {
+                  continue;
+                }
                 rows.add((
                   kind: 'column',
                   title: columnName,
                   count: 0,
                   schema: schema,
                   category: category.name,
-                  data: {...column, '__parent_object': item}
+                  data: {...column, '__parent_object': item},
                 ),);
               }
             }
