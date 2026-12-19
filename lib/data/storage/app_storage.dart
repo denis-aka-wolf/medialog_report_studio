@@ -171,7 +171,8 @@ class AppStorage {
     // Move the entire current user data set aside first. This makes a full
     // restore a true replacement rather than leaving newer files behind.
     await for (final entity in current.list(followLinks: false)) {
-      if (p.equals(p.normalize(entity.path), p.normalize(staging.path))) {
+      if (p.equals(p.normalize(entity.path), p.normalize(staging.path)) ||
+          p.equals(p.normalize(entity.path), p.normalize(backupRoot.path))) {
         continue;
       }
       if (entity is File &&
