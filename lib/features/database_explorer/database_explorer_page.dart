@@ -309,7 +309,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _lastMetadataSync = snapshot.syncedAt;
         _clearSelection();
       });
-      if (_metadataMode != 'direct') unawaited(_hydrateMissingObjectMetadata());
+      if (_metadataMode != 'direct') unawaited(_hydrateMissingObjectMetadata(force: force));
     } catch (error) {
       if (repository != null && server.isNotEmpty && databaseName.isNotEmpty) {
         try {
@@ -376,7 +376,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
-  Future<void> _hydrateMissingObjectMetadata() async {
+  Future<void> _hydrateMissingObjectMetadata({bool force = false}) async {
     if (_metadataHydrationRunning || _metadataMode == 'direct' ||
         !widget.isConnected || !widget.isActive || _objects.isEmpty) return;
     final serverName = widget.service.serverName;
@@ -386,9 +386,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     try {
       final db = await SqlStudioDatabase.instance;
       final repository = SqlServerMetadataRepository(db);
-      final newerThan = _autoMetadataRefresh
-          ? DateTime.now().subtract(Duration(seconds: _metadataIntervalSeconds))
-          : DateTime.fromMillisecondsSinceEpoch(0);
+      final newerThan = force
+          ? DateTime.fromMillisecondsSinceEpoch(0)
+          : _autoMetadataRefresh
+              ? DateTime.now().subtract(Duration(seconds: _metadataIntervalSeconds))
+              : DateTime.fromMillisecondsSinceEpoch(0);
       final cachedKeys = await repository.loadCachedObjectKeys(
         serverName: serverName,
         databaseName: databaseName,
