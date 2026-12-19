@@ -1656,6 +1656,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       );
       return;
     }
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
