@@ -2152,8 +2152,8 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Ищет пустые описания у известных таблиц Medialog, '
-                            'их столбцов и системных триггеров в текущей базе.',
+                            'Проверяет известные таблицы Medialog, их столбцы и системные триггеры: '
+                            'находит пустые и отличающиеся от системных описания.',
                             style: TextStyle(
                               fontSize: 12,
                               color: scheme.onSurfaceVariant,
