@@ -83,7 +83,8 @@ class AppStorage {
       throw ArgumentError('Выбран текущий каталог данных.');
     }
     final supportPath = (await getApplicationSupportDirectory()).path;
-    if (p.isWithin(currentPath, normalized) ||
+    if (p.equals(supportPath, normalized) ||
+        p.isWithin(currentPath, normalized) ||
         p.isWithin(supportPath, normalized)) {
       throw ArgumentError(
         'Нельзя переносить хранилище во вложенный каталог исходных данных.',
@@ -126,7 +127,18 @@ class AppStorage {
       // Keep existing installations intact when upgrading without a move.
       final support = await getApplicationSupportDirectory();
       final currentPath = await directoryPath();
-      if (p.equals(p.normalize(currentPath), p.normalize(support.path))) {
+      if (!p.equals(
+        p.normalize(currentPath),
+        p.normalize(support.path),
+      )) {
+        // Earlier versions moved only SQLite. Consolidate the remaining
+        // support-directory files (notably connection_profiles.json) now.
+        await _copyDirectoryContents(
+          support,
+          Directory(currentPath),
+          skipLegacyDatabaseFolder: true,
+        );
+      } else {
         final legacyDatabase =
             File(p.join(support.path, 'data', 'sql_studio.sqlite'));
         final currentDatabase =
