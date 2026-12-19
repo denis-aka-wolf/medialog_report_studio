@@ -4576,7 +4576,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                               title: 'Каталог объектов',
                               count: objects.length,
                               searchHint:
-                                  'Поиск таблиц, представлений, процедур...',
+                                  'Поиск объектов и описаний...',
                               searchText: _objectSearch,
                               searchController: _objectSearchController,
                               onClearSearch: _clearObjectSearch,
@@ -4777,7 +4777,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             controller: _objectSearchController,
             onChanged: (value) => setState(() => _objectSearch = value),
             decoration: InputDecoration(
-              hintText: 'Поиск объектов...',
+              hintText: 'Поиск объектов и описаний...',
               prefixIcon: const Icon(Icons.search, size: 17),
               suffixIcon: _objectSearch.isNotEmpty
                   ? IconButton(
