@@ -288,7 +288,7 @@ class StudioHomePage extends StatefulWidget {
   });
 
   final ThemeMode themeMode;
-  final ValueChanged<ThemeMode> onThemeModeChanged;
+  final Future<void> Function(ThemeMode) onThemeModeChanged;
 
   @override
   State<StudioHomePage> createState() => _StudioHomePageState();
