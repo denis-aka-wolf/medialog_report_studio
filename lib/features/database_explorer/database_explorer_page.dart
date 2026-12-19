@@ -829,7 +829,9 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         final schema = _str(row, 'schema_name');
         final type = _str(row, 'object_type_desc');
         if (name.isEmpty || schema.isEmpty) continue;
-        final knownDescription = _medialogTableDescriptions[name.toUpperCase()];
+        final knownDescription = _isTableType(type)
+            ? _medialogTableDescriptions[name.toUpperCase()]
+            : null;
         final triggerDescription = _triggerDescription(name, type);
         if (knownDescription == null && triggerDescription == null) continue;
         final ownerName = triggerDescription == null
@@ -1146,7 +1148,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     return '';
   }
 
-  Future<void> _reload({bool force = false}) async {
+  Future<void> _reload({
+    bool force = false,
+    bool forceDescriptionCheck = false,
+  }) async {
     if (!widget.isConnected ||
         !widget.isActive ||
         _loading ||
@@ -1196,7 +1201,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           _loading = false;
         },);
       }
-      unawaited(_checkKnownDescriptions(catalog: cached?.objects));
+      unawaited(_checkKnownDescriptions(
+        force: forceDescriptionCheck,
+        catalog: cached?.objects,
+      ));
       if (!force &&
           cacheHasObjectIds &&
           (!_autoMetadataRefresh || cacheIsFresh)) {
@@ -1246,7 +1254,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _clearSelection();
       },);
       _notifyPropertiesChanged();
-      unawaited(_checkKnownDescriptions(force: force, catalog: objects));
+      unawaited(_checkKnownDescriptions(
+        force: forceDescriptionCheck,
+        catalog: objects,
+      ));
       if (_metadataMode != 'direct') {
         unawaited(_hydrateMissingObjectMetadata(force: force));
       }
@@ -4501,7 +4512,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     tooltip: 'Обновить дерево',
                     onPressed: _loading || _metadataRefreshing
                         ? null
-                        : () => _reload(force: true),
+                        : () => _reload(force: true, forceDescriptionCheck: true),
                     icon: _loading
                         ? const SizedBox(
                             width: 18,
