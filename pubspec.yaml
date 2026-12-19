@@ -25,6 +25,7 @@ dependencies:
   sqlite3_flutter_libs: ^0.5.42
   path: ^1.9.1
   file_picker: ^8.1.7
+  archive: ^4.0.7
 
 dev_dependencies:
   flutter_test:
