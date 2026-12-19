@@ -10,6 +10,7 @@ import 'package:window_manager/window_manager.dart';
 import 'data/models/sql_server_connection_profile.dart';
 import 'data/models/sql_studio_document.dart';
 import 'data/database/sql_studio_database.dart';
+import 'data/storage/app_storage.dart';
 import 'data/repositories/sql_studio_repository.dart';
 import 'data/repositories/sql_server_metadata_repository.dart';
 import 'data/services/sql_server_connection_service.dart';
@@ -134,8 +135,11 @@ Future<void> main(List<String> args) async {
 
 Future<ThemeMode> _loadInitialThemeMode() async {
   try {
-    final preferences = await SharedPreferences.getInstance();
-    return switch (preferences.getString(_themePreferenceKey)) {
+    final value = await AppStorage.readString(
+      'theme_mode',
+      legacySharedPreferenceKey: _themePreferenceKey,
+    );
+    return switch (value) {
       'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
@@ -159,9 +163,8 @@ class _ReportStudioAppState extends State<ReportStudioApp> {
 
   Future<void> _setThemeMode(ThemeMode mode) async {
     setState(() => _themeMode = mode);
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(
-      _themePreferenceKey,
+    await AppStorage.writeString(
+      'theme_mode',
       switch (mode) {
         ThemeMode.light => 'light',
         ThemeMode.dark => 'dark',
@@ -1617,6 +1620,60 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
     }
   }
 
+  Future<void> _moveDataDirectory() async {
+    if (_loading) return;
+    final directory = _directoryController.text.trim();
+    if (directory.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Сначала выберите каталог назначения.')),
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Перенести хранилище данных?'),
+        content: const Text(
+          'Будут перенесены база SQL Studio, профили подключений, '
+          'настройки приложения и остальные файлы пользовательского '
+          'хранилища. Исходные данные останутся на прежнем месте как '
+          'резервная копия. Перенос завершится при следующем запуске.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Перенести'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await SqlStudioDatabase.requestDataDirectoryChange(directory);
+      if (!mounted) return;
+      setState(() {
+        _loadedDirectory = directory;
+        _directoryChangeQueued = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Перенос запланирован. Он завершится после перезапуска приложения.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось запланировать перенос: $error')),
+      );
+    }
+  }
+
   Future<bool> _save() async {
     if (_loading) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1640,12 +1697,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         seconds.toString(),
       );
       await repository.saveSetting('cache_mode', _mode);
-      final directory = _directoryController.text.trim();
-      if (directory != _loadedDirectory) {
-        await SqlStudioDatabase.requestDataDirectoryChange(directory);
-        _loadedDirectory = directory;
-        if (mounted) setState(() => _directoryChangeQueued = true);
-      }
       return true;
     } catch (error) {
       if (mounted) {
@@ -1793,7 +1844,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Папка для базы SQLite, библиотеки запросов, истории и локальных метаданных. Изменение применяется после перезапуска.',
+                      'Единый каталог пользовательских данных: база SQLite, профили подключений, настройки приложения и локальные метаданные. Для переноса используйте кнопку справа.',
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onSurfaceVariant,
@@ -1808,7 +1859,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                             controller: _directoryController,
                             decoration: const InputDecoration(
                               isDense: true,
-                              labelText: 'Путь к папке данных',
+                              labelText: 'Каталог данных приложения',
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -1822,13 +1873,22 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                             label: const Text('Обзор...'),
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: FilledButton.icon(
+                            onPressed: _moveDataDirectory,
+                            icon: const Icon(Icons.drive_file_move_outline),
+                            label: const Text('Перенести в другой каталог'),
+                          ),
+                        ),
                       ],
                     ),
                     if (_directoryChangeQueued)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: Text(
-                          'Новый путь будет применён при следующем запуске.',
+                          'Перенос всего хранилища запланирован. Исходный каталог останется резервной копией.',
                           style: TextStyle(
                             color: scheme.primary,
                             fontSize: 12,
