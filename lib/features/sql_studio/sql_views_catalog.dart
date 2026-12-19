@@ -211,7 +211,10 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
         sql.text.trim().isNotEmpty) {
       try {
         if (visual) {
-          jsonDecode(config.text);
+          final decodedConfig = jsonDecode(config.text);
+          if (decodedConfig is! Map<String, dynamic>) {
+            throw const FormatException('Конфигурация должна быть JSON-объектом.');
+          }
           await widget.repository.saveVisualView(
             id: row == null ? null : _id(row),
             title: title.text.trim(),
@@ -256,9 +259,13 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
     setState(() => _running.add(id));
     try {
       final result = await widget.service
-          .executePreview(_s(row, 'source_sql'), maxRows: 500);
+          .executeScript(_s(row, 'source_sql'), maxRowsPerResultSet: 500);
       if (!mounted) return;
-      setState(() => _previewRows[id] = result.rows);
+      final dataSet = result.allResultSets.firstWhere(
+        (set) => set.columns.isNotEmpty,
+        orElse: () => const SqlResultSet(columns: [], rows: []),
+      );
+      setState(() => _previewRows[id] = dataSet.rows);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -315,9 +322,13 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
     setState(() => _running.add(-id));
     try {
       final result = await widget.service
-          .executePreview(_s(row, 'sql_text'), maxRows: 500);
+          .executeScript(_s(row, 'sql_text'), maxRowsPerResultSet: 500);
       if (!mounted) return;
-      setState(() => _sqlPreviewRows[id] = result.rows);
+      final dataSet = result.allResultSets.firstWhere(
+        (set) => set.columns.isNotEmpty,
+        orElse: () => const SqlResultSet(columns: [], rows: []),
+      );
+      setState(() => _sqlPreviewRows[id] = dataSet.rows);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -517,6 +528,19 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
               : rows.first.keys.first);
       final valueKey = config['y']?.toString() ?? rows.first.keys.last;
       final aggregate = config['aggregate']?.toString() ?? 'sum';
+      final available = rows.first.keys.toSet();
+      final missing = [rowKey, columnKey, valueKey]
+          .where((key) => !available.contains(key))
+          .toList();
+      if (missing.isNotEmpty) {
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            'В конфигурации указаны отсутствующие поля: ${missing.join(', ')}. '
+            'Доступные поля: ${available.join(', ')}.',
+          ),
+        );
+      }
       final rowNames = <String>{};
       final columnNames = <String>{};
       final values = <String, Map<String, List<double>>>{};
@@ -593,8 +617,25 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
     }
     final yKey = config['y']?.toString() ?? rows.first.keys.last;
     final xKey = config['x']?.toString() ?? rows.first.keys.first;
-    final numeric =
-        rows.map((row) => double.tryParse('${row[yKey]}') ?? 0).toList();
+    final available = rows.first.keys.toSet();
+    if (!available.contains(xKey) || !available.contains(yKey)) {
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(
+          'Не найдены поля X/Y в результате. Доступные поля: ${available.join(', ')}.',
+        ),
+      );
+    }
+    final numeric = rows
+        .map((row) => double.tryParse('${row[yKey]}'))
+        .whereType<double>()
+        .toList();
+    if (numeric.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: Text('Для диаграммы поле Y должно содержать числовые значения.'),
+      );
+    }
     final maxValue = numeric.fold<double>(0, (a, b) => b > a ? b : a);
     if (type == 'line') {
       return SizedBox(
