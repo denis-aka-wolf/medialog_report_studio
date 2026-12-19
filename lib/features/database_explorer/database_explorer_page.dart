@@ -828,6 +828,48 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (!isCurrentDatabase()) return;
       final db = await SqlStudioDatabase.instance;
       final repository = SqlServerMetadataRepository(db);
+      if (catalog == null && _metadataMode != 'direct') {
+        final cachedSnapshot = await repository.loadSnapshot(
+          serverName: server,
+          databaseName: databaseName,
+        );
+        if (cachedSnapshot != null) {
+          final liveByKey = <String, Map<String, dynamic>>{
+            for (final row in objects)
+              '${_str(row, 'schema_name').toLowerCase()}::'
+                  '${_str(row, 'object_name').toLowerCase()}': row,
+          };
+          final refreshedObjects = cachedSnapshot.objects.map((cachedRow) {
+            final key = '${_str(cachedRow, 'schema_name').toLowerCase()}::'
+                '${_str(cachedRow, 'object_name').toLowerCase()}';
+            final live = liveByKey[key];
+            if (live == null) return Map<String, dynamic>.from(cachedRow);
+            return <String, dynamic>{
+              ...cachedRow,
+              'description': _str(live, 'description'),
+              'base_object_name': _str(live, 'base_object_name'),
+            };
+          }).toList();
+          final refreshedSnapshot = SqlMetadataSnapshot(
+            serverName: cachedSnapshot.serverName,
+            databaseName: cachedSnapshot.databaseName,
+            overview: cachedSnapshot.overview,
+            objects: refreshedObjects,
+            syncedAt: cachedSnapshot.syncedAt,
+          );
+          await repository.saveSnapshot(refreshedSnapshot);
+          if (_metadataMode == 'ram') {
+            _ramMetadata[refreshedSnapshot.cacheKey] = refreshedSnapshot;
+          }
+          if (mounted && widget.isActive && isCurrentDatabase()) {
+            setState(() {
+              _objects = refreshedObjects;
+              _objectCategoriesBySchema =
+                  _buildObjectCatalogIndex(refreshedObjects);
+            });
+          }
+        }
+      }
       final states = await repository.loadDescriptionCheckStates(
         serverName: server,
         databaseName: databaseName,
@@ -1491,13 +1533,13 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _error = null;
     },);
     _notifyPropertiesChanged();
-    unawaited(_refreshSelectedObjectDescription(schema, name));
 
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
     if (_metadataMode == 'direct' || server.isEmpty || databaseName.isEmpty) {
       _activeObjectHydration = _refreshObjectCoreDetails(schema, name, type);
       unawaited(_activeObjectHydration);
+      unawaited(_refreshSelectedObjectDescription(schema, name));
       return;
     }
 
@@ -1590,6 +1632,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       // SQLite is an acceleration layer, not a reason to block the explorer.
       unawaited(_refreshObjectCoreDetails(schema, name, type));
     }
+    unawaited(_refreshSelectedObjectDescription(schema, name));
   }
 
   Future<void> _refreshSelectedObjectDescription(
