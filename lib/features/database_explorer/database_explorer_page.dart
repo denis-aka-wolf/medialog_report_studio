@@ -3071,9 +3071,13 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               data: item
             ),);
             final catalogColumns = _catalogColumnsByObject[objectKey] ?? const <Map<String, dynamic>>[];
-            final hasMatchingColumn = query.isNotEmpty && catalogColumns.any(
-              (column) => _str(column, 'COLUMN_NAME').toLowerCase().contains(query),
-            );
+            final hasMatchingColumn =
+                query.isNotEmpty &&
+                catalogColumns.any(
+                  (column) =>
+                      _str(column, 'COLUMN_NAME').toLowerCase().contains(query) ||
+                      _str(column, 'description').toLowerCase().contains(query),
+                );
             if (_isTabularType(objectType) &&
                 (_expandedTabularObjects.contains(objectKey) || hasMatchingColumn)) {
               if (_catalogColumnLoading.contains(objectKey)) {
@@ -3584,20 +3588,24 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           theme: theme,
           maxLines: 1,
         ),
-        subtitle: Text(
-          [
-            if (_str(row, 'description').isNotEmpty) _str(row, 'description'),
-            if (type == 'SYNONYM') 'Синоним → ${_str(row, 'base_object_name')}',
-            if (_str(row, 'description').isEmpty)
-              (_str(row, 'is_ms_shipped') == '1' ||
-                      _str(row, 'is_ms_shipped').toLowerCase() == 'true'
-                  ? 'Системный объект · $schema'
-                  : 'Схема: $schema'),
-          ].join(' · '),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 9),
-        ),
+        subtitle: _str(row, 'description').trim().isEmpty &&
+                (type != 'SYNONYM' ||
+                    _str(row, 'base_object_name').isEmpty)
+            ? null
+            : Text(
+                [
+                  if (_str(row, 'description').trim().isNotEmpty)
+                    _str(row, 'description').trim(),
+                  if (type == 'SYNONYM')
+                    'Синоним → ${_str(row, 'base_object_name')}',
+                ].join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 9,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -4458,7 +4466,8 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           (row) =>
               _str(row, 'object_name').toLowerCase().contains(objectQuery) ||
               _str(row, 'schema_name').toLowerCase().contains(objectQuery) ||
-              _str(row, 'object_type_desc').toLowerCase().contains(objectQuery),
+              _str(row, 'object_type_desc').toLowerCase().contains(objectQuery) ||
+              _str(row, 'description').toLowerCase().contains(objectQuery),
         )
         .toList();
 
