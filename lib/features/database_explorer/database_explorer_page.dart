@@ -358,6 +358,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final name = _str(row, 'object_name');
     final type = _str(row, 'object_type_desc');
     setState(() {
+      _selectedPrincipal = null;
+      _selectedUserType = null;
+      _principalPermissions = [];
+      _principalPermissionsLoading = false;
       _schema = schema;
       _object = name;
       _objectType = type;
