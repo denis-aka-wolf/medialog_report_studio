@@ -6,6 +6,7 @@ import '../../data/services/sql_server_connection_service.dart';
 import '../../data/database/sql_studio_database.dart';
 import '../../data/repositories/sql_server_metadata_repository.dart';
 import '../../shared/widgets/copyable_error_panel.dart';
+import '../../theme/app_theme_extensions.dart';
 
 class DatabaseExplorerPage extends StatefulWidget {
   const DatabaseExplorerPage({
@@ -2339,7 +2340,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         style: TextStyle(
           fontSize: fontSize + 1.5,
           fontWeight: FontWeight.w800,
-          color: theme.colorScheme.primary,
+          color: theme.extension<AppThemeColors>()?.catalogSearchMatch ??
+              theme.colorScheme.primary,
         ),
       ));
       offset = matchIndex + query.length;
