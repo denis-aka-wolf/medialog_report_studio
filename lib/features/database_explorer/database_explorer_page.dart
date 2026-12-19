@@ -521,7 +521,6 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     required String objectType,
     required String value,
     String? columnName,
-    required bool hasDescription,
   }) {
     final schemaLiteral = _sqlLiteral(schema);
     final objectLiteral = _sqlLiteral(objectName);
@@ -605,7 +604,6 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       objectType: objectType,
       value: value,
       columnName: columnName,
-      hasDescription: current.trim().isNotEmpty,
     );
     final apply = await showDialog<bool>(
       context: context,
