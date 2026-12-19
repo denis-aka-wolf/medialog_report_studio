@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
 import '../database/sql_studio_database.dart';
@@ -110,7 +109,13 @@ class AppBackupService {
 
   static void _addFile(Archive archive, File file, String archivePath) {
     final bytes = file.readAsBytesSync();
-    archive.addFile(ArchiveFile(archivePath.replaceAll(r'\\', '/'), bytes.length, bytes));
+    archive.addFile(
+      ArchiveFile(
+        archivePath.split(Platform.pathSeparator).join('/'),
+        bytes.length,
+        bytes,
+      ),
+    );
   }
 
   static void _addText(Archive archive, String name, String value) {
