@@ -670,6 +670,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
 
   Future<void> _loadObjectTab(String tab) async {
+    _metadataHydrationPauseUntil = DateTime.now().add(const Duration(seconds: 5));
     if (_schema == null || _object == null ||
         _objectAuxiliary.containsKey(tab) ||
         _auxiliaryLoadingTabs.contains(tab)) {
@@ -918,6 +919,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _reloadDataPage({int? pageIndex, String? filter}) async {
+    _metadataHydrationPauseUntil = DateTime.now().add(const Duration(seconds: 5));
     if (_schema == null || _object == null || _dataPageLoading) return;
     final schema = _schema!;
     final objectName = _object!;
