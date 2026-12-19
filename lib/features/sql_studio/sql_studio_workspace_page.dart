@@ -130,6 +130,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       _pendingQueryRequests = [];
   bool _processingPendingQueryRequests = false;
   final ValueNotifier<int> _historyRevision = ValueNotifier<int>(0);
+  final GlobalKey<DatabaseExplorerPageState> _databaseExplorerKey =
+      GlobalKey<DatabaseExplorerPageState>();
+  final ValueNotifier<int> _databaseExplorerPropertiesRevision =
+      ValueNotifier<int>(0);
   SqlStudioRepository? _repository;
   Timer? _saveDebounce;
   Timer? _preferencesDebounce;
@@ -1068,6 +1072,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     _saveDebounce?.cancel();
     _preferencesDebounce?.cancel();
     _historyRevision.dispose();
+    _databaseExplorerPropertiesRevision.dispose();
     unawaited(_flushPendingSaves());
     super.dispose();
   }
@@ -1115,6 +1120,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 databaseChangeRequestId: widget.databaseChangeRequestId,
                 onDatabaseChanged: widget.onDatabaseChanged,
                 showObjectSidebar: showObjectSidebar,
+                databaseExplorerKey: _databaseExplorerKey,
+                databaseExplorerPropertiesRevision:
+                    _databaseExplorerPropertiesRevision,
                 tabsOnRight: _sectionTabsOnRight,
                 textBottomToTop: _sectionTextBottomToTop,
                 repository: _repository!,
@@ -1142,6 +1150,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           'properties': (context) => _StudioPropertiesPanel(
                 section: _section,
                 isConnected: widget.isConnected,
+                databaseExplorerKey: _databaseExplorerKey,
+                databaseExplorerPropertiesRevision:
+                    _databaseExplorerPropertiesRevision,
               ),
           for (final document in _documents)
             _editorPanelId(document.id): (context) => SqlStudioPage(
@@ -1253,6 +1264,8 @@ class _StudioSectionPanel extends StatelessWidget {
     required this.databaseChangeRequestId,
     required this.onDatabaseChanged,
     required this.showObjectSidebar,
+    required this.databaseExplorerKey,
+    required this.databaseExplorerPropertiesRevision,
     required this.tabsOnRight,
     required this.textBottomToTop,
     required this.repository,
@@ -1274,6 +1287,8 @@ class _StudioSectionPanel extends StatelessWidget {
   final int databaseChangeRequestId;
   final ValueChanged<String> onDatabaseChanged;
   final bool showObjectSidebar;
+  final GlobalKey<DatabaseExplorerPageState> databaseExplorerKey;
+  final ValueNotifier<int> databaseExplorerPropertiesRevision;
   final bool tabsOnRight;
   final bool textBottomToTop;
   final SqlStudioRepository repository;
@@ -1307,6 +1322,9 @@ class _StudioSectionPanel extends StatelessWidget {
           Expanded(
             child: _StudioObjectSidebar(
               key: ValueKey(section),
+              databaseExplorerKey: databaseExplorerKey,
+              databaseExplorerPropertiesRevision:
+                  databaseExplorerPropertiesRevision,
               section: section,
               isConnected: isConnected,
               isActive: isActive,
@@ -1541,9 +1559,13 @@ class _StudioObjectSidebar extends StatefulWidget {
     required this.onRenameDocument,
     required this.onMoveDocument,
     required this.onOpenSql,
+    required this.databaseExplorerKey,
+    required this.databaseExplorerPropertiesRevision,
     super.key,
   });
 
+  final GlobalKey<DatabaseExplorerPageState> databaseExplorerKey;
+  final ValueNotifier<int> databaseExplorerPropertiesRevision;
   final _StudioSidebarSection section;
   final bool isConnected;
   final bool isActive;
@@ -2281,6 +2303,9 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   Widget build(BuildContext context) {
     if (widget.section == _StudioSidebarSection.database) {
       return DatabaseExplorerPage(
+        key: widget.databaseExplorerKey,
+        onPropertiesChanged: () =>
+            widget.databaseExplorerPropertiesRevision.value++,
         service: widget.service,
         isConnected: widget.isConnected,
         isActive: widget.isActive,
@@ -2420,10 +2445,14 @@ class _StudioPropertiesPanel extends StatelessWidget {
   const _StudioPropertiesPanel({
     required this.section,
     required this.isConnected,
+    required this.databaseExplorerKey,
+    required this.databaseExplorerPropertiesRevision,
   });
 
   final _StudioSidebarSection section;
   final bool isConnected;
+  final GlobalKey<DatabaseExplorerPageState> databaseExplorerKey;
+  final ValueListenable<int> databaseExplorerPropertiesRevision;
 
   @override
   Widget build(BuildContext context) {
