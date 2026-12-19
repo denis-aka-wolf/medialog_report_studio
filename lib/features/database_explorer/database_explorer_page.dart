@@ -743,7 +743,9 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _metadataIntervalSeconds = int.tryParse(interval ?? '') ?? 300;
         _descriptionCheckEnabled = descriptionEnabled != 'false';
         _descriptionCheckIntervalHours =
-            (int.tryParse(descriptionInterval ?? '') ?? 168).clamp(1, 8760);
+            (int.tryParse(descriptionInterval ?? '') ?? 168)
+                .clamp(1, 8760)
+                .toInt();
       },);
       _scheduleMetadataRefresh();
       _scheduleDescriptionCheck();
