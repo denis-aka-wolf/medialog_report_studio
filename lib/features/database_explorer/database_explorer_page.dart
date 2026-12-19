@@ -117,13 +117,35 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     widget.onPropertiesChanged?.call();
   }
 
-  Widget buildPropertiesContent() {
+  Widget buildPropertiesContent(BuildContext context) {
     if (_object == null &&
         _selectedPrincipal == null &&
         _selectedUserType == null) {
       return const Center(child: Text('Выберите объект в каталоге.'));
     }
-    return _buildObjectWorkspace(_detailSearch.toLowerCase());
+    final title = _selectedPrincipal != null
+        ? _str(_selectedPrincipal!, 'name')
+        : _selectedUserType != null
+            ? '${_str(_selectedUserType!, 'schema_name')}.${_str(_selectedUserType!, 'type_name')}'
+            : '$_schema.$_object';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(child: _buildObjectWorkspace(_detailSearch.toLowerCase())),
+      ],
+    );
   }
 
   void _clearObjectSearch() {
