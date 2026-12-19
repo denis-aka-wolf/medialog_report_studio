@@ -914,7 +914,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         default:
           rows = [];
       }
-      if (!mounted || _schema != schema || _object != objectName) return;
+      if (!mounted || _schema != schema || _object != objectName) {
+        return;
+      }
       setState(() {
         _objectAuxiliary[tab] = rows;
         if (tab == 'SQL') {
@@ -1103,7 +1105,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         sortColumn: _dataSortColumn,
         descending: _dataSortDescending,
       );
-      if (!mounted || _schema != schema || _object != objectName) return;
+      if (!mounted || _schema != schema || _object != objectName) {
+        return;
+      }
       setState(() {
         _objectAuxiliary['Данные'] =
             List<Map<String, dynamic>>.from(result['rows'] as List);
@@ -1836,7 +1840,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             )
             .catchError((_) => <Map<String, dynamic>>[]),
       ],);
-      if (!mounted || _schema != schema || _object != objectName) return;
+      if (!mounted || _schema != schema || _object != objectName) {
+        return;
+      }
       setState(() {
         _indexes = values[0];
         _constraints = values[1];
