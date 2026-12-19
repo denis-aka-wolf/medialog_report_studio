@@ -65,11 +65,24 @@ class AppStorage {
     }
     values[key] = value;
     final temporary = File('${file.path}.tmp');
+    final backup = File('${file.path}.bak');
     await temporary.writeAsString(jsonEncode(values), flush: true);
-    if (await file.exists()) {
-      await file.delete();
+    final hadOriginal = await file.exists();
+    if (hadOriginal) {
+      if (await backup.exists()) await backup.delete();
+      await file.rename(backup.path);
     }
-    await temporary.rename(file.path);
+    try {
+      await temporary.rename(file.path);
+      if (await backup.exists()) await backup.delete();
+    } catch (_) {
+      if (hadOriginal &&
+          await backup.exists() &&
+          !await file.exists()) {
+        await backup.rename(file.path);
+      }
+      rethrow;
+    }
   }
 
   static Future<void> requestDirectoryMigration(String requestedPath) async {
