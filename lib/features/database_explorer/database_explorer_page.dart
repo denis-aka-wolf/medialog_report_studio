@@ -180,6 +180,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             !oldWidget.isActive ||
             (databaseRequestChanged && !skipLocalDatabaseReload))) {
       _reload();
+      unawaited(_loadCatalogExtras(principals: true));
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 350), () {
+          if (mounted && widget.isConnected && widget.isActive) {
+            return _loadCatalogExtras(principals: false);
+          }
+        }),
+      );
     }
     if (!widget.isConnected && oldWidget.isConnected) {
       setState(() {
@@ -398,9 +406,18 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _loading = false;
       },);
 
-      // Do not make the user wait for a full metadata refresh. _reload first
-      // paints the cached snapshot, then refreshes it asynchronously if stale.
+      // Load from the local cache first; refresh missing or stale catalog
+      // extras in the background so security counters are ready without
+      // expanding the Security node.
       unawaited(_reload());
+      unawaited(_loadCatalogExtras(principals: true));
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 350), () {
+          if (mounted && widget.isConnected && widget.isActive) {
+            return _loadCatalogExtras(principals: false);
+          }
+        }),
+      );
 
       if (widget.onDatabaseChanged != null) {
         _skipNextDatabaseChangeReload = true;
