@@ -834,8 +834,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       databaseName: outcome.databaseName,
       startedAt: outcome.startedAt,
       durationMs: outcome.durationMs,
-      rowCount: outcome.result?.rows.length ?? 0,
-      truncated: outcome.result?.truncated ?? false,
+      rowCount: outcome.result?.totalRowCount ?? 0,
+      truncated: outcome.result?.hasTruncatedResults ?? false,
       success: outcome.error == null,
       errorText: outcome.error,
     );
