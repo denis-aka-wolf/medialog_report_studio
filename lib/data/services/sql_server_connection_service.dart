@@ -65,7 +65,7 @@ class SqlServerConnectionService {
   Future<SqlServerConnectionInfo> connect(
     SqlServerConnectionProfile profile, {
     String? password,
-  ,}) {
+  }) {
     return _runExclusive(() async {
       await _disconnectRaw();
       final client = DartOdbc();
@@ -110,14 +110,14 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> execute(
     String sql, {
     List<dynamic>? parameters,
-  ,}) {
+  }) {
     return _runExclusive(() => _executeRaw(sql, parameters: parameters));
   }
 
   Future<List<Map<String, dynamic>>> _executeRaw(
     String sql, {
     List<dynamic>? parameters,
-  ,}) async {
+  }) async {
     return _requireClient().execute(sql, params: parameters);
   }
 
@@ -126,7 +126,7 @@ class SqlServerConnectionService {
     List<dynamic>? parameters,
     int maxRows = 500,
     Duration timeout = const Duration(minutes: 2),
-  ,}) {
+  }) {
     if (maxRows < 1) {
       throw ArgumentError.value(maxRows, 'maxRows', 'Must be greater than 0.');
     }
@@ -258,7 +258,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getTables({
     String? schema,
     String? tableName,
-  ,}) {
+  }) {
     return _runExclusive(() async {
       final filters = <String>[];
       final params = <dynamic>[];
@@ -288,7 +288,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getColumns({
     required String schema,
     required String table,
-  ,}) {
+  }) {
     return _runExclusive(
       () => _executeRaw(
         'SELECT c.name AS COLUMN_NAME, t.name AS DATA_TYPE, '
@@ -316,7 +316,7 @@ class SqlServerConnectionService {
   /// SQL Server versions/compatibility levels that do not support JSON queries.
   Future<List<Map<String, dynamic>>> getObjectMetadataBatch({
     required List<int> objectIds,
-  ,}) {
+  }) {
     if (objectIds.isEmpty) return Future.value(<Map<String, dynamic>>[]);
     return _runExclusive(() async {
       final placeholders = List.filled(objectIds.length, '?').join(', ');
@@ -357,7 +357,7 @@ class SqlServerConnectionService {
         String sql, {
         bool single = false,
         int parameterMultiplier = 1,
-      ,}) async {
+      }) async {
         final rows = await _executeRaw(sql.replaceAll('__IDS__', placeholders),
             parameters: List<dynamic>.filled(parameterMultiplier, parameters)
                 .expand((values) => values)
@@ -529,7 +529,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getIndexes({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(
       () => _executeRaw(
         'SELECT i.name AS index_name, i.type_desc AS index_type, '
@@ -550,7 +550,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getConstraints({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(
       () => _executeRaw(
         'SELECT kc.name AS constraint_name, kc.type_desc AS constraint_type, '
@@ -577,7 +577,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getForeignKeys({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(
       () => _executeRaw(
         'SELECT fk.name AS foreign_key_name, pc.name AS column_name, '
@@ -601,7 +601,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getDependencies({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(
       () => _executeRaw(
         'DECLARE @id int = OBJECT_ID(QUOTENAME(?) + N\'.\' + QUOTENAME(?)); '
@@ -619,7 +619,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getObjectParameters({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(() => _executeRaw(
           'SELECT p.parameter_id, p.name AS parameter_name, '
           'TYPE_NAME(p.user_type_id) AS data_type, p.max_length, p.precision, '
@@ -637,7 +637,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getTriggerEvents({
     required String schema,
     required String triggerName,
-  ,}) {
+  }) {
     return _runExclusive(() => _executeRaw(
           'SELECT tr.name AS trigger_name, tr.is_disabled, tr.is_instead_of_trigger, '
           'tr.parent_class_desc, OBJECT_SCHEMA_NAME(tr.parent_id) AS parent_schema, '
@@ -654,7 +654,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getObjectTriggers({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(() => _executeRaw(
           'SELECT tr.name AS trigger_name, tr.is_disabled, tr.is_instead_of_trigger, '
           'tr.create_date, tr.modify_date, OBJECTPROPERTY(tr.object_id, N\'ExecIsFirstInsertTrigger\') AS first_insert, '
@@ -675,7 +675,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getObjectPermissions({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(() => _executeRaw(
           'SELECT dp.state_desc, dp.permission_name, dp.class_desc, '
           'grantee.name AS grantee_name, grantor.name AS grantor_name '
@@ -694,7 +694,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getObjectProperties({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(() => _executeRaw(
           'SELECT o.object_id, o.type, o.type_desc, o.create_date, o.modify_date, '
           'o.is_ms_shipped, sm.uses_ansi_nulls, sm.uses_quoted_identifier, '
@@ -714,7 +714,7 @@ class SqlServerConnectionService {
     required String schema,
     required String objectName,
     int limit = 200,
-  ,}) {
+  }) {
     final safeSchema = schema.replaceAll(']', ']]');
     final safeObject = objectName.replaceAll(']', ']]');
     final safeLimit = limit.clamp(1, 500).toInt();
@@ -733,7 +733,7 @@ class SqlServerConnectionService {
     String filter = '',
     String? sortColumn,
     bool descending = false,
-  ,}) {
+  }) {
     final safeSchema = schema.replaceAll(']', ']]');
     final safeObject = objectName.replaceAll(']', ']]');
     final size = pageSize.clamp(1, 200).toInt();
@@ -810,7 +810,7 @@ class SqlServerConnectionService {
   Future<List<String>> _getPrimaryKeyColumnsRaw({
     required String schema,
     required String objectName,
-  ,}) async {
+  }) async {
     final rows = await _executeRaw(
       'SELECT c.name AS column_name '
       'FROM sys.tables t '
@@ -857,7 +857,7 @@ class SqlServerConnectionService {
     required String objectName,
     required Map<String, dynamic> keyValues,
     required Map<String, dynamic> values,
-  ,}) {
+  }) {
     if (keyValues.isEmpty || values.isEmpty) {
       throw ArgumentError('Для UPDATE нужны ключ и изменяемые значения.');
     }
@@ -907,7 +907,7 @@ class SqlServerConnectionService {
     required String schema,
     required String objectName,
     required Map<String, dynamic> values,
-  ,}) {
+  }) {
     return _runExclusive(() async {
       final knownRows = await _executeRaw(
         'SELECT c.name AS column_name FROM sys.columns c '
@@ -948,7 +948,7 @@ class SqlServerConnectionService {
     required String schema,
     required String objectName,
     required Map<String, dynamic> keyValues,
-  ,}) {
+  }) {
     if (keyValues.isEmpty) {
       throw ArgumentError('Для DELETE необходим первичный ключ.');
     }
@@ -994,7 +994,7 @@ class SqlServerConnectionService {
 
   Future<List<Map<String, dynamic>>> getDatabasePrincipalPermissions({
     required int principalId,
-  ,}) {
+  }) {
     return _runExclusive(() => _executeRaw(
           'SELECT dp.state_desc, dp.permission_name, dp.class_desc, '
           'CASE WHEN dp.class = 0 THEN DB_NAME() '
@@ -1022,7 +1022,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getSynonymDetails({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(() => _executeRaw(
           'SELECT sy.name AS synonym_name, sy.base_object_name '
           'FROM sys.synonyms sy INNER JOIN sys.schemas s ON s.schema_id = sy.schema_id '
@@ -1034,7 +1034,7 @@ class SqlServerConnectionService {
   Future<List<Map<String, dynamic>>> getSequenceDetails({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(() => _executeRaw(
           'SELECT seq.name AS sequence_name, TYPE_NAME(seq.user_type_id) AS data_type, '
           'seq.start_value, seq.increment, seq.minimum_value, seq.maximum_value, '
@@ -1048,7 +1048,7 @@ class SqlServerConnectionService {
   Future<String?> getObjectDefinition({
     required String schema,
     required String objectName,
-  ,}) {
+  }) {
     return _runExclusive(() async {
       final rows = await _executeRaw(
         'SELECT sm.definition FROM sys.sql_modules sm '
