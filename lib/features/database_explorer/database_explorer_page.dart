@@ -50,6 +50,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   Map<String, Map<String, List<Map<String, dynamic>>>>
       _objectCategoriesBySchema = {};
   List<Map<String, dynamic>> _columns = [];
+  Map<String, List<Map<String, dynamic>>> _catalogColumnsByObject = {};
+  final Set<String> _expandedTabularObjects = {};
+  final Set<String> _catalogColumnLoading = {};
+  Map<String, dynamic>? _selectedColumn;
   List<Map<String, dynamic>> _indexes = [];
   List<Map<String, dynamic>> _constraints = [];
   List<Map<String, dynamic>> _foreignKeys = [];
@@ -118,6 +122,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Widget buildPropertiesContent(BuildContext context) {
+    if (_selectedColumn != null) return _buildColumnProperties(context);
     if (_object == null &&
         _selectedPrincipal == null &&
         _selectedUserType == null) {
@@ -146,6 +151,108 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         Expanded(child: _buildObjectWorkspace(_detailSearch.toLowerCase())),
       ],
     );
+  }
+
+  Widget _buildColumnProperties(BuildContext context) {
+    final column = _selectedColumn!;
+    final theme = Theme.of(context);
+    final name = _str(column, 'COLUMN_NAME');
+    final dataType = _str(column, 'DATA_TYPE');
+    final maxLength = int.tryParse(_str(column, 'max_length'));
+    final length = maxLength == null ? '' : maxLength == -1 ? 'MAX' :
+        ((dataType.toLowerCase() == 'nvarchar' || dataType.toLowerCase() == 'nchar')
+            ? (maxLength ~/ 2).toString() : maxLength.toString());
+    final nullable = _str(column, 'IS_NULLABLE').toUpperCase() == 'YES' ||
+        _str(column, 'is_nullable') == '1' || _str(column, 'is_nullable').toLowerCase() == 'true';
+    final identity = _str(column, 'is_identity') == '1' || _str(column, 'is_identity').toLowerCase() == 'true';
+    final computed = _str(column, 'is_computed') == '1' || _str(column, 'is_computed').toLowerCase() == 'true';
+    final entries = <({String label, String value})>[
+      (label: 'Таблица / представление', value: '$_schema.$_object'),
+      (label: 'Имя столбца', value: name),
+      (label: 'Тип данных', value: dataType),
+      if (length.isNotEmpty) (label: 'Длина', value: length),
+      if (_str(column, 'precision').isNotEmpty) (label: 'Точность', value: _str(column, 'precision')),
+      if (_str(column, 'scale').isNotEmpty) (label: 'Масштаб', value: _str(column, 'scale')),
+      (label: 'Порядковый номер', value: _str(column, 'ORDINAL_POSITION')),
+      (label: 'Допускает NULL', value: nullable ? 'Да' : 'Нет'),
+      (label: 'IDENTITY', value: identity ? 'Да' : 'Нет'),
+      if (identity && _str(column, 'identity_seed').isNotEmpty) (label: 'Начальное значение IDENTITY', value: _str(column, 'identity_seed')),
+      if (identity && _str(column, 'identity_increment').isNotEmpty) (label: 'Шаг IDENTITY', value: _str(column, 'identity_increment')),
+      (label: 'Вычисляемый столбец', value: computed ? 'Да' : 'Нет'),
+      if (_str(column, 'default_definition').isNotEmpty) (label: 'Значение по умолчанию', value: _str(column, 'default_definition')),
+      if (_str(column, 'computed_definition').isNotEmpty) (label: 'Выражение вычисления', value: _str(column, 'computed_definition')),
+      if (_str(column, 'is_persisted').isNotEmpty) (label: 'PERSISTED', value: _str(column, 'is_persisted') == '1' ? 'Да' : 'Нет'),
+      if (_str(column, 'collation_name').isNotEmpty) (label: 'Сопоставление', value: _str(column, 'collation_name')),
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        Row(children: [Icon(Icons.view_column_outlined, color: theme.colorScheme.primary), const SizedBox(width: 8), Expanded(child: Text(name, style: theme.textTheme.titleMedium))]),
+        const SizedBox(height: 8),
+        for (final entry in entries) ListTile(dense: true, title: Text(entry.label, style: theme.textTheme.labelSmall), subtitle: SelectableText(entry.value), contentPadding: const EdgeInsets.symmetric(horizontal: 4)),
+      ],
+    );
+  }
+
+  Future<void> _toggleObjectColumns(Map<String, dynamic> row) async {
+    final schema = _str(row, 'schema_name');
+    final name = _str(row, 'object_name');
+    final key = '${schema.toLowerCase()}::${name.toLowerCase()}';
+    if (_expandedTabularObjects.remove(key)) { setState(() {}); return; }
+    setState(() => _expandedTabularObjects.add(key));
+    if (_catalogColumnsByObject.containsKey(key) || _catalogColumnLoading.contains(key)) return;
+    _catalogColumnLoading.add(key);
+    try {
+      List<Map<String, dynamic>> columns;
+      if (_schema == schema && _object == name && _columns.isNotEmpty) {
+        columns = _columns;
+      } else {
+        final server = widget.service.serverName;
+        final databaseName = widget.service.activeDatabaseName;
+        final ramKey = '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::$key';
+        Map<String, dynamic>? details = _ramObjectDetails[ramKey]?.details;
+        if (details == null && _metadataMode != 'direct' && server.isNotEmpty && databaseName.isNotEmpty) {
+          final db = await SqlStudioDatabase.instance;
+          final cached = await SqlServerMetadataRepository(db).loadObjectDetails(serverName: server, databaseName: databaseName, schemaName: schema, objectName: name);
+          if (cached != null) { details = cached.details; _rememberObjectDetails(ramKey, cached); }
+        }
+        columns = details == null ? <Map<String, dynamic>>[] : _rowsFromDetails(details, 'columns');
+        if (columns.isEmpty) {
+          columns = await widget.service.getColumns(schema: schema, table: name);
+          if (_metadataMode != 'direct' && server.isNotEmpty && databaseName.isNotEmpty) {
+            final db = await SqlStudioDatabase.instance;
+            final repository = SqlServerMetadataRepository(db);
+            final cached = await repository.loadObjectDetails(serverName: server, databaseName: databaseName, schemaName: schema, objectName: name);
+            final merged = Map<String, dynamic>.from(cached?.details ?? {});
+            merged['columns'] = columns;
+            await repository.saveObjectDetails(serverName: server, databaseName: databaseName, schemaName: schema, objectName: name, details: merged);
+          }
+        }
+      }
+      if (!mounted) return;
+      _catalogColumnsByObject[key] = columns;
+      setState(() {});
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Не удалось загрузить столбцы $schema.$name: $error');
+    } finally {
+      _catalogColumnLoading.remove(key);
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _selectCatalogColumn(Map<String, dynamic> row, Map<String, dynamic> column) {
+    final schema = _str(row, 'schema_name');
+    final name = _str(row, 'object_name');
+    setState(() {
+      _selectedPrincipal = null;
+      _selectedUserType = null;
+      _schema = schema;
+      _object = name;
+      _objectType = _str(row, 'object_type_desc');
+      _columns = _catalogColumnsByObject['${schema.toLowerCase()}::${name.toLowerCase()}'] ?? _columns;
+      _selectedColumn = column;
+    });
+    _notifyPropertiesChanged();
   }
 
   void _clearObjectSearch() {
@@ -251,6 +358,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   void _clearSelection() {
     _schema = null;
     _object = null;
+    _selectedColumn = null;
     _selectedPrincipal = null;
     _selectedUserType = null;
     _principalPermissions = [];
@@ -584,6 +692,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     setState(() {
       _selectedPrincipal = null;
       _selectedUserType = null;
+      _selectedColumn = null;
       _principalPermissions = [];
       _principalPermissionsLoading = false;
       _schema = schema;
@@ -2479,6 +2588,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     setState(() {
       _clearSelection();
       _selectedUserType = row;
+      _selectedColumn = null;
       _detailLoading = false;
     },);
     _notifyPropertiesChanged();
@@ -2491,6 +2601,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     setState(() {
       _clearSelection();
       _selectedPrincipal = row;
+      _selectedColumn = null;
       _detailLoading = false;
       _principalPermissions = [];
       _principalPermissionsLoading = id != null;
