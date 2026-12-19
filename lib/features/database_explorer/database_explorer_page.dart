@@ -72,6 +72,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   Timer? _metadataRefreshTimer;
   Timer? _descriptionCheckTimer;
   bool _descriptionCheckRunning = false;
+  bool _descriptionSettingsLoaded = false;
   bool _descriptionCheckEnabled = true;
   int _descriptionCheckIntervalHours = 168;
   final Map<String, SqlMetadataSnapshot> _ramMetadata = {};
@@ -705,6 +706,9 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Future<void> _initializeMetadata() async {
     await _loadMetadataSettings();
+    if (mounted && widget.isConnected && !widget.isActive) {
+      unawaited(_checkKnownDescriptions());
+    }
     if (mounted && widget.isConnected && widget.isActive) {
       unawaited(_loadCatalogExtras(principals: true));
       unawaited(Future<void>.delayed(const Duration(milliseconds: 350), () {
@@ -747,9 +751,11 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 .clamp(1, 8760)
                 .toInt();
       },);
+      _descriptionSettingsLoaded = true;
       _scheduleMetadataRefresh();
       _scheduleDescriptionCheck();
     } catch (_) {
+      _descriptionSettingsLoaded = true;
       _scheduleMetadataRefresh();
     }
   }
@@ -772,7 +778,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _descriptionCheckTimer = Timer.periodic(
       Duration(hours: _descriptionCheckIntervalHours),
       (_) {
-        if (mounted && widget.isConnected && widget.isActive) {
+        if (mounted && widget.isConnected) {
           unawaited(_checkKnownDescriptions());
         }
       },
@@ -804,8 +810,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }) async {
     if (_descriptionCheckRunning ||
         (!_descriptionCheckEnabled && !force) ||
-        !widget.isConnected ||
-        !widget.isActive) {
+        !widget.isConnected) {
       return;
     }
     final server = widget.service.serverName;
@@ -1079,6 +1084,11 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final skipLocalDatabaseReload =
         databaseRequestChanged && _skipNextDatabaseChangeReload;
     if (databaseRequestChanged) _skipNextDatabaseChangeReload = false;
+    if (widget.isConnected &&
+        !oldWidget.isConnected &&
+        _descriptionSettingsLoaded) {
+      unawaited(_checkKnownDescriptions());
+    }
     if (widget.isConnected &&
         widget.isActive &&
         (!oldWidget.isConnected ||
