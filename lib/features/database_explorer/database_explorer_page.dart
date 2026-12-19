@@ -713,8 +713,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         schemaName: schema,
         objectName: name,
       );
-      if (!mounted || _object != name || _schema != schema || cached == null)
+      if (!mounted || _object != name || _schema != schema || cached == null) {
         return;
+      }
       final ramKey =
           '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${schema.toLowerCase()}::${name.toLowerCase()}';
       _rememberObjectDetails(ramKey, cached);
@@ -985,8 +986,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           schemaName: '__catalog',
           objectName: principals ? 'principals' : 'user-defined-types',
         );
-        if (!mounted || widget.service.activeDatabaseName != databaseName)
+        if (!mounted || widget.service.activeDatabaseName != databaseName) {
           return;
+        }
         final rows = cached?.details['rows'];
         if (rows is List) {
           setState(() {
@@ -1794,8 +1796,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (pendingHydration != null) {
       setState(() => _extendedDetailsLoading = true);
       await pendingHydration;
-      if (!mounted || _schema != requestedSchema || _object != requestedObject)
+      if (!mounted || _schema != requestedSchema || _object != requestedObject) {
         return;
+      }
       if (!force && _extendedDetailsLoaded) {
         setState(() => _extendedDetailsLoading = false);
         return;
@@ -2404,8 +2407,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       }
     } catch (error) {
       if (!mounted ||
-          _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString())
+          _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) {
         return;
+      }
       setState(() {
         _error = 'Не удалось обновить разрешения субъекта: $error';
         _principalPermissionsLoading = false;
@@ -2885,8 +2889,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           schema: selectedSchema,
           objectName: selectedObject,
           keyValues: keyValues,);
-      if (mounted && _schema == selectedSchema && _object == selectedObject)
+      if (mounted && _schema == selectedSchema && _object == selectedObject) {
         await _reloadDataPage();
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
