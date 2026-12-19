@@ -700,8 +700,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
     final pendingHydration = _activeObjectHydration;
     if (pendingHydration != null) {
+      setState(() => _auxiliaryLoadingTabs.add(tab));
       await pendingHydration;
-      if (!mounted || _objectAuxiliary.containsKey(tab)) return;
+      if (!mounted) return;
+      if (_objectAuxiliary.containsKey(tab)) {
+        setState(() => _auxiliaryLoadingTabs.remove(tab));
+        return;
+      }
+      setState(() => _auxiliaryLoadingTabs.remove(tab));
       _activeObjectHydration = null;
     }
     final schema = _schema!;
@@ -1448,7 +1454,16 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       return;
     }
     final pendingHydration = _activeObjectHydration;
-    if (pendingHydration != null) await pendingHydration;
+    if (pendingHydration != null) {
+      setState(() => _extendedDetailsLoading = true);
+      await pendingHydration;
+      if (!mounted) return;
+      if (!force && _extendedDetailsLoaded) {
+        setState(() => _extendedDetailsLoading = false);
+        return;
+      }
+      setState(() => _extendedDetailsLoading = false);
+    }
     if (!force && _extendedDetailsLoaded) return;
     final schema = _schema!;
     final objectName = _object!;
