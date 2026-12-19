@@ -351,34 +351,47 @@ class _StudioHomePageState extends State<StudioHomePage> {
           Expanded(
             child: Row(
               children: [
-                NavigationRail(
-                  selectedIndex: _section == StudioSection.settings
-                      ? null
-                      : StudioSection.values
+                SizedBox(
+                  width: 112,
+                  child: NavigationRail(
+                    minWidth: 112,
+                    selectedIndex: _section == StudioSection.settings
+                        ? null
+                        : StudioSection.values
+                            .where((section) => section != StudioSection.settings)
+                            .toList()
+                            .indexOf(_section),
+                    onDestinationSelected: (index) {
+                      final sections = StudioSection.values
                           .where((section) => section != StudioSection.settings)
-                          .toList()
-                          .indexOf(_section),
-                  onDestinationSelected: (index) {
-                    final sections = StudioSection.values
-                        .where((section) => section != StudioSection.settings)
-                        .toList();
-                    setState(() => _section = sections[index]);
-                  },
-                  labelType: NavigationRailLabelType.all,
-                  backgroundColor: railColor,
-                  leading: const Padding(
-                    padding: EdgeInsets.fromLTRB(8, 18, 8, 28),
-                    child: _BrandMark(),
+                          .toList();
+                      setState(() => _section = sections[index]);
+                    },
+                    labelType: NavigationRailLabelType.all,
+                    backgroundColor: railColor,
+                    leading: const Padding(
+                      padding: EdgeInsets.fromLTRB(8, 18, 8, 28),
+                      child: _BrandMark(),
+                    ),
+                    destinations: [
+                      for (final section in StudioSection.values)
+                        if (section != StudioSection.settings)
+                          NavigationRailDestination(
+                            icon: Icon(section.icon),
+                            selectedIcon: Icon(section.icon),
+                            label: SizedBox(
+                              width: 96,
+                              child: Text(
+                                section.title,
+                                maxLines: 2,
+                                softWrap: true,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                    ],
                   ),
-                  destinations: [
-                    for (final section in StudioSection.values)
-                      if (section != StudioSection.settings)
-                        NavigationRailDestination(
-                          icon: Icon(section.icon),
-                          selectedIcon: Icon(section.icon),
-                          label: Text(section.title),
-                        ),
-                  ],
                 ),
                 const VerticalDivider(width: 1, thickness: 1),
                 Expanded(
