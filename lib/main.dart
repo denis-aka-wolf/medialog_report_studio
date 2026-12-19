@@ -1725,7 +1725,8 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       }
       final type = AppBackupService.detectBackupType(bytes);
       final isFull = type == 'full';
-      if (!mounted) return;\n      final confirmed = await showDialog<bool>(
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(isFull
