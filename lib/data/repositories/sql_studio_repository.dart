@@ -227,12 +227,14 @@ class SqlStudioRepository {
 
   Future<void> deleteFolder(int id) {
     return _write(() =>
-        database.customStatement('DELETE FROM sql_folders WHERE id = ?', [id]));
+        database.customStatement('DELETE FROM sql_folders WHERE id = ?', [id]),
+    );
   }
 
   Future<void> deleteDocument(int id) async {
     await _write(() => database
-        .customStatement('DELETE FROM sql_documents WHERE id = ?', [id]));
+        .customStatement('DELETE FROM sql_documents WHERE id = ?', [id]),
+    );
   }
 
   Future<void> saveSession({
@@ -445,8 +447,11 @@ class SqlStudioRepository {
     return rows.map((row) => row.data).toList();
   }
 
-  Future<void> saveLayout(String name, String layoutJson,
-      {bool isDefault = false}) {
+  Future<void> saveLayout(
+    String name,
+    String layoutJson, {
+    bool isDefault = false,
+  }) {
     return _write(
       () => database.customStatement(
         'INSERT INTO sql_workspace_layouts(name, layout_json, is_default, updated_at) '
@@ -457,7 +462,7 @@ class SqlStudioRepository {
           name,
           layoutJson,
           isDefault ? 1 : 0,
-          DateTime.now().millisecondsSinceEpoch
+          DateTime.now().millisecondsSinceEpoch,
         ],
       ),
     );
@@ -470,7 +475,7 @@ class SqlStudioRepository {
       'ORDER BY is_favorite DESC, category COLLATE NOCASE, title COLLATE NOCASE',
       variables: [
         Variable.withString(q),
-        ...List.filled(4, Variable.withString('%$q%'))
+        ...List.filled(4, Variable.withString('%$q%')),
       ],
     );
     return rows.map((row) => row.data).toList();
@@ -503,7 +508,8 @@ class SqlStudioRepository {
   }
 
   Future<void> deleteSqlView(int id) => _write(() => database
-      .customStatement('DELETE FROM sql_studio_views WHERE id = ?', [id]));
+      .customStatement('DELETE FROM sql_studio_views WHERE id = ?', [id]),
+  );
 
   Future<void> toggleSqlViewFavorite(int id, bool favorite) => _write(
         () => database.customStatement(
@@ -549,7 +555,7 @@ class SqlStudioRepository {
             configJson,
             favorite ? 1 : 0,
             now,
-            now
+            now,
           ],
         ),
       );
@@ -566,7 +572,7 @@ class SqlStudioRepository {
             configJson,
             favorite ? 1 : 0,
             now,
-            id
+            id,
           ],
         ),
       );
