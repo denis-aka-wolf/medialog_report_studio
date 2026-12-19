@@ -40,6 +40,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   String _objectType = '';
   final String _databaseSearch = '';
   String _objectSearch = '';
+  final TextEditingController _objectSearchController =
+      TextEditingController();
   String _detailSearch = '';
   List<Map<String, dynamic>> _databases = [];
   List<Map<String, dynamic>> _objects = [];
@@ -105,7 +107,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     SqlServerMetadataRepository.settingsVersion
         .removeListener(_onMetadataSettingsChanged);
     _metadataRefreshTimer?.cancel();
+    _objectSearchController.dispose();
     super.dispose();
+  }
+
+  void _clearObjectSearch() {
+    _objectSearchController.clear();
+    if (_objectSearch.isEmpty) return;
+    setState(() => _objectSearch = '');
   }
 
   Future<void> _initializeMetadata() async {
@@ -3448,6 +3457,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                               searchHint:
                                   'Поиск таблиц, представлений, процедур...',
                               searchText: _objectSearch,
+                              searchController: _objectSearchController,
+                              onClearSearch: _clearObjectSearch,
                               onSearchChanged: (value) =>
                                   setState(() => _objectSearch = value),
                               child: Column(
@@ -3635,11 +3646,21 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           const SizedBox(height: 6),
           TextFormField(
             key: const ValueKey('compact-explorer-search'),
-            initialValue: _objectSearch,
+            controller: _objectSearchController,
             onChanged: (value) => setState(() => _objectSearch = value),
             decoration: const InputDecoration(
               hintText: 'Поиск объектов...',
               prefixIcon: Icon(Icons.search, size: 17),
+              suffixIcon: _objectSearch.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Очистить поиск',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 16,
+                      padding: EdgeInsets.zero,
+                      onPressed: _clearObjectSearch,
+                      icon: const Icon(Icons.close),
+                    )
+                  : null,
               isDense: true,
             ),
           ),
@@ -3840,6 +3861,8 @@ class _ExplorerPanel extends StatelessWidget {
     required this.count,
     required this.searchHint,
     required this.searchText,
+    required this.searchController,
+    required this.onClearSearch,
     required this.onSearchChanged,
     required this.child,
   });
@@ -3848,6 +3871,8 @@ class _ExplorerPanel extends StatelessWidget {
   final int count;
   final String searchHint;
   final String searchText;
+  final TextEditingController searchController;
+  final VoidCallback onClearSearch;
   final ValueChanged<String> onSearchChanged;
   final Widget child;
 
@@ -3887,15 +3912,24 @@ class _ExplorerPanel extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: TextFormField(
-              key: ValueKey(searchHint),
-              initialValue: searchText,
+            child: TextField(
+              controller: searchController,
               onChanged: onSearchChanged,
               style: const TextStyle(fontSize: 11),
               decoration: InputDecoration(
                 hintText: searchHint,
                 isDense: true,
                 prefixIcon: const Icon(Icons.search, size: 16),
+                suffixIcon: searchText.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Очистить поиск',
+                        visualDensity: VisualDensity.compact,
+                        iconSize: 15,
+                        padding: EdgeInsets.zero,
+                        onPressed: onClearSearch,
+                        icon: const Icon(Icons.close),
+                      )
+                    : null,
                 border: const OutlineInputBorder(),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 8,
