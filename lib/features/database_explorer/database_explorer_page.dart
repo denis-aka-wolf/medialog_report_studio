@@ -2657,7 +2657,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 else
                   SizedBox(
                     height: 320,
-                    child: _buildSchemaTree(objects, theme),
+                    child: _buildSchemaTree(theme),
                   ),
                 if (_selectedPrincipal != null || _selectedUserType != null) ...[
                   const Divider(height: 1),
