@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:dart_odbc/dart_odbc.dart';
@@ -311,87 +312,152 @@ class SqlServerConnectionService {
   }
 
 
-  /// Loads a bounded batch of object metadata in set-based SQL queries.
-  /// JSON subqueries keep each object's details together so the client does
-  /// not need one ODBC round-trip per object or per metadata tab.
+  /// Loads a bounded batch of object metadata using set-based catalog queries.
+  /// The implementation deliberately avoids FOR JSON so it also works with
+  /// SQL Server versions/compatibility levels that do not support JSON queries.
   Future<List<Map<String, dynamic>>> getObjectMetadataBatch({
     required List<int> objectIds,
   }) {
     if (objectIds.isEmpty) return Future.value(<Map<String, dynamic>>[]);
-    final placeholders = List.filled(objectIds.length, '?').join(', ');
-    return _runExclusive(() => _executeRaw(
-      'SELECT o.object_id, s.name AS schema_name, o.name AS object_name, '
-      '(SELECT c.name AS COLUMN_NAME, t.name AS DATA_TYPE, '
-      'CASE WHEN c.is_nullable = 1 THEN N\'YES\' ELSE N\'NO\' END AS IS_NULLABLE, '
-      'c.column_id AS ORDINAL_POSITION, c.is_identity, c.is_computed, c.max_length, '
-      'c.precision, c.scale, c.collation_name, '
-      'CONVERT(nvarchar(128), IDENT_SEED(QUOTENAME(s.name) + N\'.\' + QUOTENAME(o.name))) AS identity_seed, '
-      'CONVERT(nvarchar(128), IDENT_INCR(QUOTENAME(s.name) + N\'.\' + QUOTENAME(o.name))) AS identity_increment, '
-      'dc.definition AS default_definition, cc.definition AS computed_definition, cc.is_persisted '
-      'FROM sys.columns c INNER JOIN sys.types t ON t.user_type_id = c.user_type_id '
-      'LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id '
-      'LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id '
-      'WHERE c.object_id = o.object_id ORDER BY c.column_id FOR JSON PATH) AS columns_json, '
-      '(SELECT i.name AS index_name, i.type_desc AS index_type, i.is_primary_key, '
-      'i.is_unique, i.is_unique_constraint, i.is_disabled, i.filter_definition, '
-      'c.name AS column_name, ic.key_ordinal, ic.is_included_column '
-      'FROM sys.indexes i LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id '
-      'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
-      'WHERE i.object_id = o.object_id AND i.name IS NOT NULL '
-      'ORDER BY i.name, ic.key_ordinal, ic.index_column_id FOR JSON PATH) AS indexes_json, '
-      '(SELECT kc.name AS constraint_name, kc.type_desc AS constraint_type, c.name AS column_name, '
-      'CAST(NULL AS nvarchar(max)) AS definition, ic.key_ordinal AS ordinal '
-      'FROM sys.key_constraints kc LEFT JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id '
-      'AND ic.index_id = kc.unique_index_id AND ic.key_ordinal > 0 '
-      'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
-      'WHERE kc.parent_object_id = o.object_id '
-      'UNION ALL SELECT cc.name, N\'CHECK_CONSTRAINT\', NULL, cc.definition, NULL '
-      'FROM sys.check_constraints cc WHERE cc.parent_object_id = o.object_id '
-      'UNION ALL SELECT dc.name, N\'DEFAULT_CONSTRAINT\', col.name, dc.definition, NULL '
-      'FROM sys.default_constraints dc INNER JOIN sys.columns col ON col.object_id = dc.parent_object_id AND col.column_id = dc.parent_column_id '
-      'WHERE dc.parent_object_id = o.object_id FOR JSON PATH) AS constraints_json, '
-      '(SELECT fk.name AS foreign_key_name, pc.name AS column_name, '
-      'rs.name AS referenced_schema, ro.name AS referenced_object, rc.name AS referenced_column, '
-      'fkc.constraint_column_id, fk.delete_referential_action_desc, fk.update_referential_action_desc '
-      'FROM sys.foreign_keys fk INNER JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id '
-      'INNER JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id '
-      'INNER JOIN sys.objects ro ON ro.object_id = fkc.referenced_object_id '
-      'INNER JOIN sys.schemas rs ON rs.schema_id = ro.schema_id '
-      'INNER JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id '
-      'WHERE fk.parent_object_id = o.object_id ORDER BY fk.name, fkc.constraint_column_id FOR JSON PATH) AS foreign_keys_json, '
-      '(SELECT dp.state_desc, dp.permission_name, dp.class_desc, grantee.name AS grantee_name, '
-      'grantor.name AS grantor_name FROM sys.database_permissions dp '
-      'INNER JOIN sys.database_principals grantee ON grantee.principal_id = dp.grantee_principal_id '
-      'LEFT JOIN sys.database_principals grantor ON grantor.principal_id = dp.grantor_principal_id '
-      'WHERE dp.class = 1 AND dp.major_id = o.object_id ORDER BY grantee.name, dp.permission_name FOR JSON PATH) AS permissions_json, '
-      '(SELECT p.parameter_id, p.name AS parameter_name, TYPE_NAME(p.user_type_id) AS data_type, '
-      'p.max_length, p.precision, p.scale, p.is_output, p.has_default_value, CONVERT(nvarchar(max), p.default_value) AS default_value '
-      'FROM sys.parameters p WHERE p.object_id = o.object_id ORDER BY p.parameter_id FOR JSON PATH) AS parameters_json, '
-      '(SELECT sm.definition FROM sys.sql_modules sm WHERE sm.object_id = o.object_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS sql_json, '
-      '(SELECT tr.name AS trigger_name, tr.is_disabled, tr.is_instead_of_trigger, tr.create_date, tr.modify_date '
-      'FROM sys.triggers tr WHERE tr.parent_id = o.object_id ORDER BY tr.name FOR JSON PATH) AS triggers_json, '
-      '(SELECT sed.referenced_schema_name AS referenced_schema, sed.referenced_entity_name AS referenced_object, '
-      'sed.referenced_class_desc FROM sys.sql_expression_dependencies sed '
-      'WHERE sed.referencing_id = o.object_id AND sed.referenced_entity_name IS NOT NULL '
-      'ORDER BY sed.referenced_schema_name, sed.referenced_entity_name FOR JSON PATH) AS dependencies_json, '
-      '(SELECT op.object_id, op.type, op.type_desc, op.create_date, op.modify_date, op.is_ms_shipped, '
-      'sm.uses_ansi_nulls, sm.uses_quoted_identifier, sm.is_schema_bound, '
-      'sm.execute_as_principal_id, USER_NAME(sm.execute_as_principal_id) AS execute_as_user '
-      'FROM sys.objects op LEFT JOIN sys.sql_modules sm ON sm.object_id = op.object_id '
-      'WHERE op.object_id = o.object_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS properties_json, '
-      '(SELECT sy.base_object_name FROM sys.synonyms sy WHERE sy.object_id = o.object_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS synonym_json, '
-      '(SELECT seq.name AS sequence_name, TYPE_NAME(seq.user_type_id) AS data_type, '
-      'CONVERT(nvarchar(128), seq.start_value) AS start_value, CONVERT(nvarchar(128), seq.increment) AS increment, ' 
-      'CONVERT(nvarchar(128), seq.minimum_value) AS minimum_value, CONVERT(nvarchar(128), seq.maximum_value) AS maximum_value, ' 
-      'CONVERT(nvarchar(128), seq.current_value) AS current_value, '
-      'seq.is_cycling, seq.is_cached, seq.cache_size FROM sys.sequences seq '
-      'WHERE seq.object_id = o.object_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS sequence_json, '
-      '(SELECT te.type_desc AS event_type, te.event_group_type_desc FROM sys.trigger_events te '
-      'WHERE te.object_id = o.object_id ORDER BY te.type_desc FOR JSON PATH) AS events_json '
-      'FROM sys.all_objects o INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
-      'WHERE o.object_id IN ($placeholders) ORDER BY o.object_id',
-      parameters: objectIds,
-    ));
+    return _runExclusive(() async {
+      final placeholders = List.filled(objectIds.length, '?').join(', ');
+      final parameters = objectIds.cast<dynamic>();
+      final objects = await _executeRaw(
+        'SELECT o.object_id, s.name AS schema_name, o.name AS object_name '
+        'FROM sys.all_objects o INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
+        'WHERE o.object_id IN ($placeholders) ORDER BY o.object_id',
+        parameters: parameters,
+      );
+      final result = <int, Map<String, dynamic>>{};
+      for (final row in objects) {
+        final id = int.tryParse((row['object_id'] ?? '').toString());
+        if (id == null) continue;
+        result[id] = <String, dynamic>{
+          'object_id': id,
+          'schema_name': row['schema_name'],
+          'object_name': row['object_name'],
+          'columns_json': '[]',
+          'indexes_json': '[]',
+          'constraints_json': '[]',
+          'foreign_keys_json': '[]',
+          'permissions_json': '[]',
+          'parameters_json': '[]',
+          'triggers_json': '[]',
+          'dependencies_json': '[]',
+          'events_json': '[]',
+          'properties_json': null,
+          'sql_json': null,
+          'synonym_json': null,
+          'sequence_json': null,
+        };
+      }
+      if (result.isEmpty) return <Map<String, dynamic>>[];
+
+      Future<void> collect(String key, String sql, {bool single = false}) async {
+        final rows = await _executeRaw(sql.replaceAll(r'$IDS', placeholders),
+            parameters: parameters);
+        final grouped = <int, List<Map<String, dynamic>>>{};
+        for (final row in rows) {
+          final id = int.tryParse((row['object_id'] ?? row['OBJECT_ID'] ?? '').toString());
+          if (id == null || !result.containsKey(id)) continue;
+          final value = Map<String, dynamic>.from(row)
+            ..removeWhere((name, _) => name.toLowerCase() == 'object_id');
+          grouped.putIfAbsent(id, () => <Map<String, dynamic>>[]).add(value);
+        }
+        for (final entry in grouped.entries) {
+          result[entry.key]['${key}_json'] =
+              single ? (entry.value.isEmpty ? null : jsonEncode(entry.value.first))
+                  : jsonEncode(entry.value);
+        }
+      }
+
+      await collect('columns',
+        'SELECT c.object_id, c.name AS COLUMN_NAME, t.name AS DATA_TYPE, '
+        'CASE WHEN c.is_nullable = 1 THEN N''YES'' ELSE N''NO'' END AS IS_NULLABLE, '
+        'c.column_id AS ORDINAL_POSITION, c.is_identity, c.is_computed, c.max_length, '
+        'c.precision, c.scale, c.collation_name, '
+        'CONVERT(nvarchar(128), IDENT_SEED(QUOTENAME(OBJECT_SCHEMA_NAME(c.object_id)) + N''.'' + QUOTENAME(OBJECT_NAME(c.object_id)))) AS identity_seed, '
+        'CONVERT(nvarchar(128), IDENT_INCR(QUOTENAME(OBJECT_SCHEMA_NAME(c.object_id)) + N''.'' + QUOTENAME(OBJECT_NAME(c.object_id)))) AS identity_increment, '
+        'dc.definition AS default_definition, cc.definition AS computed_definition, cc.is_persisted '
+        'FROM sys.columns c INNER JOIN sys.types t ON t.user_type_id = c.user_type_id '
+        'LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id '
+        'LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id '
+        'WHERE c.object_id IN ($IDS) ORDER BY c.object_id, c.column_id');
+      await collect('indexes',
+        'SELECT i.object_id, i.name AS index_name, i.type_desc AS index_type, '
+        'i.is_primary_key, i.is_unique, i.is_unique_constraint, i.is_disabled, i.filter_definition, '
+        'c.name AS column_name, ic.key_ordinal, ic.is_included_column '
+        'FROM sys.indexes i LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id '
+        'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
+        'WHERE i.object_id IN ($IDS) AND i.name IS NOT NULL '
+        'ORDER BY i.object_id, i.name, ic.key_ordinal, ic.index_column_id');
+      await collect('constraints',
+        'SELECT kc.parent_object_id AS object_id, kc.name AS constraint_name, kc.type_desc AS constraint_type, '
+        'c.name AS column_name, CAST(NULL AS nvarchar(max)) AS definition, ic.key_ordinal AS ordinal '
+        'FROM sys.key_constraints kc LEFT JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id '
+        'AND ic.index_id = kc.unique_index_id AND ic.key_ordinal > 0 '
+        'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
+        'WHERE kc.parent_object_id IN ($IDS) '
+        'UNION ALL SELECT cc.parent_object_id, cc.name, N''CHECK_CONSTRAINT'', NULL, cc.definition, NULL '
+        'FROM sys.check_constraints cc WHERE cc.parent_object_id IN ($IDS) '
+        'UNION ALL SELECT dc.parent_object_id, dc.name, N''DEFAULT_CONSTRAINT'', col.name, dc.definition, NULL '
+        'FROM sys.default_constraints dc INNER JOIN sys.columns col ON col.object_id = dc.parent_object_id AND col.column_id = dc.parent_column_id '
+        'WHERE dc.parent_object_id IN ($IDS)');
+      await collect('foreign_keys',
+        'SELECT fk.parent_object_id AS object_id, fk.name AS foreign_key_name, pc.name AS column_name, '
+        'rs.name AS referenced_schema, ro.name AS referenced_object, rc.name AS referenced_column, '
+        'fkc.constraint_column_id, fk.delete_referential_action_desc, fk.update_referential_action_desc '
+        'FROM sys.foreign_keys fk INNER JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id '
+        'INNER JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id '
+        'INNER JOIN sys.objects ro ON ro.object_id = fkc.referenced_object_id '
+        'INNER JOIN sys.schemas rs ON rs.schema_id = ro.schema_id '
+        'INNER JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id '
+        'WHERE fk.parent_object_id IN ($IDS) ORDER BY fk.parent_object_id, fk.name, fkc.constraint_column_id');
+      await collect('permissions',
+        'SELECT dp.major_id AS object_id, dp.state_desc, dp.permission_name, dp.class_desc, '
+        'grantee.name AS grantee_name, grantor.name AS grantor_name FROM sys.database_permissions dp '
+        'INNER JOIN sys.database_principals grantee ON grantee.principal_id = dp.grantee_principal_id '
+        'LEFT JOIN sys.database_principals grantor ON grantor.principal_id = dp.grantor_principal_id '
+        'WHERE dp.class = 1 AND dp.major_id IN ($IDS) ORDER BY dp.major_id, grantee.name, dp.permission_name');
+      await collect('parameters',
+        'SELECT p.object_id, p.parameter_id, p.name AS parameter_name, TYPE_NAME(p.user_type_id) AS data_type, '
+        'p.max_length, p.precision, p.scale, p.is_output, p.has_default_value, '
+        'CONVERT(nvarchar(max), p.default_value) AS default_value FROM sys.parameters p '
+        'WHERE p.object_id IN ($IDS) ORDER BY p.object_id, p.parameter_id');
+      await collect('sql',
+        'SELECT sm.object_id, sm.definition FROM sys.sql_modules sm WHERE sm.object_id IN ($IDS)',
+        single: true);
+      await collect('triggers',
+        'SELECT tr.parent_id AS object_id, tr.name AS trigger_name, tr.is_disabled, '
+        'tr.is_instead_of_trigger, tr.create_date, tr.modify_date FROM sys.triggers tr '
+        'WHERE tr.parent_id IN ($IDS) ORDER BY tr.parent_id, tr.name');
+      await collect('dependencies',
+        'SELECT sed.referencing_id AS object_id, sed.referenced_schema_name AS referenced_schema, '
+        'sed.referenced_entity_name AS referenced_object, sed.referenced_class_desc '
+        'FROM sys.sql_expression_dependencies sed WHERE sed.referencing_id IN ($IDS) '
+        'AND sed.referenced_entity_name IS NOT NULL ORDER BY sed.referencing_id, sed.referenced_schema_name, sed.referenced_entity_name');
+      await collect('properties',
+        'SELECT op.object_id, op.type, op.type_desc, op.create_date, op.modify_date, op.is_ms_shipped, '
+        'sm.uses_ansi_nulls, sm.uses_quoted_identifier, sm.is_schema_bound, sm.execute_as_principal_id, '
+        'USER_NAME(sm.execute_as_principal_id) AS execute_as_user FROM sys.objects op '
+        'LEFT JOIN sys.sql_modules sm ON sm.object_id = op.object_id WHERE op.object_id IN ($IDS)',
+        single: true);
+      await collect('synonym',
+        'SELECT sy.object_id, sy.base_object_name FROM sys.synonyms sy WHERE sy.object_id IN ($IDS)',
+        single: true);
+      await collect('sequence',
+        'SELECT seq.object_id, seq.name AS sequence_name, TYPE_NAME(seq.user_type_id) AS data_type, '
+        'CONVERT(nvarchar(128), seq.start_value) AS start_value, CONVERT(nvarchar(128), seq.increment) AS increment, '
+        'CONVERT(nvarchar(128), seq.minimum_value) AS minimum_value, CONVERT(nvarchar(128), seq.maximum_value) AS maximum_value, '
+        'CONVERT(nvarchar(128), seq.current_value) AS current_value, seq.is_cycling, seq.is_cached, seq.cache_size '
+        'FROM sys.sequences seq WHERE seq.object_id IN ($IDS)',
+        single: true);
+      await collect('events',
+        'SELECT te.object_id, te.type_desc AS event_type, te.event_group_type_desc '
+        'FROM sys.trigger_events te WHERE te.object_id IN ($IDS) ORDER BY te.object_id, te.type_desc');
+
+      return result.values.toList(growable: false);
+    });
   }
 
   /// Returns schemas and all user-visible object types in the active database.
