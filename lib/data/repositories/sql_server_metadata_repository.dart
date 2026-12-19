@@ -139,6 +139,101 @@ class SqlServerMetadataRepository {
     }
   }
 
+  Future<Set<String>> loadCachedObjectKeys({
+    required String serverName,
+    required String databaseName,
+  }) async {
+    final rows = await database.readSelect(
+      'SELECT schema_name, object_name FROM sql_metadata_object_details '
+      'WHERE server_name = ? AND database_name = ? '
+      'AND schema_name NOT IN (?, ?)',
+      variables: [
+        Variable.withString(serverName),
+        Variable.withString(databaseName),
+        const Variable.withString('__catalog'),
+        const Variable.withString('__security'),
+      ],
+    );
+    return rows.map((row) =>
+      '${row.read<String>('schema_name').toLowerCase()}::${row.read<String>('object_name').toLowerCase()}'
+    ).toSet();
+  }
+
+  Future<void> saveObjectDetailsBatch({
+    required String serverName,
+    required String databaseName,
+    required List<Map<String, dynamic>> rows,
+  }) async {
+    if (rows.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _write(() => database.transaction(() async {
+      for (final row in rows) {
+        final schema = row['schema_name']?.toString() ?? '';
+        final objectName = row['object_name']?.toString() ?? '';
+        if (schema.isEmpty || objectName.isEmpty) continue;
+        final details = <String, dynamic>{
+          'columns': _decodeJsonList(row['columns_json']),
+          'indexes': _decodeJsonList(row['indexes_json']),
+          'constraints': _decodeJsonList(row['constraints_json']),
+          'foreignKeys': _decodeJsonList(row['foreign_keys_json']),
+          'permissions': _decodeJsonList(row['permissions_json']),
+          'parameters': _decodeJsonList(row['parameters_json']),
+          'triggers': _decodeJsonList(row['triggers_json']),
+          'dependencies': _decodeJsonList(row['dependencies_json']),
+          'events': _decodeJsonList(row['events_json']),
+          'properties': _decodeJsonMap(row['properties_json']) == null
+              ? <Map<String, dynamic>>[]
+              : [_decodeJsonMap(row['properties_json'])!],
+        };
+        final sql = _decodeJsonMap(row['sql_json']);
+        if (sql != null && sql['definition'] != null) {
+          details['definition'] = sql['definition'];
+          details['sql'] = [sql];
+        }
+        final synonym = _decodeJsonMap(row['synonym_json']);
+        if (synonym != null) details['synonym'] = [synonym];
+        final sequence = _decodeJsonMap(row['sequence_json']);
+        if (sequence != null) details['sequence'] = [sequence];
+        await database.customStatement(
+          'INSERT INTO sql_metadata_object_details '
+          '(cache_key, server_name, database_name, schema_name, object_name, details_json, synced_at) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET '
+          'details_json = excluded.details_json, synced_at = excluded.synced_at',
+          [
+            _objectCacheKey(serverName, databaseName, schema, objectName),
+            serverName,
+            databaseName,
+            schema,
+            objectName,
+            jsonEncode(details, toEncodable: _encodeFallback),
+            now,
+          ],
+        );
+      }
+    }));
+  }
+
+  List<Map<String, dynamic>> _decodeJsonList(dynamic value) {
+    if (value == null || value.toString().isEmpty) return <Map<String, dynamic>>[];
+    try {
+      final decoded = jsonDecode(value.toString());
+      if (decoded is! List) return <Map<String, dynamic>>[];
+      return decoded.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+    } catch (_) {
+      return <Map<String, dynamic>>[];
+    }
+  }
+
+  Map<String, dynamic>? _decodeJsonMap(dynamic value) {
+    if (value == null || value.toString().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(value.toString());
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> saveObjectDetails({
     required String serverName,
     required String databaseName,
