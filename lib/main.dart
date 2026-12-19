@@ -1624,6 +1624,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
 
   Future<void> _moveDataDirectory() async {
     if (_loading) return;
+    final messenger = ScaffoldMessenger.of(context);
     var directory = _directoryController.text.trim();
     final currentDirectory = await SqlStudioDatabase.configuredDataDirectory();
     if (directory.isEmpty ||
@@ -1640,7 +1641,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         });
       } catch (error) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text('Не удалось открыть выбор каталога: $error')),
         );
         return;
@@ -1648,7 +1649,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
     }
     if (directory.isEmpty) return;
     if (p.equals(p.normalize(currentDirectory), p.normalize(directory))) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(
           content: Text('Нужно выбрать каталог, отличный от текущего.'),
         ),
@@ -1688,7 +1689,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       setState(() {
         _directoryChangeQueued = true;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(
           content: Text(
             'Перенос запланирован. Он завершится после перезапуска приложения.',
@@ -1697,7 +1698,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(content: Text('Не удалось запланировать перенос: $error')),
       );
     }
@@ -1705,6 +1706,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
 
   Future<void> _restoreBackup() async {
     if (_loading) return;
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final picked = await FilePicker.platform.pickFiles(
         dialogTitle: 'Выберите ZIP-файл резервной копии',
@@ -1722,7 +1724,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       }
       final type = AppBackupService.detectBackupType(bytes);
       final isFull = type == 'full';
-      final confirmed = await showDialog<bool>(
+      if (!mounted) return;\n      final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(isFull
@@ -1761,7 +1763,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         database,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           content: Text(
             restoredType == 'full'
@@ -1773,7 +1775,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(content: Text('Не удалось восстановить бэкап: $error')),
       );
     }
@@ -1781,6 +1783,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
 
   Future<void> _createBackup({required bool queriesOnly}) async {
     if (_loading) return;
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final database = await SqlStudioDatabase.instance;
       final bytes = queriesOnly
@@ -1808,7 +1811,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
           : '$filePath.zip');
       await output.writeAsBytes(bytes, flush: true);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           content: Text('Резервная копия создана: ${output.path}'),
           duration: const Duration(seconds: 6),
@@ -1816,7 +1819,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(content: Text('Не удалось создать резервную копию: $error')),
       );
     }
