@@ -121,7 +121,32 @@ class AppStorage {
   /// Source files are retained as a safety copy.
   static Future<void> completePendingMigration() async {
     final preferences = await SharedPreferences.getInstance();
-    if (preferences.getBool(_pendingKey) != true) return;
+    if (preferences.getBool(_pendingKey) != true) {
+      // Older releases kept the default database in <support>/data.
+      // Keep existing installations intact when upgrading without a move.
+      final support = await getApplicationSupportDirectory();
+      final currentPath = await directoryPath();
+      if (p.equals(p.normalize(currentPath), p.normalize(support.path))) {
+        final legacyDatabase =
+            File(p.join(support.path, 'data', 'sql_studio.sqlite'));
+        final currentDatabase =
+            File(p.join(support.path, 'sql_studio.sqlite'));
+        if (await legacyDatabase.exists() &&
+            !await currentDatabase.exists()) {
+          await _copyFileIfMissing(legacyDatabase, currentDatabase);
+          for (final suffix in ['-wal', '-shm']) {
+            final sidecar = File('${legacyDatabase.path}$suffix');
+            if (await sidecar.exists()) {
+              await _copyFileIfMissing(
+                sidecar,
+                File('${currentDatabase.path}$suffix'),
+              );
+            }
+          }
+        }
+      }
+      return;
+    }
 
     final destinationPath = await directoryPath();
     final destination = Directory(destinationPath);
@@ -204,7 +229,8 @@ class AppStorage {
           p.basename(entity.path) == 'data') {
         continue;
       }
-      if (entity is File && p.basename(entity.path) == 'sql_studio.sqlite.write.lock') {
+      if (entity is File &&
+          p.basename(entity.path) == 'sql_studio.sqlite.write.lock') {
         continue;
       }
       final relative = p.relative(entity.path, from: source.path);
