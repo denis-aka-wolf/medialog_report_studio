@@ -1722,6 +1722,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                         SizedBox(
                           width: 230,
                           child: DropdownButtonFormField<String>(
+                            isExpanded: true,
                             initialValue: _mode,
                             decoration: const InputDecoration(
                               isDense: true,
@@ -1731,15 +1732,24 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                             items: const [
                               DropdownMenuItem(
                                 value: 'ram',
-                                child: Text('Быстрый кэш (RAM)'),
+                                child: Text(
+                                  'Быстрый кэш (RAM)',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               DropdownMenuItem(
-                                  value: 'sqlite',
-                                  child: Text('Локальная SQLite'),
+                                value: 'sqlite',
+                                child: Text(
+                                  'Локальная SQLite',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               DropdownMenuItem(
-                                  value: 'direct',
-                                  child: Text('Напрямую из SQL Server'),
+                                value: 'direct',
+                                child: Text(
+                                  'Напрямую из SQL Server',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ],
                             onChanged: (value) {
