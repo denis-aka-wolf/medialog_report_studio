@@ -941,7 +941,7 @@ class _SettingsPage extends StatefulWidget {
   });
 
   final ThemeMode themeMode;
-  final ValueChanged<ThemeMode> onThemeModeChanged;
+  final Future<void> Function(ThemeMode) onThemeModeChanged;
   final Widget connectionSettings;
 
   @override
@@ -1528,7 +1528,7 @@ class _DashboardActionCard extends StatelessWidget {
 }
 
 class _MetadataCacheSettings extends StatefulWidget {
-  const _MetadataCacheSettings();
+  const _MetadataCacheSettings({super.key});
 
   @override
   State<_MetadataCacheSettings> createState() => _MetadataCacheSettingsState();
