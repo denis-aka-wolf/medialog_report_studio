@@ -488,7 +488,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         schemaName: schema,
         objectName: name,
       );
-      if (cached != null) _ramObjectDetails[ramKey] = cached;
+      if (cached != null) _rememberObjectDetails(ramKey, cached);
       if (!mounted || _object != name || _schema != schema) return;
       final details = cached?.details ?? <String, dynamic>{};
       if (cached != null) {
@@ -586,6 +586,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
+  void _rememberObjectDetails(
+    String key,
+    ({Map<String, dynamic> details, DateTime syncedAt}) value,
+  ) {
+    _ramObjectDetails.remove(key);
+    _ramObjectDetails[key] = value;
+    while (_ramObjectDetails.length > 64) {
+      _ramObjectDetails.remove(_ramObjectDetails.keys.first);
+    }
+  }
+
   Future<void> _refreshSingleObjectMetadata(int objectId, String schema, String name) async {
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
@@ -607,7 +618,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       );
       if (!mounted || _object != name || _schema != schema || cached == null) return;
       final ramKey = '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${schema.toLowerCase()}::${name.toLowerCase()}';
-      _ramObjectDetails[ramKey] = cached;
+      _rememberObjectDetails(ramKey, cached);
       final details = cached.details;
       setState(() {
         _columns = _rowsFromDetails(details, 'columns');
