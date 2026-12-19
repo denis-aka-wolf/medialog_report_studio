@@ -2474,7 +2474,18 @@ class _StudioPropertiesPanel extends StatelessWidget {
           ),
           Divider(height: 1, color: scheme.outlineVariant),
           Expanded(
-            child: ListView(
+            child: section == _StudioSidebarSection.database
+                ? ValueListenableBuilder<int>(
+                    valueListenable: databaseExplorerPropertiesRevision,
+                    builder: (context, revision, _) {
+                      final explorer = databaseExplorerKey.currentState;
+                      return explorer?.buildPropertiesContent() ??
+                          const Center(
+                            child: Text('Выберите объект в каталоге.'),
+                          );
+                    },
+                  )
+                : ListView(
               padding: const EdgeInsets.all(14),
               children: [
                 const _PropertyLine(
