@@ -54,6 +54,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   final Set<String> _expandedTabularObjects = {};
   final Set<String> _catalogColumnLoading = {};
   Map<String, dynamic>? _selectedColumn;
+  List<Map<String, dynamic>> _columnUsage = [];
+  bool _columnUsageLoading = false;
+  bool _columnUsageLoaded = false;
+  String? _columnUsageError;
   List<Map<String, dynamic>> _indexes = [];
   List<Map<String, dynamic>> _constraints = [];
   List<Map<String, dynamic>> _foreignKeys = [];
@@ -192,12 +196,122 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (_str(column, 'is_persisted').isNotEmpty) (label: 'PERSISTED', value: _str(column, 'is_persisted') == '1' ? 'Да' : 'Нет'),
       if (_str(column, 'collation_name').isNotEmpty) (label: 'Сопоставление', value: _str(column, 'collation_name')),
     ];
+    return DefaultTabController(
+      key: ValueKey('column-$_database.$_schema.$_object.$name'),
+      length: 2,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: const [
+                Tab(text: 'Свойства'),
+                Tab(text: 'Использование'),
+              ],
+              onTap: (index) {
+                if (index == 1) unawaited(_loadColumnUsage());
+              },
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: TabBarView(
+              children: [
+                ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    Row(children: [Icon(Icons.view_column_outlined, color: theme.colorScheme.primary), const SizedBox(width: 8), Expanded(child: Text(name, style: theme.textTheme.titleMedium))]),
+                    const SizedBox(height: 8),
+                    for (final entry in entries) ListTile(dense: true, title: Text(entry.label, style: theme.textTheme.labelSmall), subtitle: SelectableText(entry.value), contentPadding: const EdgeInsets.symmetric(horizontal: 4)),
+                  ],
+                ),
+                _buildColumnUsage(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _loadColumnUsage() async {
+    if (_columnUsageLoaded || _columnUsageLoading ||
+        _schema == null || _object == null || _selectedColumn == null) {
+      return;
+    }
+    final schema = _schema!;
+    final objectName = _object!;
+    final columnName = _str(_selectedColumn!, 'COLUMN_NAME');
+    setState(() {
+      _columnUsageLoading = true;
+      _columnUsageError = null;
+    });
+    try {
+      final rows = await widget.service.getColumnUsage(
+        schema: schema,
+        objectName: objectName,
+        columnName: columnName,
+      );
+      if (!mounted || _schema != schema || _object != objectName ||
+          _str(_selectedColumn ?? {}, 'COLUMN_NAME') != columnName) {
+        return;
+      }
+      setState(() {
+        _columnUsage = rows;
+        _columnUsageLoaded = true;
+      });
+    } catch (error) {
+      if (mounted && _schema == schema && _object == objectName) {
+        setState(() => _columnUsageError = error.toString());
+      }
+    } finally {
+      if (mounted && _schema == schema && _object == objectName) {
+        setState(() => _columnUsageLoading = false);
+      }
+    }
+  }
+
+  Widget _buildColumnUsage() {
+    if (_columnUsageLoading) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
+    if (_columnUsageError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: SelectableText('Не удалось загрузить использование столбца: $_columnUsageError'),
+        ),
+      );
+    }
+    if (!_columnUsageLoaded) {
+      return const Center(child: Text('Откройте вкладку, чтобы найти ссылки на столбец.'));
+    }
+    if (_columnUsage.isEmpty) {
+      return const Center(child: Text('Использование столбца не найдено.'));
+    }
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
-        Row(children: [Icon(Icons.view_column_outlined, color: theme.colorScheme.primary), const SizedBox(width: 8), Expanded(child: Text(name, style: theme.textTheme.titleMedium))]),
-        const SizedBox(height: 8),
-        for (final entry in entries) ListTile(dense: true, title: Text(entry.label, style: theme.textTheme.labelSmall), subtitle: SelectableText(entry.value), contentPadding: const EdgeInsets.symmetric(horizontal: 4)),
+        for (final row in _columnUsage)
+          ListTile(
+            dense: true,
+            leading: Icon(
+              _str(row, 'usage_type') == 'Внешний ключ'
+                  ? Icons.link
+                  : _str(row, 'usage_type') == 'Зависимость'
+                      ? Icons.account_tree_outlined
+                      : Icons.code,
+              size: 18,
+            ),
+            title: Text('${_str(row, 'related_schema')}.${_str(row, 'related_object')}'),
+            subtitle: Text(
+              '${_str(row, 'usage_type')} · ${_str(row, 'related_type')}\n${_str(row, 'usage_detail')}',
+            ),
+            isThreeLine: true,
+          ),
       ],
     );
   }
@@ -269,6 +383,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _objectType = _str(row, 'object_type_desc');
       _columns = _catalogColumnsByObject['${schema.toLowerCase()}::${name.toLowerCase()}'] ?? _columns;
       _selectedColumn = column;
+      _columnUsage = [];
+      _columnUsageLoaded = false;
+      _columnUsageLoading = false;
+      _columnUsageError = null;
     });
     _notifyPropertiesChanged();
   }
