@@ -2640,7 +2640,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                   )
                 else
-                  _buildSchemaTree(objects, theme),
+                  SizedBox(
+                    height: 320,
+                    child: _buildSchemaTree(objects, theme),
+                  ),
                 if (_selectedPrincipal != null || _selectedUserType != null) ...[
                   const Divider(height: 1),
                   SizedBox(
