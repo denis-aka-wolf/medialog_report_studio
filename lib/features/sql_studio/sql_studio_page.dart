@@ -338,7 +338,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       } catch (historyError) {
         if (kDebugMode) {
           debugPrint(
-              '[SQL Studio] Could not persist query history: $historyError');
+            '[SQL Studio] Could not persist query history: $historyError',
+          );
         }
       }
       if (mounted) {
@@ -419,8 +420,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                                 ),
                                 padding: EdgeInsets.zero,
                                 onPressed: widget.onDuplicateDocument,
-                                icon: const Icon(Icons.content_copy_outlined,
-                                    size: 17),
+                                icon: const Icon(
+                                  Icons.content_copy_outlined,
+                                  size: 17,
+                                ),
                               ),
                             ),
                           if (widget.onFavorite != null)
