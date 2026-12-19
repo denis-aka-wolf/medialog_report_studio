@@ -811,9 +811,16 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
     if (server.isEmpty || databaseName.isEmpty) return;
+    bool isCurrentDatabase() =>
+        mounted &&
+        widget.isConnected &&
+        widget.service.serverName.toLowerCase() == server.toLowerCase() &&
+        widget.service.activeDatabaseName.toLowerCase() ==
+            databaseName.toLowerCase();
     _descriptionCheckRunning = true;
     try {
       final objects = catalog ?? await widget.service.getDatabaseObjects();
+      if (!isCurrentDatabase()) return;
       final db = await SqlStudioDatabase.instance;
       final repository = SqlServerMetadataRepository(db);
       final states = await repository.loadDescriptionCheckStates(
@@ -893,10 +900,12 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             }
           }
           if (tableRow != null) {
+            if (!isCurrentDatabase()) return;
             final columns = await widget.service.getColumns(
               schema: schema,
               table: table,
             );
+            if (!isCurrentDatabase()) return;
             for (final column in columns) {
               final columnName = _str(column, 'COLUMN_NAME');
               final suggestion = _suggestedColumnDescription(table, columnName);
@@ -926,7 +935,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         }
       }
 
-      if (groups.isEmpty || !mounted) return;
+      if (groups.isEmpty || !isCurrentDatabase()) return;
       final ignoreByTable = <String, bool>{
         for (final key in groups.keys) key: false,
       };
@@ -1003,13 +1012,16 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ),
       );
 
+      if (!isCurrentDatabase()) return;
       for (final entry in groups.entries) {
+        if (!isCurrentDatabase()) return;
         final group = entry.value;
         final schema = group['schema'] as String;
         final table = group['table'] as String;
         final ignore = ignoreByTable[entry.key] ?? false;
         if (accepted == true) {
           for (final item in group['items'] as List<Map<String, String>>) {
+            if (!isCurrentDatabase()) return;
             final sql = _descriptionSql(
               schema: schema,
               objectName: item['object']!,
