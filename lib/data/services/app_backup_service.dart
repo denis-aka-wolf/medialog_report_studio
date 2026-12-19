@@ -202,8 +202,9 @@ class AppBackupService {
         if (normalized.startsWith('../') ||
             normalized == '..' ||
             p.posix.isAbsolute(normalized) ||
-            segments.any((part) =>
-                part == '.' || part == '..' || part.contains(':')),) {
+            segments.any(
+              (part) => part == '.' || part == '..' || part.contains(':'),
+            )) {
           throw const FormatException('В архиве обнаружен небезопасный путь.');
         }
         if (normalized != 'sql_studio.sqlite' &&
