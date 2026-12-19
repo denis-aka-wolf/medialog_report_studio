@@ -209,7 +209,7 @@ class AppBackupService {
           continue;
         }
         final destination = File(
-          p.join(staging.path, ...segments),
+          p.joinAll([staging.path, ...segments]),
         );
         await destination.parent.create(recursive: true);
         final content = entry.content;
