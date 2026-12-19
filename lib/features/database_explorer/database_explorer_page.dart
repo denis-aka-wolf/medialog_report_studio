@@ -16,7 +16,7 @@ class DatabaseExplorerPage extends StatefulWidget {
     required this.onOpenQuery,
     required this.databaseChangeRequestId,
     super.key,
-  },);
+  });
 
   final SqlServerConnectionService service;
   final bool isConnected;
@@ -3758,7 +3758,7 @@ class _ExplorerPanel extends StatelessWidget {
     required this.searchText,
     required this.onSearchChanged,
     required this.child,
-  },);
+  });
 
   final String title;
   final int count;
