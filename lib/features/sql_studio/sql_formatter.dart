@@ -161,7 +161,7 @@ class SqlFormatter {
       }
 
       if (char == '(') parenDepth++;
-      if (char == ')') parenDepth = (parenDepth - 1).clamp(0, 1000);
+      if (char == ')') parenDepth = (parenDepth - 1).clamp(0, 1000).toInt();
       output.write(char);
       if (char == ';') {
         while (index + 1 < source.length &&
