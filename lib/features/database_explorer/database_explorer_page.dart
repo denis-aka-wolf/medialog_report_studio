@@ -856,8 +856,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           objectName: principals ? 'principals' : 'user-defined-types',
         );
         if (!mounted || widget.service.activeDatabaseName != databaseName) return;
-        final key = principals ? 'rows' : 'rows';
-        final rows = cached?.details[key];
+        final rows = cached?.details['rows'];
         if (rows is List) {
           setState(() {
             if (principals) {
