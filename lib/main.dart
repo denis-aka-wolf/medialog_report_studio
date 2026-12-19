@@ -1622,20 +1622,33 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
 
   Future<void> _moveDataDirectory() async {
     if (_loading) return;
-    final directory = _directoryController.text.trim();
-    if (directory.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Сначала выберите каталог назначения.')),
-      );
-      return;
-    }
+    var directory = _directoryController.text.trim();
     final currentDirectory = await SqlStudioDatabase.configuredDataDirectory();
+    if (directory.isEmpty ||
+        p.equals(p.normalize(currentDirectory), p.normalize(directory))) {
+      try {
+        final selectedDirectory = await FilePicker.platform.getDirectoryPath(
+          dialogTitle: 'Выберите новый каталог для хранилища',
+          initialDirectory: Directory(currentDirectory).parent.path,
+        );
+        if (selectedDirectory == null || !mounted) return;
+        directory = selectedDirectory.trim();
+        setState(() {
+          _directoryController.text = directory;
+        });
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось открыть выбор каталога: $error')),
+        );
+        return;
+      }
+    }
+    if (directory.isEmpty) return;
     if (p.equals(p.normalize(currentDirectory), p.normalize(directory))) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Каталог назначения совпадает с текущим: $currentDirectory',
-          ),
+        const SnackBar(
+          content: Text('Нужно выбрать каталог, отличный от текущего.'),
         ),
       );
       return;
