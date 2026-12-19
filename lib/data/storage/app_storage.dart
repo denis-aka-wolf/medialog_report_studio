@@ -168,23 +168,24 @@ class AppStorage {
     final backupRoot = Directory(p.join(current.path, '.before_restore_$stamp'));
     await backupRoot.create(recursive: true);
 
-    final currentDatabase = File(p.join(current.path, 'sql_studio.sqlite'));
-    if (await currentDatabase.exists()) {
-      await currentDatabase.rename(
-        p.join(backupRoot.path, 'sql_studio.sqlite'),
-      );
-    }
-    for (final suffix in ['-wal', '-shm']) {
-      final sidecar = File('${currentDatabase.path}$suffix');
-      if (await sidecar.exists()) {
-        await sidecar.rename(p.join(backupRoot.path, 'sql_studio.sqlite$suffix'));
+    // Move the entire current user data set aside first. This makes a full
+    // restore a true replacement rather than leaving newer files behind.
+    await for (final entity in current.list(followLinks: false)) {
+      if (p.equals(p.normalize(entity.path), p.normalize(staging.path))) {
+        continue;
       }
+      if (entity is File &&
+          p.basename(entity.path) == 'sql_studio.sqlite.write.lock') {
+        continue;
+      }
+      final target = p.join(backupRoot.path, p.basename(entity.path));
+      await entity.rename(target);
     }
 
     final stagedDatabase = File(p.join(staging.path, 'sql_studio.sqlite'));
-    await stagedDatabase.copy('${currentDatabase.path}.restore.tmp');
-    await File('${currentDatabase.path}.restore.tmp').rename(
-      currentDatabase.path,
+    await stagedDatabase.copy('${current.path}/sql_studio.sqlite.restore.tmp');
+    await File('${current.path}/sql_studio.sqlite.restore.tmp').rename(
+      p.join(current.path, 'sql_studio.sqlite'),
     );
 
     final archivedData = Directory(p.join(staging.path, 'application_data'));
@@ -200,11 +201,6 @@ class AppStorage {
         } else if (entity is File) {
           final target = File(targetPath);
           await target.parent.create(recursive: true);
-          if (await target.exists()) {
-            final oldPath = p.join(backupRoot.path, relative);
-            await File(oldPath).parent.create(recursive: true);
-            await target.rename(oldPath);
-          }
           await entity.copy(target.path);
         }
       }
