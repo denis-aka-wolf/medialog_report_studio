@@ -46,7 +46,10 @@ class AppBackupService {
           if (entity is! File) continue;
           final relative = p.relative(entity.path, from: storage.path);
           final name = p.basename(entity.path);
-          if (name == 'sql_studio.sqlite' ||
+          if (relative.split(Platform.pathSeparator).first.startsWith('.restore_pending_') ||
+              relative.split(Platform.pathSeparator).first.startsWith('.before_restore_') ||
+              name == 'sql_studio.sqlite.restore.tmp' ||
+              name == 'sql_studio.sqlite' ||
               name.startsWith('sql_studio.sqlite-') ||
               name == 'sql_studio.sqlite.write.lock' ||
               name.endsWith('.tmp') ||
@@ -182,7 +185,8 @@ class AppBackupService {
         final normalized = p.posix.normalize(entry.name.replaceAll('\\\\', '/'));
         if (normalized.startsWith('../') ||
             normalized == '..' ||
-            p.posix.isAbsolute(normalized)) {
+            p.posix.isAbsolute(normalized) ||
+            normalized.split('/').any((part) => part == '.' || part == '..' || part.contains(':'))) {
           throw const FormatException('В архиве обнаружен небезопасный путь.');
         }
         if (normalized != 'sql_studio.sqlite' &&
@@ -199,7 +203,8 @@ class AppBackupService {
         }
         await destination.writeAsBytes(content, flush: true);
         if (normalized == 'sql_studio.sqlite') {
-          databaseFound = content.isNotEmpty;
+          databaseFound = content.length >= 16 &&
+              String.fromCharCodes(content.take(15)) == 'SQLite format 3';
         }
       }
       if (!databaseFound) {
