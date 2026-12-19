@@ -348,7 +348,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         final currentSelection = _sqlController.selection;
         final searchStart = currentSelection.isValid &&
                 !currentSelection.isCollapsed
-            ? currentSelection.extentOffset
+            ? currentSelection.end
             : currentSelection.baseOffset;
         final start = searchStart.clamp(0, source.length).toInt();
         var index = source.indexOf(query, start);
