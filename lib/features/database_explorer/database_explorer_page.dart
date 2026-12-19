@@ -56,6 +56,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   bool _skipNextDatabaseChangeReload = false;
   Timer? _metadataRefreshTimer;
   final Map<String, SqlMetadataSnapshot> _ramMetadata = {};
+  final Map<String, ({Map<String, dynamic> details, DateTime syncedAt})> _ramObjectDetails = {};
   String _metadataMode = 'ram';
   bool _autoMetadataRefresh = true;
   int _metadataIntervalSeconds = 300;
@@ -480,12 +481,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     try {
       final db = await SqlStudioDatabase.instance;
       final repository = SqlServerMetadataRepository(db);
-      final cached = await repository.loadObjectDetails(
+      final ramKey = '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${schema.toLowerCase()}::${name.toLowerCase()}';
+      final cached = _ramObjectDetails[ramKey] ?? await repository.loadObjectDetails(
         serverName: server,
         databaseName: databaseName,
         schemaName: schema,
         objectName: name,
       );
+      if (cached != null) _ramObjectDetails[ramKey] = cached;
       if (!mounted || _object != name || _schema != schema) return;
       final details = cached?.details ?? <String, dynamic>{};
       if (cached != null) {
@@ -603,6 +606,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         objectName: name,
       );
       if (!mounted || _object != name || _schema != schema || cached == null) return;
+      final ramKey = '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${schema.toLowerCase()}::${name.toLowerCase()}';
+      _ramObjectDetails[ramKey] = cached;
       final details = cached.details;
       setState(() {
         _columns = _rowsFromDetails(details, 'columns');
