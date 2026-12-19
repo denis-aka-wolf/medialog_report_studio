@@ -368,10 +368,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
   Future<void> _insertSnippet() async {
     const snippets = <String, String>{
-      'SELECT TOP 100': 'SELECT TOP (100) *\\nFROM dbo.TableName;\\n',
-      'JOIN': 'SELECT\\n    a.*,\\n    b.*\\nFROM dbo.TableA AS a\\nINNER JOIN dbo.TableB AS b ON b.Id = a.Id;\\n',
-      'Транзакция': 'SET XACT_ABORT ON;\\nBEGIN TRY\\n    BEGIN TRANSACTION;\\n\\n    -- SQL operations\\n\\n    COMMIT TRANSACTION;\\nEND TRY\\nBEGIN CATCH\\n    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;\\n    THROW;\\nEND CATCH;\\n',
-      'Процедура': 'CREATE OR ALTER PROCEDURE dbo.ProcedureName\\nAS\\nBEGIN\\n    SET NOCOUNT ON;\\n\\nEND;\\n',
+      'SELECT TOP 100': 'SELECT TOP (100) *\nFROM dbo.TableName;\n',
+      'JOIN': 'SELECT\n    a.*,\n    b.*\nFROM dbo.TableA AS a\nINNER JOIN dbo.TableB AS b ON b.Id = a.Id;\n',
+      'Транзакция': 'SET XACT_ABORT ON;\nBEGIN TRY\n    BEGIN TRANSACTION;\n\n    -- SQL operations\n\n    COMMIT TRANSACTION;\nEND TRY\nBEGIN CATCH\n    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;\n    THROW;\nEND CATCH;\n',
+      'Процедура': 'CREATE OR ALTER PROCEDURE dbo.ProcedureName\nAS\nBEGIN\n    SET NOCOUNT ON;\n\nEND;\n',
     };
     final selected = await showMenu<String>(
       context: context,
@@ -1356,6 +1356,7 @@ class _ResultGridState extends State<_ResultGrid> {
   void _resetColumns() {
     _columnOrder = List<int>.generate(widget.result.columns.length, (i) => i);
     _columnWidths = List<double>.filled(widget.result.columns.length, 180);
+    _sortColumn = null;
   }
 
   void _resizeColumn(int columnIndex, double delta) {
