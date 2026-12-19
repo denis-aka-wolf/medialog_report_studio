@@ -1546,7 +1546,11 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
   final TextEditingController _intervalController =
       TextEditingController(text: '5');
   final TextEditingController _directoryController = TextEditingController();
+  final TextEditingController _descriptionIntervalController =
+      TextEditingController(text: '7');
   bool _directoryChangeQueued = false;
+  bool _descriptionCheckEnabled = true;
+  String _descriptionUnit = 'days';
   bool _enabled = true;
   String _unit = 'minutes';
   String _mode = 'ram';
@@ -1562,6 +1566,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
   void dispose() {
     _intervalController.dispose();
     _directoryController.dispose();
+    _descriptionIntervalController.dispose();
     super.dispose();
   }
 
@@ -1578,11 +1583,26 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
           ) ??
           300;
       final mode = await repository.loadSetting('cache_mode') ?? 'ram';
+      final descriptionEnabled =
+          await repository.loadSetting('description_check_enabled');
+      final descriptionHours = int.tryParse(
+            await repository.loadSetting('description_check_interval_hours') ?? '',
+          ) ??
+          168;
       final dataDirectory = await SqlStudioDatabase.configuredDataDirectory();
       if (!mounted) return;
       setState(() {
         _enabled = enabled != 'false';
         _mode = mode;
+        _descriptionCheckEnabled = descriptionEnabled != 'false';
+        if (descriptionHours % 24 == 0) {
+          _descriptionUnit = 'days';
+          _descriptionIntervalController.text =
+              (descriptionHours ~/ 24).toString();
+        } else {
+          _descriptionUnit = 'hours';
+          _descriptionIntervalController.text = descriptionHours.toString();
+        }
         _directoryController.text = dataDirectory;
         if (interval % 60 == 0) {
           _unit = 'minutes';
@@ -1843,6 +1863,20 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       );
       return false;
     }
+    final descriptionValue =
+        int.tryParse(_descriptionIntervalController.text.trim());
+    if (descriptionValue == null || descriptionValue < 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Укажите корректный интервал проверки описаний.'),
+        ),
+      );
+      return false;
+    }
+    final descriptionHours = (descriptionValue *
+            (_descriptionUnit == 'days' ? 24 : 1))
+        .clamp(1, 8760)
+        .toInt();
     final seconds = (value * (_unit == 'minutes' ? 60 : 1)).clamp(1, 86400);
     try {
       final repository = await _repository();
@@ -1852,6 +1886,14 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         seconds.toString(),
       );
       await repository.saveSetting('cache_mode', _mode);
+      await repository.saveSetting(
+        'description_check_enabled',
+        _descriptionCheckEnabled.toString(),
+      );
+      await repository.saveSetting(
+        'description_check_interval_hours',
+        descriptionHours.toString(),
+      );
       return true;
     } catch (error) {
       if (mounted) {
@@ -1987,6 +2029,73 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                               if (value == null) return;
                               setState(() => _mode = value);
                             },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Divider(height: 24),
+                    const Text(
+                      'Контроль описаний объектов',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: _descriptionCheckEnabled,
+                      title: const Text('Проверять описания объектов автоматически'),
+                      subtitle: const Text(
+                        'Искать известные таблицы Medialog в текущей базе и предлагать заполнить отсутствующие описания.',
+                      ),
+                      onChanged: (value) => setState(
+                        () => _descriptionCheckEnabled = value ?? false,
+                      ),
+                    ),
+                    Wrap(
+                      alignment: WrapAlignment.start,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        const Text('Повторная проверка через:'),
+                        SizedBox(
+                          width: 90,
+                          child: TextField(
+                            controller: _descriptionIntervalController,
+                            enabled: _descriptionCheckEnabled,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 130,
+                          child: DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            initialValue: _descriptionUnit,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'hours',
+                                child: Text('Часов'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'days',
+                                child: Text('Дней'),
+                              ),
+                            ],
+                            onChanged: _descriptionCheckEnabled
+                                ? (value) {
+                                    if (value != null) {
+                                      setState(() => _descriptionUnit = value);
+                                    }
+                                  }
+                                : null,
                           ),
                         ),
                       ],
