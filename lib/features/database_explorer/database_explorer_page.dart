@@ -63,6 +63,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   DateTime? _lastMetadataSync;
   bool _metadataRefreshing = false;
   bool _metadataHydrationRunning = false;
+  bool _metadataHydrationRequested = false;
+  bool _metadataHydrationForceRequested = false;
   DateTime? _metadataHydrationPauseUntil;
   Future<void>? _activeObjectHydration;
   double _catalogWidth = 320;
@@ -382,8 +384,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _hydrateMissingObjectMetadata({bool force = false}) async {
-    if (_metadataHydrationRunning || _metadataMode == 'direct' ||
-        !widget.isConnected || !widget.isActive || _objects.isEmpty) return;
+    if (_metadataHydrationRunning) {
+      _metadataHydrationRequested = true;
+      _metadataHydrationForceRequested = _metadataHydrationForceRequested || force;
+      return;
+    }
+    if (_metadataMode == 'direct' || !widget.isConnected ||
+        !widget.isActive || _objects.isEmpty) return;
     final serverName = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
     if (serverName.isEmpty || databaseName.isEmpty) return;
@@ -436,11 +443,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       // next activation/reconnect continues with only missing objects.
     } finally {
       _metadataHydrationRunning = false;
-      if (mounted && widget.isConnected && widget.isActive &&
-          widget.service.activeDatabaseName != databaseName) {
+      final rerun = _metadataHydrationRequested ||
+          (mounted && widget.service.activeDatabaseName != databaseName);
+      final rerunForce = _metadataHydrationForceRequested;
+      _metadataHydrationRequested = false;
+      _metadataHydrationForceRequested = false;
+      if (rerun && mounted && widget.isConnected && widget.isActive) {
         Future<void>.delayed(const Duration(milliseconds: 350), () {
           if (mounted && widget.isConnected && widget.isActive) {
-            return _hydrateMissingObjectMetadata();
+            return _hydrateMissingObjectMetadata(force: rerunForce);
           }
         });
       }
