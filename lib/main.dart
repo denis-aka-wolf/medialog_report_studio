@@ -1488,6 +1488,11 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         seconds.toString(),
       );
       await repository.saveSetting('cache_mode', _mode);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Настройки метаданных сохранены.')),
+        );
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
