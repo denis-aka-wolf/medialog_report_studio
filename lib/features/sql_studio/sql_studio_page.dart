@@ -504,8 +504,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                           width: 38,
                           height: 38,
                         ),
-                        onPressed: !widget.isConnected ||
-                                _isExecuting ||
+                        onPressed: !widget.isConnected || _isExecuting
                             ? null
                             : _execute,
                         icon: _isExecuting
