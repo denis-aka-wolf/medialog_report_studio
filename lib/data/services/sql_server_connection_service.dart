@@ -612,6 +612,88 @@ class SqlServerConnectionService {
     );
   }
 
+  /// Finds foreign-key and SQL-module references to a specific column.
+  /// Text matches are marked separately because they can include comments or
+  /// unrelated identifiers with the same name.
+  Future<List<Map<String, dynamic>>> getColumnUsage({
+    required String schema,
+    required String objectName,
+    required String columnName,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      """
+      DECLARE @object_id int = OBJECT_ID(QUOTENAME(?) + N'.' + QUOTENAME(?));
+      DECLARE @column_id int = (
+        SELECT column_id FROM sys.columns
+        WHERE object_id = @object_id AND name = ?
+      );
+      DECLARE @column_name sysname = ?;
+
+      SELECT N'Исходный объект' AS usage_type,
+             s.name AS related_schema, o.name AS related_object,
+             o.type_desc AS related_type,
+             N'Выбранный столбец' AS usage_detail
+      FROM sys.objects o
+      INNER JOIN sys.schemas s ON s.schema_id = o.schema_id
+      WHERE o.object_id = @object_id
+
+      UNION ALL
+
+      SELECT N'Внешний ключ',
+             rs.name, ro.name, ro.type_desc,
+             N'Ссылается на ' + QUOTENAME(rc.name)
+      FROM sys.foreign_key_columns fkc
+      INNER JOIN sys.foreign_keys fk ON fk.object_id = fkc.constraint_object_id
+      INNER JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id
+                               AND pc.column_id = fkc.parent_column_id
+      INNER JOIN sys.tables ro ON ro.object_id = fkc.referenced_object_id
+      INNER JOIN sys.schemas rs ON rs.schema_id = ro.schema_id
+      INNER JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id
+                               AND rc.column_id = fkc.referenced_column_id
+      WHERE fkc.parent_object_id = @object_id
+        AND fkc.parent_column_id = @column_id
+
+      UNION ALL
+
+      SELECT N'Внешний ключ',
+             ps.name, pt.name, pt.type_desc,
+             N'Ссылается на выбранный столбец через ' + QUOTENAME(pc.name)
+      FROM sys.foreign_key_columns fkc
+      INNER JOIN sys.foreign_keys fk ON fk.object_id = fkc.constraint_object_id
+      INNER JOIN sys.tables pt ON pt.object_id = fkc.parent_object_id
+      INNER JOIN sys.schemas ps ON ps.schema_id = pt.schema_id
+      INNER JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id
+                               AND pc.column_id = fkc.parent_column_id
+      WHERE fkc.referenced_object_id = @object_id
+        AND fkc.referenced_column_id = @column_id
+
+      UNION ALL
+
+      SELECT N'Зависимость',
+             SCHEMA_NAME(o.schema_id), o.name, o.type_desc,
+             N'Зависимость SQL Server на уровне столбца'
+      FROM sys.sql_expression_dependencies d
+      INNER JOIN sys.objects o ON o.object_id = d.referencing_id
+      WHERE d.referenced_id = @object_id
+        AND d.referenced_minor_id = @column_id
+
+      UNION ALL
+
+      SELECT N'Текстовое упоминание',
+             s.name, o.name, o.type_desc,
+             N'Имя столбца найдено в тексте модуля. Проверьте SQL-код.'
+      FROM sys.sql_modules sm
+      INNER JOIN sys.objects o ON o.object_id = sm.object_id
+      INNER JOIN sys.schemas s ON s.schema_id = o.schema_id
+      WHERE o.object_id <> @object_id
+        AND sm.definition LIKE N'%' + @column_name + N'%'
+
+      ORDER BY usage_type, related_schema, related_object;
+      """,
+      parameters: [schema, objectName, columnName, columnName],
+    ));
+  }
+
   Future<List<Map<String, dynamic>>> getDependencies({
     required String schema,
     required String objectName,
