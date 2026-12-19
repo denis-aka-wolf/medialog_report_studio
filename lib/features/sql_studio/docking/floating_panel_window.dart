@@ -171,14 +171,16 @@ class _FloatingPanelWindowAppState extends State<FloatingPanelWindowApp>
           .clamp(
               origin.dx,
               origin.dx +
-                  (displaySize.width - size.width).clamp(0, displaySize.width))
+                  (displaySize.width - size.width).clamp(0, displaySize.width),
+              )
           .toDouble();
       final top = (origin.dy + (displaySize.height - size.height) / 2)
           .clamp(
               origin.dy,
               origin.dy +
                   (displaySize.height - size.height)
-                      .clamp(0, displaySize.height))
+                      .clamp(0, displaySize.height),
+                      )
           .toDouble();
       await windowManager.setPosition(Offset(left, top));
     } catch (_) {
@@ -231,13 +233,17 @@ class _FloatingPanelSnapshot extends StatelessWidget {
     final rows = <MapEntry<String, String>>[
       MapEntry('Панель', snapshot['panelTitle']?.toString() ?? panelId),
       MapEntry(
-          'Документ', snapshot['documentTitle']?.toString() ?? 'Не выбран'),
+        'Документ',
+        snapshot['documentTitle']?.toString() ?? 'Не выбран',
+      ),
       MapEntry(
         'Подключение',
         snapshot['isConnected'] == true ? 'Активно' : 'Не установлено',
       ),
       MapEntry(
-          'Активный раздел', snapshot['section']?.toString() ?? 'SQL Studio'),
+        'Активный раздел',
+        snapshot['section']?.toString() ?? 'SQL Studio',
+      ),
       if (panelId == 'queryLibrary')
         MapEntry('Открыто запросов', '${snapshot['openDocuments'] ?? 0}'),
       if (panelId == 'properties')
