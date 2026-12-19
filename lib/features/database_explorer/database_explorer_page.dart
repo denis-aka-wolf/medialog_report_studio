@@ -803,7 +803,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     List<Map<String, dynamic>>? catalog,
   }) async {
     if (_descriptionCheckRunning ||
-        !_descriptionCheckEnabled ||
+        (!_descriptionCheckEnabled && !force) ||
         !widget.isConnected ||
         !widget.isActive) {
       return;
@@ -1201,10 +1201,9 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           _loading = false;
         },);
       }
-      unawaited(_checkKnownDescriptions(
-        force: forceDescriptionCheck,
-        catalog: cached?.objects,
-      ));
+      if (!force) {
+        unawaited(_checkKnownDescriptions());
+      }
       if (!force &&
           cacheHasObjectIds &&
           (!_autoMetadataRefresh || cacheIsFresh)) {
@@ -4698,7 +4697,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 tooltip: 'Обновить дерево',
                 onPressed: _loading || _metadataRefreshing
                     ? null
-                    : () => _reload(force: true),
+                    : () => _reload(
+                        force: true,
+                        forceDescriptionCheck: true,
+                      ),
                 icon: _loading
                     ? const SizedBox(
                         width: 16,
