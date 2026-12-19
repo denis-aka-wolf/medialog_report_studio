@@ -521,7 +521,9 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         tooltip: 'Прокрутить вкладки вправо',
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(
-                            width: 28, height: 30),
+                          width: 28,
+                          height: 30,
+                        ),
                         padding: EdgeInsets.zero,
                         onPressed: () => _scrollTabs(pathKey, 1),
                         icon: const Icon(Icons.chevron_right, size: 19),
