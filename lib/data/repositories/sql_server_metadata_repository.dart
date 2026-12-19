@@ -142,14 +142,16 @@ class SqlServerMetadataRepository {
   Future<Set<String>> loadCachedObjectKeys({
     required String serverName,
     required String databaseName,
+    required DateTime newerThan,
   }) async {
     final rows = await database.readSelect(
       'SELECT schema_name, object_name, details_json FROM sql_metadata_object_details '
-      'WHERE server_name = ? AND database_name = ? '
+      'WHERE server_name = ? AND database_name = ? AND synced_at >= ? '
       'AND schema_name NOT IN (?, ?)',
       variables: [
         Variable.withString(serverName),
         Variable.withString(databaseName),
+        Variable.withInt(newerThan.millisecondsSinceEpoch),
         Variable.withString('__catalog'),
         Variable.withString('__security'),
       ],
