@@ -263,7 +263,9 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 Tab(text: 'Использование'),
               ],
               onTap: (index) {
-                if (index == 1) {\n                  unawaited(_loadColumnUsage());\n                }
+                if (index == 1) {
+                  unawaited(_loadColumnUsage());
+                }
               },
             ),
           ),
@@ -2649,15 +2651,25 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 schema.toLowerCase().contains(query)
             ? allRows
             : allRows
-                .where((row) =>
-                    _str(row, 'object_name').toLowerCase().contains(query) ||
-                    _str(row, 'object_type_desc').toLowerCase().contains(query) ||
-                    _str(row, 'description').toLowerCase().contains(query) ||
-                    (_isTabularType(_str(row, 'object_type_desc')) &&
-                        (_catalogColumnsByObject['${schema.toLowerCase()}::${_str(row, 'object_name').toLowerCase()}'] ?? const <Map<String, dynamic>>[])
-                            .any((column) =>
-                              _str(column, 'COLUMN_NAME').toLowerCase().contains(query) ||
-                              _str(column, 'description').toLowerCase().contains(query))),)
+                .where(
+                  (row) =>
+                      _str(row, 'object_name').toLowerCase().contains(query) ||
+                      _str(row, 'object_type_desc').toLowerCase().contains(query) ||
+                      _str(row, 'description').toLowerCase().contains(query) ||
+                      (_isTabularType(_str(row, 'object_type_desc')) &&
+                          (_catalogColumnsByObject[
+                                      '${schema.toLowerCase()}::${_str(row, 'object_name').toLowerCase()}'] ??
+                                  const <Map<String, dynamic>>[])
+                              .any(
+                            (column) =>
+                                _str(column, 'COLUMN_NAME')
+                                    .toLowerCase()
+                                    .contains(query) ||
+                                _str(column, 'description')
+                                    .toLowerCase()
+                                    .contains(query),
+                          )),
+                )
                 .toList();
         if (filteredRows.isEmpty) continue;
         schemaObjectCount += filteredRows.length;
