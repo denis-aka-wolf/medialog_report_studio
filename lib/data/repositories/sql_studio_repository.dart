@@ -525,7 +525,7 @@ class SqlStudioRepository {
       'ORDER BY is_favorite DESC, category COLLATE NOCASE, title COLLATE NOCASE',
       variables: [
         Variable.withString(q),
-        ...List.filled(4, Variable.withString('%$q%'))
+        ...List.filled(4, Variable.withString('%$q%')),
       ],
     );
     return rows.map((row) => row.data).toList();
