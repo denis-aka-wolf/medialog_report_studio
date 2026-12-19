@@ -353,9 +353,9 @@ class SqlServerConnectionService {
       }
       if (result.isEmpty) return <Map<String, dynamic>>[];
 
-      Future<void> collect(String key, String sql, {bool single = false}) async {
-        final rows = await _executeRaw(sql.replaceAll(r'$IDS', placeholders),
-            parameters: parameters);
+      Future<void> collect(String key, String sql, {bool single = false, int parameterMultiplier = 1}) async {
+        final rows = await _executeRaw(sql.replaceAll('__IDS__', placeholders),
+            parameters: List<dynamic>.filled(parameterMultiplier, parameters).expand((values) => values).toList());
         final grouped = <int, List<Map<String, dynamic>>>{};
         for (final row in rows) {
           final id = int.tryParse((row['object_id'] ?? row['OBJECT_ID'] ?? '').toString());
@@ -382,14 +382,14 @@ class SqlServerConnectionService {
         'FROM sys.columns c INNER JOIN sys.types t ON t.user_type_id = c.user_type_id '
         'LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id '
         'LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id '
-        'WHERE c.object_id IN ($IDS) ORDER BY c.object_id, c.column_id');
+        'WHERE c.object_id IN (__IDS__) ORDER BY c.object_id, c.column_id');
       await collect('indexes',
         'SELECT i.object_id, i.name AS index_name, i.type_desc AS index_type, '
         'i.is_primary_key, i.is_unique, i.is_unique_constraint, i.is_disabled, i.filter_definition, '
         'c.name AS column_name, ic.key_ordinal, ic.is_included_column '
         'FROM sys.indexes i LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id '
         'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
-        'WHERE i.object_id IN ($IDS) AND i.name IS NOT NULL '
+        'WHERE i.object_id IN (__IDS__) AND i.name IS NOT NULL '
         'ORDER BY i.object_id, i.name, ic.key_ordinal, ic.index_column_id');
       await collect('constraints',
         'SELECT kc.parent_object_id AS object_id, kc.name AS constraint_name, kc.type_desc AS constraint_type, '
@@ -397,12 +397,12 @@ class SqlServerConnectionService {
         'FROM sys.key_constraints kc LEFT JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id '
         'AND ic.index_id = kc.unique_index_id AND ic.key_ordinal > 0 '
         'LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id '
-        'WHERE kc.parent_object_id IN ($IDS) '
+        'WHERE kc.parent_object_id IN (__IDS__) '
         'UNION ALL SELECT cc.parent_object_id, cc.name, N''CHECK_CONSTRAINT'', NULL, cc.definition, NULL '
-        'FROM sys.check_constraints cc WHERE cc.parent_object_id IN ($IDS) '
+        'FROM sys.check_constraints cc WHERE cc.parent_object_id IN (__IDS__) '
         'UNION ALL SELECT dc.parent_object_id, dc.name, N''DEFAULT_CONSTRAINT'', col.name, dc.definition, NULL '
         'FROM sys.default_constraints dc INNER JOIN sys.columns col ON col.object_id = dc.parent_object_id AND col.column_id = dc.parent_column_id '
-        'WHERE dc.parent_object_id IN ($IDS)');
+        'WHERE dc.parent_object_id IN (__IDS__)', parameterMultiplier: 3);
       await collect('foreign_keys',
         'SELECT fk.parent_object_id AS object_id, fk.name AS foreign_key_name, pc.name AS column_name, '
         'rs.name AS referenced_schema, ro.name AS referenced_object, rc.name AS referenced_column, '
@@ -412,49 +412,49 @@ class SqlServerConnectionService {
         'INNER JOIN sys.objects ro ON ro.object_id = fkc.referenced_object_id '
         'INNER JOIN sys.schemas rs ON rs.schema_id = ro.schema_id '
         'INNER JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id '
-        'WHERE fk.parent_object_id IN ($IDS) ORDER BY fk.parent_object_id, fk.name, fkc.constraint_column_id');
+        'WHERE fk.parent_object_id IN (__IDS__) ORDER BY fk.parent_object_id, fk.name, fkc.constraint_column_id');
       await collect('permissions',
         'SELECT dp.major_id AS object_id, dp.state_desc, dp.permission_name, dp.class_desc, '
         'grantee.name AS grantee_name, grantor.name AS grantor_name FROM sys.database_permissions dp '
         'INNER JOIN sys.database_principals grantee ON grantee.principal_id = dp.grantee_principal_id '
         'LEFT JOIN sys.database_principals grantor ON grantor.principal_id = dp.grantor_principal_id '
-        'WHERE dp.class = 1 AND dp.major_id IN ($IDS) ORDER BY dp.major_id, grantee.name, dp.permission_name');
+        'WHERE dp.class = 1 AND dp.major_id IN (__IDS__) ORDER BY dp.major_id, grantee.name, dp.permission_name');
       await collect('parameters',
         'SELECT p.object_id, p.parameter_id, p.name AS parameter_name, TYPE_NAME(p.user_type_id) AS data_type, '
         'p.max_length, p.precision, p.scale, p.is_output, p.has_default_value, '
         'CONVERT(nvarchar(max), p.default_value) AS default_value FROM sys.parameters p '
-        'WHERE p.object_id IN ($IDS) ORDER BY p.object_id, p.parameter_id');
+        'WHERE p.object_id IN (__IDS__) ORDER BY p.object_id, p.parameter_id');
       await collect('sql',
-        'SELECT sm.object_id, sm.definition FROM sys.sql_modules sm WHERE sm.object_id IN ($IDS)',
+        'SELECT sm.object_id, sm.definition FROM sys.sql_modules sm WHERE sm.object_id IN (__IDS__)',
         single: true);
       await collect('triggers',
         'SELECT tr.parent_id AS object_id, tr.name AS trigger_name, tr.is_disabled, '
         'tr.is_instead_of_trigger, tr.create_date, tr.modify_date FROM sys.triggers tr '
-        'WHERE tr.parent_id IN ($IDS) ORDER BY tr.parent_id, tr.name');
+        'WHERE tr.parent_id IN (__IDS__) ORDER BY tr.parent_id, tr.name');
       await collect('dependencies',
         'SELECT sed.referencing_id AS object_id, sed.referenced_schema_name AS referenced_schema, '
         'sed.referenced_entity_name AS referenced_object, sed.referenced_class_desc '
-        'FROM sys.sql_expression_dependencies sed WHERE sed.referencing_id IN ($IDS) '
+        'FROM sys.sql_expression_dependencies sed WHERE sed.referencing_id IN (__IDS__) '
         'AND sed.referenced_entity_name IS NOT NULL ORDER BY sed.referencing_id, sed.referenced_schema_name, sed.referenced_entity_name');
       await collect('properties',
         'SELECT op.object_id, op.type, op.type_desc, op.create_date, op.modify_date, op.is_ms_shipped, '
         'sm.uses_ansi_nulls, sm.uses_quoted_identifier, sm.is_schema_bound, sm.execute_as_principal_id, '
         'USER_NAME(sm.execute_as_principal_id) AS execute_as_user FROM sys.objects op '
-        'LEFT JOIN sys.sql_modules sm ON sm.object_id = op.object_id WHERE op.object_id IN ($IDS)',
+        'LEFT JOIN sys.sql_modules sm ON sm.object_id = op.object_id WHERE op.object_id IN (__IDS__)',
         single: true);
       await collect('synonym',
-        'SELECT sy.object_id, sy.base_object_name FROM sys.synonyms sy WHERE sy.object_id IN ($IDS)',
+        'SELECT sy.object_id, sy.base_object_name FROM sys.synonyms sy WHERE sy.object_id IN (__IDS__)',
         single: true);
       await collect('sequence',
         'SELECT seq.object_id, seq.name AS sequence_name, TYPE_NAME(seq.user_type_id) AS data_type, '
         'CONVERT(nvarchar(128), seq.start_value) AS start_value, CONVERT(nvarchar(128), seq.increment) AS increment, '
         'CONVERT(nvarchar(128), seq.minimum_value) AS minimum_value, CONVERT(nvarchar(128), seq.maximum_value) AS maximum_value, '
         'CONVERT(nvarchar(128), seq.current_value) AS current_value, seq.is_cycling, seq.is_cached, seq.cache_size '
-        'FROM sys.sequences seq WHERE seq.object_id IN ($IDS)',
+        'FROM sys.sequences seq WHERE seq.object_id IN (__IDS__)',
         single: true);
       await collect('events',
         'SELECT te.object_id, te.type_desc AS event_type, te.event_group_type_desc '
-        'FROM sys.trigger_events te WHERE te.object_id IN ($IDS) ORDER BY te.object_id, te.type_desc');
+        'FROM sys.trigger_events te WHERE te.object_id IN (__IDS__) ORDER BY te.object_id, te.type_desc');
 
       return result.values.toList(growable: false);
     });
