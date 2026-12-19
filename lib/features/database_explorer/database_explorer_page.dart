@@ -1637,7 +1637,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   _reloadDataPage(pageIndex: 0, filter: value),
               decoration: const InputDecoration(
                 hintText: 'Фильтр по всем столбцам',
-                prefixIcon: Icon(Icons.search, size: 17),
+                prefixIcon: const Icon(Icons.search, size: 17),
                 isDense: true,
                 border: OutlineInputBorder(),
               ),
@@ -1744,7 +1744,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                     ],
                                   ),),
                               ],
-                            )
+                            ),
                         ],
                       ),),
                     ),),
