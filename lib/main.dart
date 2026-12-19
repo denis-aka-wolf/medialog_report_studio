@@ -10,8 +10,6 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'data/services/app_backup_service.dart';
-import 'package:screen_retriever/screen_retriever.dart';
-import 'package:window_manager/window_manager.dart';
 
 import 'data/models/sql_server_connection_profile.dart';
 import 'data/models/sql_studio_document.dart';
@@ -1712,7 +1710,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         dialogTitle: 'Выберите ZIP-файл резервной копии',
         type: FileType.custom,
         allowedExtensions: ['zip'],
-        withData: true,
       );
       if (picked == null || picked.files.isEmpty || !mounted) return;
       final selected = picked.files.single;
