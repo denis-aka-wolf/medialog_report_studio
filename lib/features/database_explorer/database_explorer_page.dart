@@ -2364,15 +2364,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (matchIndex > offset) {
         spans.add(TextSpan(text: value.substring(offset, matchIndex)));
       }
-      spans.add(TextSpan(
-        text: value.substring(matchIndex, matchIndex + query.length),
-        style: TextStyle(
-          fontSize: fontSize + 1.5,
-          fontWeight: FontWeight.w800,
-          color: theme.extension<AppThemeColors>()?.catalogSearchMatch ??
-              theme.colorScheme.primary,
+      spans.add(
+        TextSpan(
+          text: value.substring(matchIndex, matchIndex + query.length),
+          style: TextStyle(
+            fontSize: fontSize + 1.5,
+            fontWeight: FontWeight.w800,
+            color: theme.extension<AppThemeColors>()?.catalogSearchMatch ??
+                theme.colorScheme.primary,
+          ),
         ),
-      ));
+      );
       offset = matchIndex + query.length;
     }
 
@@ -2682,7 +2684,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     'varchar(100)',
                     'varchar(255)',
                     'varchar(max)',
-                    'varbinary(max)'
+                    'varbinary(max)',
                   ]
                       .map((type) =>
                           DropdownMenuItem(value: type, child: Text(type)),)
@@ -3524,7 +3526,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                               name,
                                               overflow: TextOverflow.ellipsis,
                                             ),
-                                      },).toList(),
+                                          ),
+                                        );
+                                      }).toList(),
                                       onChanged: _loading
                                           ? null
                                           : (value) {
