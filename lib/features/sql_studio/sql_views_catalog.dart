@@ -46,7 +46,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
 
   Future<void> _reload() async {
     final generation = ++_loadGeneration;
-    if (!_loading && mounted)
+    if (!_loading && mounted) {
       setState(() {
         _loading = true;
         _error = null;
@@ -89,7 +89,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
     final description =
         TextEditingController(text: row == null ? '' : _s(row, 'description'));
     final category = TextEditingController(
-        text: row == null ? 'Общие' : _s(row, 'category'));
+      text: row == null ? 'Общие' : _s(row, 'category'),
+    );
     final sql = TextEditingController(
       text: row == null
           ? 'SELECT TOP (100) * FROM [dbo].[TableName];'
@@ -138,12 +139,21 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
                           const InputDecoration(labelText: 'Тип визуализации'),
                       items: const [
                         DropdownMenuItem(
-                            value: 'table', child: Text('Таблица')),
+                          value: 'table',
+                          child: Text('Таблица'),
+                        ),
                         DropdownMenuItem(
-                            value: 'bar', child: Text('Столбчатая диаграмма')),
-                        DropdownMenuItem(value: 'line', child: Text('График')),
+                          value: 'bar',
+                          child: Text('Столбчатая диаграмма'),
+                        ),
                         DropdownMenuItem(
-                            value: 'pivot', child: Text('Сводная таблица')),
+                          value: 'line',
+                          child: Text('График'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'pivot',
+                          child: Text('Сводная таблица'),
+                        ),
                       ],
                       onChanged: (value) =>
                           refresh(() => type = value ?? 'table'),
@@ -249,9 +259,11 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       if (!mounted) return;
       setState(() => _previewRows[id] = result.rows);
     } catch (error) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Ошибка выполнения: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ошибка выполнения: $error')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _running.remove(id));
     }
@@ -276,11 +288,13 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
             Text('«${_s(row, 'title')}» будет удалено из локального каталога.'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Отмена')),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Удалить')),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Удалить'),
+          ),
         ],
       ),
     );
