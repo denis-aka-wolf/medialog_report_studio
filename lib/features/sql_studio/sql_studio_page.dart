@@ -221,8 +221,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   @override
   void didUpdateWidget(covariant SqlStudioPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.service != widget.service) {
-    }
     if (widget.isConnected &&
         widget.isActive &&
         (!oldWidget.isConnected || !oldWidget.isActive)) {
@@ -481,7 +479,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                     if (showRunLabel)
                       FilledButton.icon(
                         onPressed: !widget.isConnected ||
-                                _isExecuting ||
+                                _isExecuting
                             ? null
                             : _execute,
                         icon: _isExecuting
@@ -687,9 +685,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               },
               child: CodeField(
                 controller: _sqlController,
-                enabled: widget.isConnected &&
-                    !_isExecuting &&
-                    
+                enabled: widget.isConnected && !_isExecuting,
                 expands: true,
                 minLines: null,
                 maxLines: null,
