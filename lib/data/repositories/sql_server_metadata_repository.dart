@@ -333,7 +333,7 @@ class SqlServerMetadataRepository {
   }) async {
     final rows = await database.readSelect(
       'SELECT state_key, checked_at, ignore_forever '
-      'FROM sql_description_check_state WHERE server_name = ? AND database_name = ?',
+      'FROM sql_description_check_state WHERE lower(server_name) = lower(?) AND lower(database_name) = lower(?)',
       variables: [
         Variable.withString(serverName),
         Variable.withString(databaseName),
