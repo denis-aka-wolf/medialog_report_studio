@@ -843,7 +843,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             databaseName: cachedSnapshot.databaseName,
             overview: cachedSnapshot.overview,
             objects: refreshedObjects,
-            syncedAt: cachedSnapshot.syncedAt,
+            syncedAt: DateTime.now(),
           );
           await repository.saveSnapshot(refreshedSnapshot);
           if (_metadataMode == 'ram') {
