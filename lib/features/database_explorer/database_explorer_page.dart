@@ -14,6 +14,7 @@ class DatabaseExplorerPage extends StatefulWidget {
     required this.isConnected,
     this.isActive = true,
     this.onDatabaseChanged,
+    this.onPropertiesChanged,
     required this.onOpenQuery,
     required this.databaseChangeRequestId,
     super.key,
@@ -23,14 +24,15 @@ class DatabaseExplorerPage extends StatefulWidget {
   final bool isConnected;
   final bool isActive;
   final ValueChanged<String>? onDatabaseChanged;
+  final VoidCallback? onPropertiesChanged;
   final ValueChanged<String> onOpenQuery;
   final int databaseChangeRequestId;
 
   @override
-  State<DatabaseExplorerPage> createState() => _DatabaseExplorerPageState();
+  State<DatabaseExplorerPage> createState() => DatabaseExplorerPageState();
 }
 
-class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
+class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   bool _loading = false;
   String? _error;
   String _database = '';
@@ -109,6 +111,19 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _metadataRefreshTimer?.cancel();
     _objectSearchController.dispose();
     super.dispose();
+  }
+
+  void _notifyPropertiesChanged() {
+    widget.onPropertiesChanged?.call();
+  }
+
+  Widget buildPropertiesContent() {
+    if (_object == null &&
+        _selectedPrincipal == null &&
+        _selectedUserType == null) {
+      return const Center(child: Text('Выберите объект в каталоге.'));
+    }
+    return _buildObjectWorkspace(_detailSearch.toLowerCase());
   }
 
   void _clearObjectSearch() {
@@ -570,6 +585,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _extendedDetailsLoaded = false;
       _error = null;
     },);
+    _notifyPropertiesChanged();
 
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
@@ -634,6 +650,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               details.containsKey('foreignKeys') &&
               details.containsKey('dependencies');
         },);
+        _notifyPropertiesChanged();
       }
       const requiredKeys = [
         'columns',
@@ -684,6 +701,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _columns = columns;
         _objectAuxiliary['properties'] = properties;
       },);
+      _notifyPropertiesChanged();
       if (_metadataMode != 'direct' &&
           server.isNotEmpty &&
           databaseName.isNotEmpty) {
@@ -957,6 +975,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               rows.isEmpty ? null : rows.first['definition']?.toString();
         }
       },);
+      _notifyPropertiesChanged();
       if (_metadataMode != 'direct' && tab != 'Данные') {
         try {
           final db = await SqlStudioDatabase.instance;
@@ -2432,6 +2451,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _selectedUserType = row;
       _detailLoading = false;
     },);
+    _notifyPropertiesChanged();
   }
 
   Future<void> _selectPrincipal(Map<String, dynamic> row) async {
@@ -2445,6 +2465,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _principalPermissions = [];
       _principalPermissionsLoading = id != null;
     },);
+    _notifyPropertiesChanged();
     if (id == null) return;
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
@@ -2472,6 +2493,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 .toList();
             _principalPermissionsLoading = false;
           },);
+          _notifyPropertiesChanged();
         }
         final fresh = cached != null &&
             DateTime.now().difference(cached.syncedAt).inSeconds <
@@ -2500,6 +2522,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _principalPermissions = permissions;
         _principalPermissionsLoading = false;
       },);
+      _notifyPropertiesChanged();
       if (_metadataMode != 'direct' &&
           server.isNotEmpty &&
           databaseName.isNotEmpty) {
@@ -3576,23 +3599,20 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     Expanded(
                       flex: 3,
                       child: _ExplorerPanel(
-                        title: _selectedPrincipal != null
-                            ? _str(_selectedPrincipal!, 'name')
-                            : _selectedUserType != null
-                                ? '${_str(_selectedUserType!, 'schema_name')}.${_str(_selectedUserType!, 'type_name')}'
-                                : _object == null
-                                    ? 'Рабочая область объекта'
-                                    : '$_schema.$_object',
-                        count: _columns.length +
-                            _indexes.length +
-                            _constraints.length +
-                            _foreignKeys.length +
-                            _dependencies.length,
+                        title: 'Рабочая область',
+                        count: 0,
                         searchHint: 'Поиск по структуре...',
-                        searchText: _detailSearch,
-                        onSearchChanged: (value) =>
-                            setState(() => _detailSearch = value),
-                        child: _buildObjectWorkspace(detailQuery),
+                        searchText: '',
+                        onSearchChanged: (_) {},
+                        child: const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text(
+                              'Выберите объект в каталоге. Его свойства и структура будут показаны в панели «Свойства» SQL Studio.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -3713,183 +3733,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             ),
           const SizedBox(height: 6),
           Expanded(
-            child: ListView(
-              children: [
-                if (_loading && objects.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(18),
-                    child: Center(
-                        child: CircularProgressIndicator(strokeWidth: 2),),
+            child: _loading && objects.isEmpty
+                ? const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                else
-                  SizedBox(
-                    height: 320,
-                    child: _buildSchemaTree(theme),
-                  ),
-                if (_selectedPrincipal != null ||
-                    _selectedUserType != null) ...[
-                  const Divider(height: 1),
-                  SizedBox(
-                    height: 480,
-                    child: _selectedPrincipal != null
-                        ? _buildPrincipalWorkspace()
-                        : _buildUserTypeWorkspace(),
-                  ),
-                ],
-                if (_object != null) ...[
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '$_schema.$_object',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w700,),
-                          ),
-                        ),
-                        if (_objectType != 'USER_TABLE')
-                          IconButton(
-                            tooltip: 'Открыть SQL-код',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: _openDefinition,
-                            icon: const Icon(Icons.code, size: 17),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (_detailLoading)
-                    const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Center(
-                          child: CircularProgressIndicator(strokeWidth: 2),),
-                    )
-                  else ...[
-                    if (_isTabularType(_objectType))
-                      ExpansionTile(
-                        initiallyExpanded: true,
-                        tilePadding: EdgeInsets.zero,
-                        title: Text('Столбцы (${_columns.length})',
-                            style: const TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.w700,),),
-                        children: [
-                          for (final row in _columns.where(
-                            (r) =>
-                                _str(r, 'COLUMN_NAME')
-                                    .toLowerCase()
-                                    .contains(detailQuery) ||
-                                _str(r, 'DATA_TYPE')
-                                    .toLowerCase()
-                                    .contains(detailQuery),
-                          ))
-                            ListTile(
-                              dense: true,
-                              contentPadding: const EdgeInsets.only(left: 8),
-                              leading: const Icon(Icons.view_column_outlined,
-                                  size: 16,),
-                              title: Text(_str(row, 'COLUMN_NAME'),
-                                  style: const TextStyle(fontSize: 11),),
-                              subtitle: Text(
-                                  '${_str(row, 'DATA_TYPE')} · ${_str(row, 'IS_NULLABLE')}',
-                                  style: const TextStyle(fontSize: 10),),
-                            ),
-                        ],
-                      ),
-                    ListTile(
-                      dense: true,
-                      title: Text(
-                        _extendedDetailsLoaded
-                            ? 'Дополнительная структура загружена'
-                            : 'Индексы, ограничения и связи',
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                      trailing: _extendedDetailsLoading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : IconButton(
-                              tooltip: 'Загрузить расширенную структуру',
-                              onPressed: _extendedDetailsLoaded
-                                  ? null
-                                  : _loadExtendedDetails,
-                              icon:
-                                  const Icon(Icons.download_outlined, size: 17),
-                            ),
-                    ),
-                    if (_extendedDetailsLoaded) ...[
-                      ExpansionTile(
-                        tilePadding: EdgeInsets.zero,
-                        title: Text('Индексы (${_indexes.length})',
-                            style: const TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.w700,),),
-                        children: [
-                          for (final row in _indexes)
-                            ListTile(
-                                dense: true,
-                                title: Text(_str(row, 'index_name'),
-                                    style: const TextStyle(fontSize: 11),),
-                                subtitle: Text(
-                                    '${_str(row, 'index_type')} · ${_str(row, 'column_name')}',
-                                    style: const TextStyle(fontSize: 10),),),
-                        ],
-                      ),
-                      ExpansionTile(
-                        tilePadding: EdgeInsets.zero,
-                        title: Text('Ограничения (${_constraints.length})',
-                            style: const TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.w700,),),
-                        children: [
-                          for (final row in _constraints)
-                            ListTile(
-                                dense: true,
-                                title: Text(_str(row, 'constraint_name'),
-                                    style: const TextStyle(fontSize: 11),),
-                                subtitle: Text(
-                                    '${_str(row, 'constraint_type')} · ${_str(row, 'column_name')}',
-                                    style: const TextStyle(fontSize: 10),),),
-                        ],
-                      ),
-                      ExpansionTile(
-                        tilePadding: EdgeInsets.zero,
-                        title: Text('Внешние ключи (${_foreignKeys.length})',
-                            style: const TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.w700,),),
-                        children: [
-                          for (final row in _foreignKeys)
-                            ListTile(
-                                dense: true,
-                                title: Text(_str(row, 'foreign_key_name'),
-                                    style: const TextStyle(fontSize: 11),),
-                                subtitle: Text(
-                                    '${_str(row, 'column_name')} → ${_str(row, 'referenced_schema')}.${_str(row, 'referenced_object')}',
-                                    style: const TextStyle(fontSize: 10),),),
-                        ],
-                      ),
-                      ExpansionTile(
-                        tilePadding: EdgeInsets.zero,
-                        title: Text('Зависимости (${_dependencies.length})',
-                            style: const TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.w700,),),
-                        children: [
-                          for (final row in _dependencies)
-                            ListTile(
-                                dense: true,
-                                title: Text(_str(row, 'referenced_object'),
-                                    style: const TextStyle(fontSize: 11),),
-                                subtitle: Text(_str(row, 'referenced_schema'),
-                                    style: const TextStyle(fontSize: 10),),),
-                        ],
-                      ),
-                    ],
-                  ],
-                ],
-              ],
-            ),
+                : _buildSchemaTree(theme),
           ),
         ],
       ),
