@@ -42,6 +42,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   String _detailSearch = '';
   List<Map<String, dynamic>> _databases = [];
   List<Map<String, dynamic>> _objects = [];
+  Map<String, Map<String, List<Map<String, dynamic>>>> _objectCategoriesBySchema = {};
   List<Map<String, dynamic>> _columns = [];
   List<Map<String, dynamic>> _indexes = [];
   List<Map<String, dynamic>> _constraints = [];
@@ -176,6 +177,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       setState(() {
         _databases = [];
         _objects = [];
+        _objectCategoriesBySchema = {};
         _clearSelection();
         _database = '';
       });
@@ -265,6 +267,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           _database = cached.databaseName;
           _databases = cached.overview;
           _objects = cached.objects;
+          _objectCategoriesBySchema = _buildObjectCatalogIndex(cached.objects);
           _lastMetadataSync = cached.syncedAt;
           _error = null;
           _loading = false;
@@ -309,6 +312,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _database = currentDatabase;
         _databases = overview;
         _objects = objects;
+        _objectCategoriesBySchema = _buildObjectCatalogIndex(objects);
         _lastMetadataSync = snapshot.syncedAt;
         _clearSelection();
       });
@@ -1515,15 +1519,22 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
 
-  Map<String, List<Map<String, dynamic>>> _groupObjectsBySchema(
+  Map<String, Map<String, List<Map<String, dynamic>>>> _buildObjectCatalogIndex(
     List<Map<String, dynamic>> rows,
   ) {
-    final groups = <String, List<Map<String, dynamic>>>{};
+    final result = <String, Map<String, List<Map<String, dynamic>>>>{};
     for (final row in rows) {
       final schema = _str(row, 'schema_name');
-      (groups[schema] ??= <Map<String, dynamic>>[]).add(row);
+      final category = _catalogCategory(row);
+      final categories = result.putIfAbsent(schema, () => <String, List<Map<String, dynamic>>>{});
+      (categories[category] ??= <Map<String, dynamic>>[]).add(row);
     }
-    return groups;
+    for (final categories in result.values) {
+      for (final values in categories.values) {
+        values.sort((a, b) => _str(a, 'object_name').toLowerCase().compareTo(_str(b, 'object_name').toLowerCase()));
+      }
+    }
+    return result;
   }
 
   final Set<String> _expandedSchemas = <String>{};
@@ -1558,47 +1569,45 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   };
 
   Widget _buildSchemaTree(List<Map<String, dynamic>> objects, ThemeData theme) {
-    final groups = _groupObjectsBySchema(objects);
+    final groups = _objectCategoriesBySchema;
     final schemas = <String>{...groups.keys};
     if (_userDefinedTypes.isNotEmpty) {
       schemas.addAll(_userDefinedTypes.map((row) => _str(row, 'schema_name')));
     }
     final query = _objectSearch.trim().toLowerCase();
     final sortedSchemas = schemas.where((value) => value.isNotEmpty).toList()..sort();
-
-    // Build lightweight row descriptors only. Widgets for thousands of
-    // children are created lazily by ListView.builder when they enter viewport.
     final rows = <({String kind, String title, int count, String schema, String category, Map<String, dynamic>? data})>[];
+
     for (final schema in sortedSchemas) {
-      final allSchemaObjects = groups[schema] ?? const <Map<String, dynamic>>[];
-      final schemaObjects = allSchemaObjects.where((row) =>
-        query.isEmpty ||
-        schema.toLowerCase().contains(query) ||
-        _str(row, 'object_name').toLowerCase().contains(query) ||
-        _str(row, 'object_type_desc').toLowerCase().contains(query)
-      ).toList();
+      final allCategories = groups[schema] ?? const <String, List<Map<String, dynamic>>>{};
       final typeRows = _userDefinedTypes.where((row) =>
         _str(row, 'schema_name') == schema &&
         (query.isEmpty || schema.toLowerCase().contains(query) || _str(row, 'type_name').toLowerCase().contains(query))
       ).toList();
-      final byCategory = <String, List<Map<String, dynamic>>>{};
-      for (final row in schemaObjects) {
-        (byCategory[_catalogCategory(row)] ??= <Map<String, dynamic>>[]).add(row);
-      }
       final categoryOrder = <String>[
         'Таблицы', 'Представления', 'Хранимые процедуры', 'Функции',
         'Триггеры', 'Синонимы', 'Последовательности',
         'Ограничения и ключи', 'Другие объекты',
       ];
-      final categories = <({String name, int count})>[
-        for (final category in categoryOrder)
-          if ((byCategory[category]?.isNotEmpty ?? false))
-            (name: category, count: byCategory[category]!.length),
-        if (typeRows.isNotEmpty || (!_catalogTypesLoaded && _catalogExtrasLoading))
-          (name: 'Пользовательские типы данных', count: typeRows.length),
-      ];
+      final categories = <({String name, int count, List<Map<String, dynamic>> objects})>[];
+      var schemaObjectCount = 0;
+      for (final category in categoryOrder) {
+        final allRows = allCategories[category] ?? const <Map<String, dynamic>>[];
+        final filteredRows = query.isEmpty || schema.toLowerCase().contains(query)
+            ? allRows
+            : allRows.where((row) =>
+                _str(row, 'object_name').toLowerCase().contains(query) ||
+                _str(row, 'object_type_desc').toLowerCase().contains(query)
+              ).toList();
+        if (filteredRows.isEmpty) continue;
+        schemaObjectCount += filteredRows.length;
+        categories.add((name: category, count: filteredRows.length, objects: filteredRows));
+      }
+      if (typeRows.isNotEmpty || (!_catalogTypesLoaded && _catalogExtrasLoading)) {
+        categories.add((name: 'Пользовательские типы данных', count: typeRows.length, objects: const []));
+      }
       if (categories.isEmpty && query.isNotEmpty) continue;
-      rows.add((kind: 'schema', title: schema, count: schemaObjects.length + typeRows.length, schema: schema, category: '', data: null));
+      rows.add((kind: 'schema', title: schema, count: schemaObjectCount + typeRows.length, schema: schema, category: '', data: null));
       if (!_expandedSchemas.contains(schema)) continue;
       for (final category in categories) {
         rows.add((kind: 'category', title: category.name, count: category.count, schema: schema, category: category.name, data: null));
@@ -1610,9 +1619,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             rows.add((kind: 'userType', title: _str(item, 'type_name'), count: 0, schema: schema, category: category.name, data: item));
           }
         } else {
-          final categoryObjects = byCategory[category.name] ?? const <Map<String, dynamic>>[];
-          categoryObjects.sort((a, b) => _str(a, 'object_name').toLowerCase().compareTo(_str(b, 'object_name').toLowerCase()));
-          for (final item in categoryObjects) {
+          for (final item in category.objects) {
             rows.add((kind: 'object', title: _str(item, 'object_name'), count: 0, schema: schema, category: category.name, data: item));
           }
         }
@@ -1661,11 +1668,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         switch (row.kind) {
           case 'schema':
             return _catalogTreeHeader(
-              title: row.title,
-              count: row.count,
-              icon: Icons.folder_outlined,
-              expanded: _expandedSchemas.contains(row.schema),
-              depth: 0,
+              title: row.title, count: row.count, icon: Icons.folder_outlined,
+              expanded: _expandedSchemas.contains(row.schema), depth: 0,
               onTap: () {
                 setState(() {
                   if (!_expandedSchemas.add(row.schema)) _expandedSchemas.remove(row.schema);
@@ -1676,11 +1680,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           case 'category':
             final key = '${row.schema}::${row.category}';
             return _catalogTreeHeader(
-              title: row.title,
-              count: row.count,
-              icon: _categoryIcon(row.title),
-              expanded: _expandedCatalogCategories.contains(key),
-              depth: 1,
+              title: row.title, count: row.count, icon: _categoryIcon(row.title),
+              expanded: _expandedCatalogCategories.contains(key), depth: 1,
               onTap: () {
                 setState(() {
                   if (!_expandedCatalogCategories.add(key)) _expandedCatalogCategories.remove(key);
@@ -1691,22 +1692,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               },
             );
           case 'object':
-            return Padding(
-              padding: const EdgeInsets.only(left: 30),
-              child: _objectTile(row.data!, theme),
-            );
+            return Padding(padding: const EdgeInsets.only(left: 30), child: _objectTile(row.data!, theme));
           case 'userType':
-            return Padding(
-              padding: const EdgeInsets.only(left: 30),
-              child: _userTypeTile(row.data!),
-            );
+            return Padding(padding: const EdgeInsets.only(left: 30), child: _userTypeTile(row.data!));
           case 'security':
             return _catalogTreeHeader(
-              title: row.title,
-              count: row.count,
-              icon: Icons.security_outlined,
-              expanded: _securityCatalogExpanded,
-              depth: 0,
+              title: row.title, count: row.count, icon: Icons.security_outlined,
+              expanded: _securityCatalogExpanded, depth: 0,
               onTap: () {
                 setState(() => _securityCatalogExpanded = !_securityCatalogExpanded);
                 if (!_catalogPrincipalsLoaded) _loadCatalogExtras(principals: true);
@@ -1715,11 +1707,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           case 'securityGroup':
             final expanded = row.category == 'users' ? _securityUsersExpanded : _securityRolesExpanded;
             return _catalogTreeHeader(
-              title: row.title,
-              count: row.count,
+              title: row.title, count: row.count,
               icon: row.category == 'users' ? Icons.person_outline : Icons.admin_panel_settings_outlined,
-              expanded: expanded,
-              depth: 1,
+              expanded: expanded, depth: 1,
               onTap: () => setState(() {
                 if (row.category == 'users') {
                   _securityUsersExpanded = !_securityUsersExpanded;
@@ -1729,10 +1719,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               }),
             );
           case 'principal':
-            return Padding(
-              padding: const EdgeInsets.only(left: 30),
-              child: _principalTile(row.data!, isRole: row.category == 'role'),
-            );
+            return Padding(padding: const EdgeInsets.only(left: 30), child: _principalTile(row.data!, isRole: row.category == 'role'));
           default:
             return const Padding(
               padding: EdgeInsets.fromLTRB(44, 8, 8, 8),
