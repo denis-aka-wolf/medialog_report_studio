@@ -128,6 +128,16 @@ class OdbcIsolateClient extends IsolateClient {
         final result = await cursor.next();
         return ResponsePayload(result.toMap());
 
+      case OdbcCommand.cursorNextResult:
+        final cursorId = message.arguments['cursorId'] as int;
+        final cursor = _cursors[cursorId];
+        if (cursor == null) {
+          throw StateError('Cursor with ID $cursorId not found.');
+        }
+        final result = await cursor.nextResult();
+        if (result == null) _cursors.remove(cursorId);
+        return ResponsePayload(result?.toMap());
+
       case OdbcCommand.cursorClose:
         final cursorId = message.arguments['cursorId'] as int;
         final cursor = _cursors.remove(cursorId);
@@ -164,7 +174,10 @@ class OdbcIsolateClient extends IsolateClient {
     final cursorId = _nextCursorId++;
     _cursors[cursorId] = cursor;
 
-    return ResponsePayload(cursorId);
+    return ResponsePayload({
+      'cursorId': cursorId,
+      'resultSetInfo': cursor.resultSetInfo.toMap(),
+    });
   }
 
   /// To be only used inside the isolate
@@ -197,6 +210,7 @@ enum OdbcCommand {
 
   /// Next command for cursor
   cursorNext,
+  cursorNextResult,
 
   /// Close command for cursor
   cursorClose,
