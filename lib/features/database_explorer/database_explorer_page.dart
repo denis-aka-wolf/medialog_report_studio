@@ -3626,23 +3626,25 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                       ),
                     Expanded(
                       flex: 3,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text(
-                              'Выберите объект в каталоге. Его свойства и структура будут показаны в панели «Свойства» SQL Studio.',
-                              textAlign: TextAlign.center,
+                      child: widget.onPropertiesChanged == null
+                          ? buildPropertiesContent(context)
+                          : Container(
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: theme.colorScheme.outlineVariant,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(24),
+                                  child: Text(
+                                    'Выберите объект в каталоге. Его свойства и структура будут показаны в панели «Свойства» SQL Studio.',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ),
                     ),
                   ],
                 ),
@@ -3761,11 +3763,25 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             ),
           const SizedBox(height: 6),
           Expanded(
-            child: _loading && objects.isEmpty
-                ? const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : _buildSchemaTree(theme),
+            child: Column(
+              children: [
+                Expanded(
+                  child: _loading && objects.isEmpty
+                      ? const Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : _buildSchemaTree(theme),
+                ),
+                if (widget.onPropertiesChanged == null &&
+                    (_object != null ||
+                        _selectedPrincipal != null ||
+                        _selectedUserType != null))
+                  SizedBox(
+                    height: 480,
+                    child: buildPropertiesContent(context),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
