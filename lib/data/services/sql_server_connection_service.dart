@@ -6,6 +6,7 @@ import 'package:dart_odbc/dart_odbc.dart';
 
 import '../models/sql_server_connection_profile.dart';
 import '../models/sql_query_result.dart';
+import '../../features/sql_studio/sql_batch_parser.dart';
 
 class SqlServerConnectionInfo {
   const SqlServerConnectionInfo({
@@ -127,67 +128,127 @@ class SqlServerConnectionService {
     int maxRows = 500,
     Duration timeout = const Duration(minutes: 2),
   }) {
-    if (maxRows < 1) {
-      throw ArgumentError.value(maxRows, 'maxRows', 'Must be greater than 0.');
+    return executeScript(
+      sql,
+      parameters: parameters,
+      maxRowsPerResultSet: maxRows,
+      timeout: timeout,
+    );
+  }
+
+  /// Executes a SQL Server script, respecting client-side GO batch separators
+  /// and collecting every ODBC result set and affected-row count.
+  Future<SqlQueryResult> executeScript(
+    String sql, {
+    List<dynamic>? parameters,
+    int maxRowsPerResultSet = 500,
+    Duration timeout = const Duration(minutes: 2),
+  }) {
+    if (maxRowsPerResultSet < 1) {
+      throw ArgumentError.value(
+        maxRowsPerResultSet,
+        'maxRowsPerResultSet',
+        'Must be greater than 0.',
+      );
+    }
+
+    final batches = SqlBatchParser.split(sql);
+    if (parameters != null &&
+        (batches.length != 1 || batches.any((batch) => batch.repeatCount != 1))) {
+      throw ArgumentError(
+        'Параметризованный SQL пока должен содержать один пакет без GO N.',
+      );
     }
 
     final operation = _runExclusive(() async {
       final stopwatch = Stopwatch()..start();
-      final rows = <Map<String, dynamic>>[];
-      OdbcCursor? cursor;
-      var truncated = false;
-      var stage = 'executeCursor';
+      final resultSets = <SqlResultSet>[];
+      var totalAffectedRows = 0;
+      var executionNumber = 0;
 
       try {
-        _traceOdbc('$stage: start');
-        cursor = await _requireClient().executeCursor(
-          sql,
-          params: parameters,
-        );
-        _traceOdbc('$stage: completed');
+        for (var batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+          final batch = batches[batchIndex];
+          for (var repeatIndex = 0;
+              repeatIndex < batch.repeatCount;
+              repeatIndex++) {
+            executionNumber++;
+            OdbcCursor? cursor;
+            var resultNumber = 0;
+            try {
+              cursor = await _requireClient().executeCursor(
+                batch.sql,
+                params: parameters,
+              );
+              var info = cursor.resultSetInfo;
 
-        while (rows.length < maxRows) {
-          stage = 'cursor.next row=${rows.length + 1}';
-          _traceOdbc('$stage: start');
-          final result = await cursor.next();
-          _traceOdbc('$stage: returned ${result.runtimeType}');
-          if (result is CursorDone) break;
-          if (result is CursorItem) rows.add(result.value);
-        }
+              while (true) {
+                resultNumber++;
+                final rows = <Map<String, dynamic>>[];
+                var truncated = false;
 
-        if (rows.length == maxRows) {
-          stage = 'cursor.next truncation-check';
-          _traceOdbc('$stage: start');
-          final next = await cursor.next();
-          _traceOdbc('$stage: returned ${next.runtimeType}');
-          truncated = next is CursorItem;
-        }
-      } catch (error, stackTrace) {
-        _traceOdbc('FAILED at $stage: $error');
-        if (kDebugMode) debugPrintStack(stackTrace: stackTrace);
-        rethrow;
-      } finally {
-        try {
-          if (cursor != null) {
-            _traceOdbc('cursor.close: start');
-            await cursor.close();
-            _traceOdbc('cursor.close: completed');
+                if (info.columns.isNotEmpty) {
+                  while (true) {
+                    final item = await cursor.next();
+                    if (item is CursorDone) break;
+                    if (item is CursorItem) {
+                      if (rows.length < maxRowsPerResultSet) {
+                        rows.add(item.value);
+                      } else {
+                        truncated = true;
+                      }
+                    }
+                  }
+                } else {
+                  // Statements such as INSERT/UPDATE/DDL have no rowset.
+                  final done = await cursor.next();
+                  if (done is CursorItem) {
+                    rows.add(done.value);
+                  }
+                }
+
+                if (info.affectedRows != null && info.affectedRows! > 0) {
+                  totalAffectedRows += info.affectedRows!;
+                }
+
+                if (info.columns.isNotEmpty || info.affectedRows != null) {
+                  resultSets.add(
+                    SqlResultSet(
+                      columns: info.columns,
+                      rows: rows,
+                      affectedRows: info.affectedRows,
+                      truncated: truncated,
+                      batchNumber: executionNumber,
+                      resultNumber: resultNumber,
+                    ),
+                  );
+                }
+
+                final nextInfo = await cursor.nextResult();
+                if (nextInfo == null) break;
+                info = nextInfo;
+              }
+            } catch (error) {
+              throw StateError(
+                'Ошибка в пакете ${batchIndex + 1}, повторе '
+                '${repeatIndex + 1}: $error',
+              );
+            } finally {
+              await cursor?.close();
+            }
           }
-        } catch (error, stackTrace) {
-          _traceOdbc('cursor.close: FAILED: $error');
-          if (kDebugMode) debugPrintStack(stackTrace: stackTrace);
-          rethrow;
-        } finally {
-          stopwatch.stop();
         }
+      } finally {
+        stopwatch.stop();
       }
 
-      return SqlQueryResult.fromRows(
-        rows,
+      return SqlQueryResult.fromResultSets(
+        resultSets,
         elapsed: stopwatch.elapsed,
-        truncated: truncated,
+        totalAffectedRows: totalAffectedRows,
+        batchCount: executionNumber,
       );
-    },);
+    });
 
     return operation.timeout(
       timeout,
