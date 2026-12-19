@@ -1,6 +1,10 @@
 // flutter_code_editor requires the Flutter SDK Material widget type.
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' as flutter_material;
 import 'package:material_ui/material_ui.dart';
@@ -1043,8 +1047,52 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           onPressed: () => _askAndCopyRows(includeHeaders: true),
           child: const Text('Копировать первые ... с заголовками'),
         ),
+        MenuItemButton(
+          onPressed: _exportCsv,
+          child: const Text('Экспортировать текущий набор в CSV'),
+        ),
       ],
     );
+  }
+
+  String _csvCell(dynamic value) {
+    final text = value == null
+        ? ''
+        : value is List<int>
+            ? base64Encode(value)
+            : value.toString();
+    return '"${text.replaceAll('"', '""')}"';
+  }
+
+  Future<void> _exportCsv() async {
+    final result = _activeResultSet;
+    if (result == null || result.columns.isEmpty) return;
+    try {
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Экспорт результата в CSV',
+        fileName: 'sql_result_${DateTime.now().toIso8601String().replaceAll(':', '-')}.csv',
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+      );
+      if (path == null) return;
+      final lines = <String>[
+        result.columns.map(_csvCell).join(','),
+        for (final row in result.rows)
+          result.columns.map((column) => _csvCell(row[column])).join(','),
+      ];
+      await File(path).writeAsString(lines.join('\r\n'), encoding: utf8);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('CSV сохранён: $path')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось экспортировать CSV: $error')),
+        );
+      }
+    }
   }
 
   Future<void> _copyRows({
@@ -1281,6 +1329,9 @@ class _ResultGridState extends State<_ResultGrid> {
   late List<int> _columnOrder;
   late List<double> _columnWidths;
   final ScrollController _horizontalScrollController = ScrollController();
+  String _filter = '';
+  int? _sortColumn;
+  bool _sortAscending = true;
 
   @override
   void initState() {
@@ -1329,6 +1380,29 @@ class _ResultGridState extends State<_ResultGrid> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
+    final query = _filter.trim().toLowerCase();
+    final visibleRows = List<int>.generate(widget.result.rows.length, (i) => i)
+        .where((index) {
+          if (query.isEmpty) return true;
+          final row = widget.result.rows[index];
+          return widget.result.columns.any(
+            (column) => _displayValue(row[column]).toLowerCase().contains(query),
+          );
+        }).toList();
+    if (_sortColumn != null) {
+      final column = widget.result.columns[_sortColumn!];
+      visibleRows.sort((left, right) {
+        final a = widget.result.rows[left][column];
+        final b = widget.result.rows[right][column];
+        final an = num.tryParse('$a');
+        final bn = num.tryParse('$b');
+        final comparison = an != null && bn != null
+            ? an.compareTo(bn)
+            : '${a ?? ''}'.toLowerCase().compareTo('${b ?? ''}'.toLowerCase());
+        return _sortAscending ? comparison : -comparison;
+      });
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -1336,68 +1410,109 @@ class _ResultGridState extends State<_ResultGrid> {
         borderRadius: BorderRadius.circular(8),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Scrollbar(
-        controller: _horizontalScrollController,
-        thumbVisibility: true,
-        trackVisibility: true,
-        interactive: true,
-        child: SingleChildScrollView(
-          controller: _horizontalScrollController,
-          scrollDirection: Axis.horizontal,
-          child: SingleChildScrollView(
-            child: DataTable(
-              headingRowColor: WidgetStateProperty.all(
-                scheme.surfaceContainerHigh,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            child: SizedBox(
+              height: 34,
+              child: TextField(
+                onChanged: (value) => setState(() => _filter = value),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  prefixIcon: Icon(Icons.search, size: 17),
+                  hintText: 'Фильтр по строкам результата...',
+                  contentPadding: EdgeInsets.symmetric(vertical: 7),
+                  border: OutlineInputBorder(),
+                ),
+                style: const TextStyle(fontSize: 12),
               ),
-              headingRowHeight: 40,
-              dataRowMinHeight: 36,
-              dataRowMaxHeight: 56,
-              horizontalMargin: 8,
-              columnSpacing: 0,
-              showCheckboxColumn: false,
-              columns: [
-                for (final columnIndex in _columnOrder)
-                  DataColumn(
-                    label: _buildHeader(context, columnIndex),
-                  ),
-              ],
-              rows: [
-                for (var rowIndex = 0;
-                    rowIndex < widget.result.rows.length;
-                    rowIndex++)
-                  DataRow(
-                    selected: widget.selectedRowIndex == rowIndex,
-                    onSelectChanged: (_) => widget.onRowSelected(rowIndex),
-                    cells: [
+            ),
+          ),
+          Expanded(
+            child: Scrollbar(
+              controller: _horizontalScrollController,
+              thumbVisibility: true,
+              trackVisibility: true,
+              interactive: true,
+              child: SingleChildScrollView(
+                controller: _horizontalScrollController,
+                scrollDirection: Axis.horizontal,
+                child: SingleChildScrollView(
+                  child: DataTable(
+                    sortColumnIndex: _sortColumn == null
+                        ? null
+                        : _columnOrder.indexOf(_sortColumn!),
+                    sortAscending: _sortAscending,
+                    headingRowColor: WidgetStateProperty.all(
+                      scheme.surfaceContainerHigh,
+                    ),
+                    headingRowHeight: 40,
+                    dataRowMinHeight: 36,
+                    dataRowMaxHeight: 56,
+                    horizontalMargin: 8,
+                    columnSpacing: 0,
+                    showCheckboxColumn: false,
+                    columns: [
                       for (final columnIndex in _columnOrder)
-                        DataCell(
-                          SizedBox(
-                            width: _columnWidths[columnIndex],
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: SelectableText(
-                                  _displayValue(
-                                    widget.result.rows[rowIndex]
-                                        [widget.result.columns[columnIndex]],
+                        DataColumn(
+                          label: _buildHeader(context, columnIndex),
+                          onSort: (_, ascending) => setState(() {
+                            if (_sortColumn == columnIndex) {
+                              _sortAscending = !_sortAscending;
+                            } else {
+                              _sortColumn = columnIndex;
+                              _sortAscending = true;
+                            }
+                          }),
+                        ),
+                    ],
+                    rows: [
+                      for (final rowIndex in visibleRows)
+                        DataRow(
+                          selected: widget.selectedRowIndex == rowIndex,
+                          onSelectChanged: (_) => widget.onRowSelected(rowIndex),
+                          cells: [
+                            for (final columnIndex in _columnOrder)
+                              DataCell(
+                                SizedBox(
+                                  width: _columnWidths[columnIndex],
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: SelectableText(
+                                        _displayValue(
+                                          widget.result.rows[rowIndex]
+                                              [widget.result.columns[columnIndex]],
+                                        ),
+                                        maxLines: 2,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ),
                                   ),
-                                  maxLines: 2,
-                                  style: const TextStyle(fontSize: 12),
                                 ),
                               ),
-                            ),
-                          ),
+                          ],
                         ),
                     ],
                   ),
-              ],
+                ),
+              ),
             ),
           ),
-        ),
+          if (query.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(4),
+              child: Text(
+                'Найдено строк: ${visibleRows.length} из ${widget.result.rows.length}',
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ),
+        ],
       ),
     );
   }
