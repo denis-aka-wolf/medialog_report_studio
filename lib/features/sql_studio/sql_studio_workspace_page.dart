@@ -1388,7 +1388,8 @@ class _StudioSectionNavigation extends StatelessWidget {
                   textBottomToTop
                       ? Icons.rotate_90_degrees_ccw
                       : Icons.rotate_90_degrees_cw,
-                  size: 15),
+                  size: 15,
+                ),
             ),
           ),
           Divider(height: 1, color: scheme.outlineVariant),
@@ -1626,7 +1627,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         since: _historyView == 'today'
             ? DateTime(DateTime.now().year, DateTime.now().month,
                     DateTime.now().day,
-                  )
+                  ),
                 .millisecondsSinceEpoch
             : null,
       );
