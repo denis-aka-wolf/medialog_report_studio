@@ -7,7 +7,8 @@ void main() {
   testWidgets('Report Studio starts in the database explorer', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ReportStudioApp(initialThemeMode: ThemeMode.system));
+    await tester
+        .pumpWidget(const ReportStudioApp(initialThemeMode: ThemeMode.system));
     await tester.pump();
 
     expect(find.text('REPORT\nSTUDIO'), findsOneWidget);

@@ -125,7 +125,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   int _nextRequestId = 1;
   int _activeDocumentId = 0;
   int _lastExplorerRequestId = 0;
-  final List<({int requestId, String sql, String title})> _pendingQueryRequests = [];
+  final List<({int requestId, String sql, String title})>
+      _pendingQueryRequests = [];
   bool _processingPendingQueryRequests = false;
   final ValueNotifier<int> _historyRevision = ValueNotifier<int>(0);
   SqlStudioRepository? _repository;
@@ -347,11 +348,12 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   void _queueQueryRequest(int requestId, String sql) {
     if (requestId <= _lastExplorerRequestId) return;
     _lastExplorerRequestId = requestId;
-    _pendingQueryRequests.add((
-      requestId: requestId,
-      sql: sql,
-      title: 'Запрос из обозревателя',
-    ),
+    _pendingQueryRequests.add(
+      (
+        requestId: requestId,
+        sql: sql,
+        title: 'Запрос из обозревателя',
+      ),
     );
   }
 
@@ -475,11 +477,15 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     if (visible == currentIds.contains(panelId)) return;
     final targetEditor = _editorPanelId(_activeDocumentId);
     final nextRoot = visible
-        ? _dockLayout.ensurePanel(
-            panelId,
-            _dockLayout.panelIds.contains(targetEditor) ? targetEditor : 'properties',
-            side,
-          ).root
+        ? _dockLayout
+            .ensurePanel(
+              panelId,
+              _dockLayout.panelIds.contains(targetEditor)
+                  ? targetEditor
+                  : 'properties',
+              side,
+            )
+            .root
         : _removeDockPanel(_dockLayout.root, panelId);
     if (nextRoot == null) return;
     final hidden = visible
@@ -496,7 +502,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   void _refreshFloatingPanelSnapshot() {
     for (final entry in _floatingWindowControllers.entries) {
       unawaited(
-        _sendFloatingPanelSnapshot(entry.value, _floatingSnapshotFor(entry.key)),
+        _sendFloatingPanelSnapshot(
+            entry.value, _floatingSnapshotFor(entry.key)),
       );
     }
   }
@@ -558,7 +565,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       final preferencesJson = initialData[0] as String?;
       if (preferencesJson != null) {
         try {
-          final preferences = jsonDecode(preferencesJson) as Map<String, dynamic>;
+          final preferences =
+              jsonDecode(preferencesJson) as Map<String, dynamic>;
           _resultsPlacement = SqlResultsPlacement.values.firstWhere(
             (placement) => placement.name == preferences['resultsPlacement'],
             orElse: () => SqlResultsPlacement.bottom,
@@ -614,10 +622,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
           // Keep the safe defaults if a previous preference payload is invalid.
         }
       }
-      final storedDocuments =
-          initialData[1] as List<SqlStudioDocument>;
-      final storedFavorites =
-          initialData[2] as List<Map<String, dynamic>>;
+      final storedDocuments = initialData[1] as List<SqlStudioDocument>;
+      final storedFavorites = initialData[2] as List<Map<String, dynamic>>;
       _favoriteKeys
         ..clear()
         ..addAll(
@@ -628,8 +634,13 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
             ),
           ),
         );
-      final session = initialData[3] as ({List<int> openDocumentIds, int activeDocumentId})?;
-      final byId = {for (final document in storedDocuments) document.id: document};
+      final session = initialData[3] as ({
+        List<int> openDocumentIds,
+        int activeDocumentId
+      })?;
+      final byId = {
+        for (final document in storedDocuments) document.id: document
+      };
 
       var restored = <SqlStudioDocument>[];
       if (session != null) {
@@ -746,7 +757,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   }
 
   void _handleDocumentChanged(int documentId, SqlDocumentEdit edit) {
-    final index = _documents.indexWhere((document) => document.id == documentId);
+    final index =
+        _documents.indexWhere((document) => document.id == documentId);
     if (index < 0) return;
     final current = _documents[index];
     _documents[index] = current.copyWith(
@@ -764,16 +776,17 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   Future<void> _flushDocument(int documentId) async {
     final repository = _repository;
-    final index = _documents.indexWhere((document) => document.id == documentId);
+    final index =
+        _documents.indexWhere((document) => document.id == documentId);
     if (repository == null || index < 0) return;
     final document = _documents[index];
     if (!document.isDirty) return;
     await repository.saveDocument(_toStoredDocument(document));
     if (!mounted) return;
-    final latestIndex =
-        _documents.indexWhere((item) => item.id == documentId);
+    final latestIndex = _documents.indexWhere((item) => item.id == documentId);
     if (latestIndex >= 0) {
-      _documents[latestIndex] = _documents[latestIndex].copyWith(isDirty: false);
+      _documents[latestIndex] =
+          _documents[latestIndex].copyWith(isDirty: false);
     }
   }
 
@@ -790,7 +803,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
   }
 
   void _handleBusyChanged(int documentId, bool busy) {
-    final index = _documents.indexWhere((document) => document.id == documentId);
+    final index =
+        _documents.indexWhere((document) => document.id == documentId);
     if (index < 0 || !mounted) return;
     _documents[index] = _documents[index].copyWith(isExecuting: busy);
     _isBusy = widget.service.isBusy ||
@@ -887,7 +901,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     await _repository?.renameDocument(id, title);
     final index = _documents.indexWhere((item) => item.id == id);
     if (index >= 0 && mounted) {
-      setState(() => _documents[index] = _documents[index].copyWith(title: title));
+      setState(
+          () => _documents[index] = _documents[index].copyWith(title: title));
       await _flushDocument(id);
     }
   }
@@ -997,9 +1012,11 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       final index = _documents.indexWhere((item) => item.id == document.id);
       _documents.removeWhere((item) => item.id == document.id);
       _documentResultsPlacements.remove(document.id);
-      final root = _removeDockPanel(_dockLayout.root, _editorPanelId(document.id));
+      final root =
+          _removeDockPanel(_dockLayout.root, _editorPanelId(document.id));
       if (root != null) {
-        _dockLayout = DockLayout(root, autoHiddenPanels: _dockLayout.autoHiddenPanels);
+        _dockLayout =
+            DockLayout(root, autoHiddenPanels: _dockLayout.autoHiddenPanels);
       }
       if (_activeDocumentId == document.id) {
         final nextIndex = (index - 1).clamp(0, _documents.length - 1).toInt();
@@ -1024,7 +1041,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       _startWorkspaceRestore();
     }
     if (oldWidget.service != widget.service) {
-      oldWidget.service.busyListenable.removeListener(_handleServiceBusyChanged);
+      oldWidget.service.busyListenable
+          .removeListener(_handleServiceBusyChanged);
       widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     }
     if (oldWidget.isConnected != widget.isConnected) {
@@ -1080,82 +1098,86 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         final titles = <String, String>{
           'queryLibrary': 'Библиотека и разделы',
           'properties': 'Свойства',
-          for (final document in _documents) _editorPanelId(document.id): document.title,
+          for (final document in _documents)
+            _editorPanelId(document.id): document.title,
         };
         final panels = <String, DockPanelBuilder>{
           'queryLibrary': (context) => _StudioSectionPanel(
-            service: widget.service,
-            section: _section,
-            isConnected: widget.isConnected,
-            isActive: widget.isActive && _section == _StudioSidebarSection.database,
-            databaseChangeRequestId: widget.databaseChangeRequestId,
-            onDatabaseChanged: widget.onDatabaseChanged,
-            showObjectSidebar: showObjectSidebar,
-            tabsOnRight: _sectionTabsOnRight,
-            textBottomToTop: _sectionTextBottomToTop,
-            repository: _repository!,
-            activeDocument: _documents.firstWhere((d) => d.id == _activeDocumentId),
-            historyRevision: _historyRevision,
-            onOpenDocument: _openLibraryDocument,
-            onRenameDocument: _renameLibraryDocument,
-            onMoveDocument: _moveLibraryDocument,
-            onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
-            onSectionChanged: (section) {
-              setState(() => _section = section);
-              _refreshFloatingPanelSnapshot();
-              unawaited(_persistWorkspacePreferences());
-            },
-            onTabsSideChanged: (onRight) {
-              setState(() => _sectionTabsOnRight = onRight);
-              unawaited(_persistWorkspacePreferences());
-            },
-            onTextDirectionChanged: (bottomToTop) {
-              setState(() => _sectionTextBottomToTop = bottomToTop);
-              unawaited(_persistWorkspacePreferences());
-            },
-          ),
+                service: widget.service,
+                section: _section,
+                isConnected: widget.isConnected,
+                isActive: widget.isActive &&
+                    _section == _StudioSidebarSection.database,
+                databaseChangeRequestId: widget.databaseChangeRequestId,
+                onDatabaseChanged: widget.onDatabaseChanged,
+                showObjectSidebar: showObjectSidebar,
+                tabsOnRight: _sectionTabsOnRight,
+                textBottomToTop: _sectionTextBottomToTop,
+                repository: _repository!,
+                activeDocument:
+                    _documents.firstWhere((d) => d.id == _activeDocumentId),
+                historyRevision: _historyRevision,
+                onOpenDocument: _openLibraryDocument,
+                onRenameDocument: _renameLibraryDocument,
+                onMoveDocument: _moveLibraryDocument,
+                onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
+                onSectionChanged: (section) {
+                  setState(() => _section = section);
+                  _refreshFloatingPanelSnapshot();
+                  unawaited(_persistWorkspacePreferences());
+                },
+                onTabsSideChanged: (onRight) {
+                  setState(() => _sectionTabsOnRight = onRight);
+                  unawaited(_persistWorkspacePreferences());
+                },
+                onTextDirectionChanged: (bottomToTop) {
+                  setState(() => _sectionTextBottomToTop = bottomToTop);
+                  unawaited(_persistWorkspacePreferences());
+                },
+              ),
           'properties': (context) => _StudioPropertiesPanel(
-            section: _section,
-            isConnected: widget.isConnected,
-          ),
+                section: _section,
+                isConnected: widget.isConnected,
+              ),
           for (final document in _documents)
             _editorPanelId(document.id): (context) => SqlStudioPage(
-              key: ValueKey(document.id),
-              service: widget.service,
-              isConnected: widget.isConnected,
-              initialQuery: document.initialQuery,
-              documentTitle: document.title,
-              queryRequestId: document.queryRequestId,
-              databaseChangeRequestId: widget.databaseChangeRequestId,
-              initialCursorOffset: document.cursorOffset,
-              initialScrollOffset: document.scrollOffset,
-              onDocumentChanged: (edit) => _handleDocumentChanged(document.id, edit),
-              onQueryExecuted: (outcome) => _handleQueryExecuted(document.id, outcome),
-              onRenameDocument: () => _renameDocument(document),
-              onDuplicateDocument: () => _duplicateDocument(document),
-              isFavorite: document.isFavorite,
-              onFavorite: () => _favoriteDocument(document.id),
-              onDatabaseChanged: widget.onDatabaseChanged,
-              resultsPlacement: _resultsPlacementFor(document.id),
-              onResultsPlacementChanged: (placement) {
-                setState(() {
-                  _documentResultsPlacements[document.id] = placement;
-                });
-                _scheduleWorkspacePreferencesSave();
-              },
-              showResults: true,
-              isActive: widget.isActive && document.id == _activeDocumentId,
-              onBusyChanged: (busy) => _handleBusyChanged(document.id, busy),
-            ),
-
+                  key: ValueKey(document.id),
+                  service: widget.service,
+                  isConnected: widget.isConnected,
+                  initialQuery: document.initialQuery,
+                  documentTitle: document.title,
+                  queryRequestId: document.queryRequestId,
+                  databaseChangeRequestId: widget.databaseChangeRequestId,
+                  initialCursorOffset: document.cursorOffset,
+                  initialScrollOffset: document.scrollOffset,
+                  onDocumentChanged: (edit) =>
+                      _handleDocumentChanged(document.id, edit),
+                  onQueryExecuted: (outcome) =>
+                      _handleQueryExecuted(document.id, outcome),
+                  onRenameDocument: () => _renameDocument(document),
+                  onDuplicateDocument: () => _duplicateDocument(document),
+                  isFavorite: document.isFavorite,
+                  onFavorite: () => _favoriteDocument(document.id),
+                  onDatabaseChanged: widget.onDatabaseChanged,
+                  resultsPlacement: _resultsPlacementFor(document.id),
+                  onResultsPlacementChanged: (placement) {
+                    setState(() {
+                      _documentResultsPlacements[document.id] = placement;
+                    });
+                    _scheduleWorkspacePreferencesSave();
+                  },
+                  showResults: true,
+                  isActive: widget.isActive && document.id == _activeDocumentId,
+                  onBusyChanged: (busy) =>
+                      _handleBusyChanged(document.id, busy),
+                ),
         };
 
         return DockingWorkspace(
           layout: _dockLayout,
           titles: titles,
           onPanelSelected: (panelId) {
-            final match =
-                RegExp(r'^sqlEditor:(\d+)$').firstMatch(panelId);
+            final match = RegExp(r'^sqlEditor:(\d+)$').firstMatch(panelId);
             final id = match == null ? null : int.tryParse(match.group(1)!);
             if (id == null || !_documents.any((item) => item.id == id)) return;
             if (_activeDocumentId != id) {
@@ -1196,7 +1218,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
               if (effectiveLayout.panelIds.contains(floatingId)) {
                 final root = _removeDockPanel(effectiveLayout.root, floatingId);
                 if (root != null) {
-                  effectiveLayout = DockLayout(root, autoHiddenPanels: effectiveLayout.autoHiddenPanels);
+                  effectiveLayout = DockLayout(root,
+                      autoHiddenPanels: effectiveLayout.autoHiddenPanels);
                 }
               }
             }
@@ -1209,7 +1232,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
             _scheduleWorkspacePreferencesSave();
           },
           panels: panels,
-        );      },
+        );
+      },
     );
   }
 }
@@ -1329,23 +1353,35 @@ class _StudioSectionNavigation extends StatelessWidget {
       child: Column(
         children: [
           Tooltip(
-            message: tabsOnRight ? 'Переместить вкладки влево' : 'Переместить вкладки вправо',
+            message: tabsOnRight
+                ? 'Переместить вкладки влево'
+                : 'Переместить вкладки вправо',
             child: IconButton(
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints.tightFor(width: 32, height: 32),
               padding: EdgeInsets.zero,
               onPressed: () => onTabsSideChanged(!tabsOnRight),
-              icon: Icon(tabsOnRight ? Icons.align_horizontal_left : Icons.align_horizontal_right, size: 15),
+              icon: Icon(
+                  tabsOnRight
+                      ? Icons.align_horizontal_left
+                      : Icons.align_horizontal_right,
+                  size: 15),
             ),
           ),
           Tooltip(
-            message: textBottomToTop ? 'Направление текста: снизу вверх' : 'Направление текста: сверху вниз',
+            message: textBottomToTop
+                ? 'Направление текста: снизу вверх'
+                : 'Направление текста: сверху вниз',
             child: IconButton(
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints.tightFor(width: 32, height: 32),
               padding: EdgeInsets.zero,
               onPressed: () => onTextDirectionChanged(!textBottomToTop),
-              icon: Icon(textBottomToTop ? Icons.rotate_90_degrees_ccw : Icons.rotate_90_degrees_cw, size: 15),
+              icon: Icon(
+                  textBottomToTop
+                      ? Icons.rotate_90_degrees_ccw
+                      : Icons.rotate_90_degrees_cw,
+                  size: 15),
             ),
           ),
           Divider(height: 1, color: scheme.outlineVariant),
@@ -1353,10 +1389,9 @@ class _StudioSectionNavigation extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 const sections = _StudioSidebarSection.values;
-                final tabLength =
-                    (constraints.maxHeight / sections.length - 2)
-                        .clamp(16.0, 148.0)
-                        .toDouble();
+                final tabLength = (constraints.maxHeight / sections.length - 2)
+                    .clamp(16.0, 148.0)
+                    .toDouble();
                 final iconsOnly = tabLength < 48;
                 final compactLabels = tabLength < 76;
                 return Column(
@@ -1418,7 +1453,8 @@ class _StudioSectionTab extends StatelessWidget {
               width: 32,
               height: tabLength,
               decoration: BoxDecoration(
-                color: selected ? scheme.surfaceContainerHigh : Colors.transparent,
+                color:
+                    selected ? scheme.surfaceContainerHigh : Colors.transparent,
                 border: Border.all(
                   color: selected ? scheme.outline : scheme.outlineVariant,
                   width: selected ? 1 : 0.7,
@@ -1430,7 +1466,8 @@ class _StudioSectionTab extends StatelessWidget {
                       child: Icon(
                         section.icon,
                         size: 16,
-                        color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                        color:
+                            selected ? scheme.primary : scheme.onSurfaceVariant,
                       ),
                     )
                   : RotatedBox(
@@ -1536,7 +1573,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   void initState() {
     super.initState();
     widget.historyRevision.addListener(_handleHistoryRevisionChanged);
-    if (widget.section == _StudioSidebarSection.queries || widget.section == _StudioSidebarSection.history) {
+    if (widget.section == _StudioSidebarSection.queries ||
+        widget.section == _StudioSidebarSection.history) {
       _reload();
     }
   }
@@ -1554,10 +1592,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
       oldWidget.historyRevision.removeListener(_handleHistoryRevisionChanged);
       widget.historyRevision.addListener(_handleHistoryRevisionChanged);
     }
-    if ((widget.section == _StudioSidebarSection.queries || widget.section == _StudioSidebarSection.history) &&
+    if ((widget.section == _StudioSidebarSection.queries ||
+            widget.section == _StudioSidebarSection.history) &&
         (oldWidget.section != widget.section ||
-         oldWidget.activeDocument.id != widget.activeDocument.id ||
-         oldWidget.activeDocument.title != widget.activeDocument.title)) {
+            oldWidget.activeDocument.id != widget.activeDocument.id ||
+            oldWidget.activeDocument.title != widget.activeDocument.title)) {
       _reload();
     }
   }
@@ -1576,7 +1615,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         limit: 200,
         success: _historyView == 'errors' ? false : null,
         since: _historyView == 'today'
-            ? DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day)
+            ? DateTime(DateTime.now().year, DateTime.now().month,
+                    DateTime.now().day)
                 .millisecondsSinceEpoch
             : null,
       );
@@ -1644,11 +1684,15 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
       _intValue(folder, 'parent_id');
 
   List<Map<String, dynamic>> _childFolders(int? parentId) {
-    return _folders.where((folder) => _folderParent(folder) == parentId).toList();
+    return _folders
+        .where((folder) => _folderParent(folder) == parentId)
+        .toList();
   }
 
   List<SqlStudioDocument> _folderDocuments(int? folderId) {
-    return _documents.where((document) => document.folderId == folderId).toList();
+    return _documents
+        .where((document) => document.folderId == folderId)
+        .toList();
   }
 
   SqlStudioDocument? _findDocument(int id) {
@@ -1658,7 +1702,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     return null;
   }
 
-  Future<String?> _askText(String title, String label, {String initial = ''}) async {
+  Future<String?> _askText(String title, String label,
+      {String initial = ''}) async {
     final controller = TextEditingController(text: initial);
     final value = await showDialog<String>(
       context: context,
@@ -1677,7 +1722,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             child: const Text('Отмена'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
             child: const Text('Сохранить'),
           ),
         ],
@@ -1769,7 +1815,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     );
   }
 
-  Widget _filterTile(String title, IconData icon, bool selected, VoidCallback onTap) {
+  Widget _filterTile(
+      String title, IconData icon, bool selected, VoidCallback onTap) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surface,
@@ -1804,7 +1851,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             child: ListTile(
               dense: true,
               leading: const Icon(Icons.code, size: 17),
-              title: Text(document.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text(document.title,
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ),
         ),
@@ -1848,37 +1896,39 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             icon: Icon(_isFavorite(document) ? Icons.star : Icons.star_border),
           ),
           PopupMenuButton<String>(
-        padding: EdgeInsets.zero,
-        iconSize: 16,
-        tooltip: 'Действия с запросом',
-        onSelected: (action) async {
-          if (action == 'rename') await _renameDocument(document);
-          if (action == 'favorite') await _favoriteDocument(document);
-          if (action == 'unfiled') await _moveDocument(document, null);
-          if (action.startsWith('move:')) {
-            final folderId = int.tryParse(action.substring(5));
-            if (folderId != null) await _moveDocument(document, folderId);
-          }
-        },
-        itemBuilder: (context) => [
-          const PopupMenuItem(value: 'rename', child: Text('Переименовать')),
-          PopupMenuItem(
-            value: 'favorite',
-            child: Text(
-              _isFavorite(document)
-                  ? 'Убрать из избранного'
-                  : 'Добавить в избранное',
-            ),
+            padding: EdgeInsets.zero,
+            iconSize: 16,
+            tooltip: 'Действия с запросом',
+            onSelected: (action) async {
+              if (action == 'rename') await _renameDocument(document);
+              if (action == 'favorite') await _favoriteDocument(document);
+              if (action == 'unfiled') await _moveDocument(document, null);
+              if (action.startsWith('move:')) {
+                final folderId = int.tryParse(action.substring(5));
+                if (folderId != null) await _moveDocument(document, folderId);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                  value: 'rename', child: Text('Переименовать')),
+              PopupMenuItem(
+                value: 'favorite',
+                child: Text(
+                  _isFavorite(document)
+                      ? 'Убрать из избранного'
+                      : 'Добавить в избранное',
+                ),
+              ),
+              const PopupMenuDivider(),
+              const PopupMenuItem(
+                  value: 'unfiled', child: Text('Переместить в корень')),
+              for (final folder in _folders)
+                PopupMenuItem(
+                  value: 'move:${_intValue(folder, 'id')}',
+                  child: Text('В папку: ${_stringValue(folder, 'name')}'),
+                ),
+            ],
           ),
-          const PopupMenuDivider(),
-          const PopupMenuItem(value: 'unfiled', child: Text('Переместить в корень')),
-          for (final folder in _folders)
-            PopupMenuItem(
-              value: 'move:${_intValue(folder, 'id')}',
-              child: Text('В папку: ${_stringValue(folder, 'name')}'),
-            ),
-        ],
-      ),
         ],
       ),
     );
@@ -1911,7 +1961,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
               children: [
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 28, height: 30),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 28, height: 30),
                   padding: EdgeInsets.zero,
                   onPressed: () => setState(() {
                     if (expanded) {
@@ -1921,7 +1972,9 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                     }
                   }),
                   icon: Icon(
-                    expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                    expanded
+                        ? Icons.keyboard_arrow_down
+                        : Icons.keyboard_arrow_right,
                     size: 17,
                   ),
                 ),
@@ -1952,7 +2005,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                   padding: EdgeInsets.zero,
                   iconSize: 16,
                   onSelected: (action) async {
-                    if (action == 'new_child') await _createFolder(parentId: id);
+                    if (action == 'new_child')
+                      await _createFolder(parentId: id);
                     if (action == 'rename') await _renameFolder(folder);
                   },
                   itemBuilder: (context) => const [
@@ -1960,7 +2014,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                       value: 'new_child',
                       child: Text('Создать подпапку'),
                     ),
-                    PopupMenuItem(value: 'rename', child: Text('Переименовать')),
+                    PopupMenuItem(
+                        value: 'rename', child: Text('Переименовать')),
                   ],
                 ),
               ],
@@ -1973,7 +2028,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             _documentTile(document, depth: depth + 1),
           if (children.isEmpty && documents.isEmpty)
             Padding(
-              padding: EdgeInsets.only(left: 56.0 + depth * 16.0, top: 3, bottom: 5),
+              padding:
+                  EdgeInsets.only(left: 56.0 + depth * 16.0, top: 3, bottom: 5),
               child: Text(
                 'Папка пуста',
                 style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
@@ -1997,7 +2053,10 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
       },
       builder: (context, candidates, rejected) => Container(
         color: candidates.isNotEmpty
-            ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.2)
+            ? Theme.of(context)
+                .colorScheme
+                .primaryContainer
+                .withValues(alpha: 0.2)
             : Colors.transparent,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2005,7 +2064,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             for (final folder in rootFolders) _folderNode(folder),
             for (final document in rootDocuments) _documentTile(document),
             if (rootFolders.isEmpty && rootDocuments.isEmpty)
-              _emptyState('Нет запросов в корне. Перетащите запрос сюда или создайте папку.'),
+              _emptyState(
+                  'Нет запросов в корне. Перетащите запрос сюда или создайте папку.'),
           ],
         ),
       ),
@@ -2027,7 +2087,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
               overflow: TextOverflow.ellipsis,
             ),
             subtitle: Text(
-              _stringValue(favorite, 'sql_text').replaceAll(RegExp(r'\s+'), ' '),
+              _stringValue(favorite, 'sql_text')
+                  .replaceAll(RegExp(r'\s+'), ' '),
               style: const TextStyle(fontSize: 10),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -2060,11 +2121,13 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
           setState(() => _historyView = 'all');
           _reload();
         }),
-        _filterTile('Сегодня', Icons.today_outlined, _historyView == 'today', () {
+        _filterTile('Сегодня', Icons.today_outlined, _historyView == 'today',
+            () {
           setState(() => _historyView = 'today');
           _reload();
         }),
-        _filterTile('Ошибки', Icons.error_outline, _historyView == 'errors', () {
+        _filterTile('Ошибки', Icons.error_outline, _historyView == 'errors',
+            () {
           setState(() => _historyView = 'errors');
           _reload();
         }),
@@ -2106,13 +2169,13 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   }
 
   static Widget _emptyState(String text) => Padding(
-    padding: const EdgeInsets.all(18),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: const TextStyle(fontSize: 12),
-    ),
-  );
+        padding: const EdgeInsets.all(18),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 12),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -2123,7 +2186,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         isActive: widget.isActive,
         databaseChangeRequestId: widget.databaseChangeRequestId,
         onDatabaseChanged: widget.onDatabaseChanged,
-        onOpenQuery: (sql) => unawaited(widget.onOpenSql(sql, 'Запрос из обозревателя')),
+        onOpenQuery: (sql) =>
+            unawaited(widget.onOpenSql(sql, 'Запрос из обозревателя')),
       );
     }
     if (widget.section == _StudioSidebarSection.views) {
@@ -2149,8 +2213,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                   child: Text(
                     title,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                          fontWeight: FontWeight.w700,
+                        ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -2160,7 +2224,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                     tooltip: 'Создать папку',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => _createFolder(),
-                    icon: const Icon(Icons.create_new_folder_outlined, size: 17),
+                    icon:
+                        const Icon(Icons.create_new_folder_outlined, size: 17),
                   ),
                 IconButton(
                   tooltip: 'Обновить',
@@ -2178,15 +2243,18 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Column(
                 children: [
-                  _filterTile('Все запросы', Icons.code, _queryView == 'all', () {
+                  _filterTile('Все запросы', Icons.code, _queryView == 'all',
+                      () {
                     setState(() => _queryView = 'all');
                     _reload();
                   }),
-                  _filterTile('Недавно изменённые', Icons.schedule, _queryView == 'recent', () {
+                  _filterTile('Недавно изменённые', Icons.schedule,
+                      _queryView == 'recent', () {
                     setState(() => _queryView = 'recent');
                     _reload();
                   }),
-                  _filterTile('Избранное', Icons.star_outline, _queryView == 'favorites', () {
+                  _filterTile('Избранное', Icons.star_outline,
+                      _queryView == 'favorites', () {
                     setState(() => _queryView = 'favorites');
                     _reload();
                   }),
@@ -2221,22 +2289,23 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 12),
                   children: [
-                  if (isQueries) ...[
-                    if (_queryView == 'all')
-                      _allQueriesTree()
-                    else if (_queryView == 'recent') ...[
-                      if (_recentDocuments.isEmpty)
-                        _emptyState('Запросы ещё не выполнялись.')
-                      else
-                        for (final document in _recentDocuments)
-                          _documentTile(document),
-                    ] else
-                      _favoritesList(),
-                  ] else if (widget.section == _StudioSidebarSection.history) ...[
-                    _historyList(),
-                  ] else ...[
-                    _emptyState('Конвейеры пока не реализованы.'),
-                  ],
+                    if (isQueries) ...[
+                      if (_queryView == 'all')
+                        _allQueriesTree()
+                      else if (_queryView == 'recent') ...[
+                        if (_recentDocuments.isEmpty)
+                          _emptyState('Запросы ещё не выполнялись.')
+                        else
+                          for (final document in _recentDocuments)
+                            _documentTile(document),
+                      ] else
+                        _favoritesList(),
+                    ] else if (widget.section ==
+                        _StudioSidebarSection.history) ...[
+                      _historyList(),
+                    ] else ...[
+                      _emptyState('Конвейеры пока не реализованы.'),
+                    ],
                   ],
                 ),
               ),

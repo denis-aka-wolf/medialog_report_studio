@@ -167,7 +167,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
       if (panels.isEmpty) return null;
       return DockTabs(
         panels: panels,
-        activePanel: node.activePanel == panelId ? panels.first : node.activePanel,
+        activePanel:
+            node.activePanel == panelId ? panels.first : node.activePanel,
       );
     }
     final split = node as DockSplit;
@@ -205,7 +206,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     setState(() {});
   }
 
-  DockNode _updateRatio(DockNode node, List<int> path, int depth, double ratio) {
+  DockNode _updateRatio(
+      DockNode node, List<int> path, int depth, double ratio) {
     if (depth == path.length) {
       final split = node as DockSplit;
       return split.copyWith(ratio: ratio.clamp(.12, .88));
@@ -225,7 +227,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
   Widget build(BuildContext context) {
     final activePanels = _layout.panelIds;
     final hidden = _autoHidden
-        .where((id) => widget.panels.containsKey(id) && !activePanels.contains(id))
+        .where(
+            (id) => widget.panels.containsKey(id) && !activePanels.contains(id))
         .toList();
 
     return Column(
@@ -238,7 +241,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainer,
               border: Border(
-                top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+                top: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant),
               ),
             ),
             child: Row(
@@ -274,9 +278,9 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
               Text(
                 'Рабочее пространство',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
               ),
               const Spacer(),
               if (widget.onToggleProperties != null)
@@ -285,7 +289,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                       ? 'Скрыть свойства'
                       : 'Показать свойства',
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 30, height: 28),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 30, height: 28),
                   onPressed: widget.onToggleProperties,
                   icon: Icon(
                     _layout.panelIds.contains('properties')
@@ -300,7 +305,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                       ? 'Скрыть панель разделов'
                       : 'Показать панель разделов',
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 30, height: 28),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 30, height: 28),
                   onPressed: widget.onToggleSections,
                   icon: Icon(
                     _layout.panelIds.contains('queryLibrary')
@@ -313,7 +319,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                 IconButton(
                   tooltip: 'Новый SQL-запрос',
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 30, height: 28),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 30, height: 28),
                   onPressed: widget.onNewSql,
                   icon: const Icon(Icons.add, size: 18),
                 ),
@@ -330,7 +337,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                   _commit(next);
                 },
                 itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'development', child: Text('Разработка')),
+                  PopupMenuItem(
+                      value: 'development', child: Text('Разработка')),
                   PopupMenuItem(value: 'analytics', child: Text('Аналитика')),
                   PopupMenuItem(value: 'explorer', child: Text('Обозреватель')),
                 ],
@@ -362,7 +370,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final extent = horizontal ? constraints.maxWidth : constraints.maxHeight;
+        final extent =
+            horizontal ? constraints.maxWidth : constraints.maxHeight;
         final divider = MouseRegion(
           cursor: horizontal
               ? SystemMouseCursors.resizeColumn
@@ -431,7 +440,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     final theme = Theme.of(context);
     return DragTarget<String>(
       onWillAcceptWithDetails: (details) =>
-          details.data != tabs.selectedPanel && widget.panels.containsKey(details.data),
+          details.data != tabs.selectedPanel &&
+          widget.panels.containsKey(details.data),
       onAcceptWithDetails: (details) =>
           _move(details.data, tabs.selectedPanel, DockSide.center),
       builder: (context, candidates, rejected) {
@@ -491,7 +501,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                       IconButton(
                         tooltip: 'Прокрутить вкладки влево',
                         visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints.tightFor(width: 28, height: 30),
+                        constraints: const BoxConstraints.tightFor(
+                            width: 28, height: 30),
                         padding: EdgeInsets.zero,
                         onPressed: () => _scrollTabs(pathKey, -1),
                         icon: const Icon(Icons.chevron_left, size: 19),
@@ -499,18 +510,21 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                       IconButton(
                         tooltip: 'Прокрутить вкладки вправо',
                         visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints.tightFor(width: 28, height: 30),
+                        constraints: const BoxConstraints.tightFor(
+                            width: 28, height: 30),
                         padding: EdgeInsets.zero,
                         onPressed: () => _scrollTabs(pathKey, 1),
                         icon: const Icon(Icons.chevron_right, size: 19),
                       ),
                     ],
                     if (widget.onFloatPanel != null &&
-                        (selected == 'properties' || selected == 'queryLibrary'))
+                        (selected == 'properties' ||
+                            selected == 'queryLibrary'))
                       IconButton(
                         tooltip: 'Открепить в отдельное окно',
                         visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                        constraints: const BoxConstraints.tightFor(
+                            width: 30, height: 30),
                         onPressed: () => widget.onFloatPanel!(selected),
                         icon: const Icon(Icons.open_in_new, size: 15),
                       ),
@@ -522,7 +536,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         if (action == 'hide') _hide(selected);
                       },
                       itemBuilder: (context) => const [
-                        PopupMenuItem(value: 'hide', child: Text('Автоскрытие')),
+                        PopupMenuItem(
+                            value: 'hide', child: Text('Автоскрытие')),
                       ],
                     ),
                   ],
@@ -540,7 +555,9 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                             child: KeyedSubtree(
                               key: ValueKey(panelId),
                               child: widget.panels[panelId]?.call(context) ??
-                                  Center(child: Text('Панель недоступна: $panelId')),
+                                  Center(
+                                      child:
+                                          Text('Панель недоступна: $panelId')),
                             ),
                           ),
                         ),
@@ -550,7 +567,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         child: IgnorePointer(
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary.withValues(alpha: .08),
+                              color: theme.colorScheme.primary
+                                  .withValues(alpha: .08),
                             ),
                           ),
                         ),
@@ -610,7 +628,10 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
             decoration: BoxDecoration(
               color: candidates.isEmpty
                   ? Colors.transparent
-                  : Theme.of(context).colorScheme.primary.withValues(alpha: .22),
+                  : Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: .22),
               border: candidates.isEmpty
                   ? null
                   : Border.all(color: Theme.of(context).colorScheme.primary),
@@ -660,9 +681,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(
-                  color: selected
-                      ? theme.colorScheme.primary
-                      : Colors.transparent,
+                  color:
+                      selected ? theme.colorScheme.primary : Colors.transparent,
                   width: 2,
                 ),
                 right: BorderSide(color: theme.colorScheme.outlineVariant),
@@ -679,8 +699,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                       color: selected
                           ? theme.colorScheme.onSurface
                           : theme.colorScheme.onSurfaceVariant,
-                      fontWeight:
-                          selected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -703,4 +722,5 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
         ),
       ),
     );
-  }}
+  }
+}

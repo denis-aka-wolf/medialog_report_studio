@@ -168,8 +168,10 @@ class SqlStudioDatabase extends GeneratedDatabase {
               updated_at INTEGER NOT NULL
             )
           ''');
-          await customStatement('CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)');
-          await customStatement('CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)');
+          await customStatement(
+              'CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)');
+          await customStatement(
+              'CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)');
           await customStatement(
             'CREATE INDEX idx_sql_documents_folder ON sql_documents(folder_id)',
           );
@@ -201,7 +203,8 @@ class SqlStudioDatabase extends GeneratedDatabase {
               error_text TEXT NULL
             )
           ''');
-          await customStatement('CREATE INDEX idx_sql_metadata_snapshots_server ON sql_metadata_snapshots(server_name, database_name)');
+          await customStatement(
+              'CREATE INDEX idx_sql_metadata_snapshots_server ON sql_metadata_snapshots(server_name, database_name)');
           await customStatement('''
             CREATE TABLE sql_metadata_settings (
               key TEXT PRIMARY KEY,
@@ -221,12 +224,14 @@ class SqlStudioDatabase extends GeneratedDatabase {
               metadata_complete INTEGER NOT NULL DEFAULT 0
             )
           ''');
-          await customStatement('CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)');
-          await customStatement('CREATE INDEX idx_sql_metadata_object_details_fresh ON sql_metadata_object_details(server_name, database_name, metadata_complete, synced_at)');
+          await customStatement(
+              'CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)');
+          await customStatement(
+              'CREATE INDEX idx_sql_metadata_object_details_fresh ON sql_metadata_object_details(server_name, database_name, metadata_complete, synced_at)');
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
-          await customStatement('''
+            await customStatement('''
             CREATE TABLE sql_studio_views (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               title TEXT NOT NULL,
@@ -238,7 +243,7 @@ class SqlStudioDatabase extends GeneratedDatabase {
               updated_at INTEGER NOT NULL
             )
           ''');
-          await customStatement('''
+            await customStatement('''
             CREATE TABLE sql_studio_visual_views (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               title TEXT NOT NULL,
@@ -252,8 +257,10 @@ class SqlStudioDatabase extends GeneratedDatabase {
               updated_at INTEGER NOT NULL
             )
           ''');
-          await customStatement('CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)');
-          await customStatement('CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)');
+            await customStatement(
+                'CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)');
+            await customStatement(
+                'CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)');
           }
           if (from < 3) {
             await customStatement('''
@@ -268,7 +275,8 @@ class SqlStudioDatabase extends GeneratedDatabase {
                 error_text TEXT NULL
               )
             ''');
-            await customStatement('CREATE INDEX idx_sql_metadata_snapshots_server ON sql_metadata_snapshots(server_name, database_name)');
+            await customStatement(
+                'CREATE INDEX idx_sql_metadata_snapshots_server ON sql_metadata_snapshots(server_name, database_name)');
             await customStatement('''
               CREATE TABLE sql_metadata_settings (
                 key TEXT PRIMARY KEY,
@@ -289,7 +297,8 @@ class SqlStudioDatabase extends GeneratedDatabase {
                 synced_at INTEGER NOT NULL
               )
             ''');
-            await customStatement('CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)');
+            await customStatement(
+                'CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)');
           }
           if (from < 5) {
             await customStatement(
@@ -308,4 +317,3 @@ class SqlStudioDatabase extends GeneratedDatabase {
         },
       );
 }
-

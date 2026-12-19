@@ -46,7 +46,11 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
 
   Future<void> _reload() async {
     final generation = ++_loadGeneration;
-    if (!_loading && mounted) setState(() { _loading = true; _error = null; });
+    if (!_loading && mounted)
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
     try {
       final results = await Future.wait([
         widget.repository.loadSqlViews(search: _search),
@@ -60,7 +64,10 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       });
     } catch (error) {
       if (!mounted || generation != _loadGeneration) return;
-      setState(() { _error = error.toString(); _loading = false; });
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
     }
   }
 
@@ -73,12 +80,16 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
 
   String _s(Map<String, dynamic> row, String key) => row[key]?.toString() ?? '';
   int _id(Map<String, dynamic> row) => int.tryParse('${row['id']}') ?? 0;
-  bool _favorite(Map<String, dynamic> row) => row['is_favorite'] == 1 || row['is_favorite'] == true;
+  bool _favorite(Map<String, dynamic> row) =>
+      row['is_favorite'] == 1 || row['is_favorite'] == true;
 
   Future<void> _edit({Map<String, dynamic>? row, required bool visual}) async {
-    final title = TextEditingController(text: row == null ? '' : _s(row, 'title'));
-    final description = TextEditingController(text: row == null ? '' : _s(row, 'description'));
-    final category = TextEditingController(text: row == null ? 'Общие' : _s(row, 'category'));
+    final title =
+        TextEditingController(text: row == null ? '' : _s(row, 'title'));
+    final description =
+        TextEditingController(text: row == null ? '' : _s(row, 'description'));
+    final category = TextEditingController(
+        text: row == null ? 'Общие' : _s(row, 'category'));
     final sql = TextEditingController(
       text: row == null
           ? 'SELECT TOP (100) * FROM [dbo].[TableName];'
@@ -97,7 +108,9 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
         builder: (context, refresh) => AlertDialog(
           title: Text(
             row == null
-                ? (visual ? 'Новое визуальное представление' : 'Новое SQL-представление')
+                ? (visual
+                    ? 'Новое визуальное представление'
+                    : 'Новое SQL-представление')
                 : 'Изменить представление',
           ),
           content: SizedBox(
@@ -121,14 +134,19 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
                   if (visual)
                     DropdownButtonFormField<String>(
                       initialValue: type,
-                      decoration: const InputDecoration(labelText: 'Тип визуализации'),
+                      decoration:
+                          const InputDecoration(labelText: 'Тип визуализации'),
                       items: const [
-                        DropdownMenuItem(value: 'table', child: Text('Таблица')),
-                        DropdownMenuItem(value: 'bar', child: Text('Столбчатая диаграмма')),
+                        DropdownMenuItem(
+                            value: 'table', child: Text('Таблица')),
+                        DropdownMenuItem(
+                            value: 'bar', child: Text('Столбчатая диаграмма')),
                         DropdownMenuItem(value: 'line', child: Text('График')),
-                        DropdownMenuItem(value: 'pivot', child: Text('Сводная таблица')),
+                        DropdownMenuItem(
+                            value: 'pivot', child: Text('Сводная таблица')),
                       ],
-                      onChanged: (value) => refresh(() => type = value ?? 'table'),
+                      onChanged: (value) =>
+                          refresh(() => type = value ?? 'table'),
                     ),
                   const SizedBox(height: 8),
                   TextField(
@@ -187,9 +205,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
             id: row == null ? null : _id(row),
             title: title.text.trim(),
             description: description.text.trim(),
-            category: category.text.trim().isEmpty
-                ? 'Общие'
-                : category.text.trim(),
+            category:
+                category.text.trim().isEmpty ? 'Общие' : category.text.trim(),
             visualizationType: type,
             sourceSql: sql.text.trim(),
             configJson: config.text,
@@ -200,9 +217,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
             id: row == null ? null : _id(row),
             title: title.text.trim(),
             description: description.text.trim(),
-            category: category.text.trim().isEmpty
-                ? 'Общие'
-                : category.text.trim(),
+            category:
+                category.text.trim().isEmpty ? 'Общие' : category.text.trim(),
             sqlText: sql.text.trim(),
             favorite: favorite,
           );
@@ -228,11 +244,14 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
     if (!widget.isConnected || _running.contains(id)) return;
     setState(() => _running.add(id));
     try {
-      final result = await widget.service.executePreview(_s(row, 'source_sql'), maxRows: 500);
+      final result = await widget.service
+          .executePreview(_s(row, 'source_sql'), maxRows: 500);
       if (!mounted) return;
       setState(() => _previewRows[id] = result.rows);
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка выполнения: $error')));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Ошибка выполнения: $error')));
     } finally {
       if (mounted) setState(() => _running.remove(id));
     }
@@ -253,10 +272,15 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Удалить представление?'),
-        content: Text('«${_s(row, 'title')}» будет удалено из локального каталога.'),
+        content:
+            Text('«${_s(row, 'title')}» будет удалено из локального каталога.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Удалить')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Отмена')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Удалить')),
         ],
       ),
     );
@@ -270,17 +294,19 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
     }
   }
 
-
   Future<void> _runSqlView(Map<String, dynamic> row) async {
     final id = _id(row);
     if (!widget.isConnected || _running.contains(-id)) return;
     setState(() => _running.add(-id));
     try {
-      final result = await widget.service.executePreview(_s(row, 'sql_text'), maxRows: 500);
+      final result = await widget.service
+          .executePreview(_s(row, 'sql_text'), maxRows: 500);
       if (!mounted) return;
       setState(() => _sqlPreviewRows[id] = result.rows);
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка выполнения: $error')));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Ошибка выполнения: $error')));
     } finally {
       if (mounted) setState(() => _running.remove(-id));
     }
@@ -297,7 +323,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
-        columns: columns.map((column) => DataColumn(label: Text(column))).toList(),
+        columns:
+            columns.map((column) => DataColumn(label: Text(column))).toList(),
         rows: rows.take(100).map((row) {
           return DataRow(
             cells: columns.map((column) {
@@ -533,7 +560,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
-          columns: columns.map((column) => DataColumn(label: Text(column))).toList(),
+          columns:
+              columns.map((column) => DataColumn(label: Text(column))).toList(),
           rows: visibleRows.map((row) {
             return DataRow(
               cells: columns.map((column) {
@@ -548,7 +576,8 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
     }
     final yKey = config['y']?.toString() ?? rows.first.keys.last;
     final xKey = config['x']?.toString() ?? rows.first.keys.first;
-    final numeric = rows.map((row) => double.tryParse('${row[yKey]}') ?? 0).toList();
+    final numeric =
+        rows.map((row) => double.tryParse('${row[yKey]}') ?? 0).toList();
     final maxValue = numeric.fold<double>(0, (a, b) => b > a ? b : a);
     if (type == 'line') {
       return SizedBox(
@@ -717,7 +746,6 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
       ],
     );
   }
-
 }
 
 class _SqlLineChartPainter extends CustomPainter {
@@ -730,14 +758,29 @@ class _SqlLineChartPainter extends CustomPainter {
     if (values.isEmpty) return;
     final maxValue = values.fold<double>(0, (a, b) => b > a ? b : a);
     final minValue = values.fold<double>(values.first, (a, b) => b < a ? b : a);
-    final range = (maxValue - minValue).abs() < 0.000001 ? 1.0 : maxValue - minValue;
-    final line = Paint()..color = color..strokeWidth = 2.2..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
-    final dot = Paint()..color = color..style = PaintingStyle.fill;
+    final range =
+        (maxValue - minValue).abs() < 0.000001 ? 1.0 : maxValue - minValue;
+    final line = Paint()
+      ..color = color
+      ..strokeWidth = 2.2
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    final dot = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
     final path = Path();
     for (var i = 0; i < values.length && i < 100; i++) {
-      final x = values.length <= 1 ? size.width / 2 : size.width * i / (values.length - 1);
-      final y = size.height - 12 - ((values[i] - minValue) / range) * (size.height - 24);
-      if (i == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
+      final x = values.length <= 1
+          ? size.width / 2
+          : size.width * i / (values.length - 1);
+      final y = size.height -
+          12 -
+          ((values[i] - minValue) / range) * (size.height - 24);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
       canvas.drawCircle(Offset(x, y), 3, dot);
     }
     canvas.drawPath(path, line);

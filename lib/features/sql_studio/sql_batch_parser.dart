@@ -25,15 +25,15 @@ class SqlBatchParser {
     for (final line in lines) {
       final canRecognizeDirective =
           state == _LexicalState.normal && blockCommentDepth == 0;
-      final directive = canRecognizeDirective
-          ? _goDirective.firstMatch(line.trim())
-          : null;
+      final directive =
+          canRecognizeDirective ? _goDirective.firstMatch(line.trim()) : null;
 
       if (directive != null) {
         final repeatText = directive.group(1);
         final repeatCount = repeatText == null ? 1 : int.parse(repeatText);
         if (repeatCount < 1) {
-          throw const FormatException('GO repeat count must be greater than zero.');
+          throw const FormatException(
+              'GO repeat count must be greater than zero.');
         }
         final sql = buffer.toString().trim();
         if (sql.isNotEmpty) {

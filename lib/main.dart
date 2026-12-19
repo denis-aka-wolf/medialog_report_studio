@@ -81,7 +81,8 @@ Future<void> main(List<String> args) async {
       FloatingPanelWindowService.decodeArguments(currentWindow.arguments);
   if (floatingArguments != null) {
     final width = (floatingArguments['width'] as num?)?.toDouble() ?? 520;
-    final floatingTitle = floatingArguments['title'] as String? ?? 'Панель SQL Studio';
+    final floatingTitle =
+        floatingArguments['title'] as String? ?? 'Панель SQL Studio';
     final height = (floatingArguments['height'] as num?)?.toDouble() ?? 620;
     windowManager.waitUntilReadyToShow(
       WindowOptions(
@@ -1041,7 +1042,6 @@ class _PlaceholderPage extends StatelessWidget {
   }
 }
 
-
 class _DashboardPage extends StatefulWidget {
   const _DashboardPage({
     required this.onNewQuery,
@@ -1154,7 +1154,8 @@ class _DashboardPageState extends State<_DashboardPage> {
                           height: 124,
                           icon: Icons.code,
                           title: 'Новый SQL-запрос',
-                          description: 'Открыть редактор и начать с чистого листа.',
+                          description:
+                              'Открыть редактор и начать с чистого листа.',
                           onTap: widget.onNewQuery,
                         ),
                         const SizedBox(height: 14),
@@ -1163,7 +1164,8 @@ class _DashboardPageState extends State<_DashboardPage> {
                           height: 124,
                           icon: Icons.account_tree_outlined,
                           title: 'Обозреватель БД',
-                          description: 'Перейти к базам, таблицам и представлениям.',
+                          description:
+                              'Перейти к базам, таблицам и представлениям.',
                           onTap: widget.onOpenExplorer,
                         ),
                       ],
@@ -1188,7 +1190,8 @@ class _DashboardPageState extends State<_DashboardPage> {
                             height: 124,
                             icon: Icons.code,
                             title: 'Новый SQL-запрос',
-                            description: 'Открыть редактор и начать с чистого листа.',
+                            description:
+                                'Открыть редактор и начать с чистого листа.',
                             onTap: widget.onNewQuery,
                           ),
                         ),
@@ -1199,7 +1202,8 @@ class _DashboardPageState extends State<_DashboardPage> {
                             height: 124,
                             icon: Icons.account_tree_outlined,
                             title: 'Обозреватель БД',
-                            description: 'Перейти к базам, таблицам и представлениям.',
+                            description:
+                                'Перейти к базам, таблицам и представлениям.',
                             onTap: widget.onOpenExplorer,
                           ),
                         ),
@@ -1263,30 +1267,35 @@ class _DashboardPageState extends State<_DashboardPage> {
                         color: Colors.transparent,
                         child: Column(
                           children: [
-                            for (var index = 0; index < _recentQueries.length; index++) ...[
+                            for (var index = 0;
+                                index < _recentQueries.length;
+                                index++) ...[
                               if (index > 0)
-                                Divider(height: 1, color: scheme.outlineVariant),
+                                Divider(
+                                    height: 1, color: scheme.outlineVariant),
                               ListTile(
-                              leading: const Icon(Icons.code),
-                              title: Text(
-                                _recentQueries[index].title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                _recentQueries[index].sqlText
-                                    .replaceAll(RegExp(r'\s+'), ' ')
-                                    .trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              trailing: Text(
-                                _formatDate(_recentQueries[index].updatedAt),
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                                leading: const Icon(Icons.code),
+                                title: Text(
+                                  _recentQueries[index].title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                                onTap: () => widget.onOpenQuery(_recentQueries[index]),
+                                subtitle: Text(
+                                  _recentQueries[index]
+                                      .sqlText
+                                      .replaceAll(RegExp(r'\s+'), ' ')
+                                      .trim(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: Text(
+                                  _formatDate(_recentQueries[index].updatedAt),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                onTap: () =>
+                                    widget.onOpenQuery(_recentQueries[index]),
                               ),
                             ],
                           ],
@@ -1376,7 +1385,6 @@ class _DashboardActionCard extends StatelessWidget {
   }
 }
 
-
 class _MetadataCacheSettings extends StatefulWidget {
   const _MetadataCacheSettings();
 
@@ -1441,12 +1449,15 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
     try {
       final repository = await _repository();
       await repository.saveSetting('auto_refresh_enabled', _enabled.toString());
-      await repository.saveSetting('refresh_interval_seconds', seconds.toString());
+      await repository.saveSetting(
+          'refresh_interval_seconds', seconds.toString());
       await repository.saveSetting('cache_mode', _mode);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось сохранить настройки метаданных: $error')),
+          SnackBar(
+              content:
+                  Text('Не удалось сохранить настройки метаданных: $error')),
         );
       }
     }
@@ -1482,7 +1493,8 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                       dense: true,
                       value: _enabled,
                       title: const Text('Автоматически обновлять метаданные'),
-                      subtitle: const Text('Не выполнять синхронизацию чаще заданного интервала'),
+                      subtitle: const Text(
+                          'Не выполнять синхронизацию чаще заданного интервала'),
                       onChanged: (value) {
                         setState(() => _enabled = value ?? false);
                         _save();
@@ -1516,8 +1528,10 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                               border: OutlineInputBorder(),
                             ),
                             items: const [
-                              DropdownMenuItem(value: 'seconds', child: Text('Секунд')),
-                              DropdownMenuItem(value: 'minutes', child: Text('Минут')),
+                              DropdownMenuItem(
+                                  value: 'seconds', child: Text('Секунд')),
+                              DropdownMenuItem(
+                                  value: 'minutes', child: Text('Минут')),
                             ],
                             onChanged: _enabled
                                 ? (value) {
@@ -1539,9 +1553,15 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                               border: OutlineInputBorder(),
                             ),
                             items: const [
-                              DropdownMenuItem(value: 'ram', child: Text('Быстрый кэш (RAM)')),
-                              DropdownMenuItem(value: 'sqlite', child: Text('Локальная SQLite')),
-                              DropdownMenuItem(value: 'direct', child: Text('Напрямую из SQL Server')),
+                              DropdownMenuItem(
+                                  value: 'ram',
+                                  child: Text('Быстрый кэш (RAM)')),
+                              DropdownMenuItem(
+                                  value: 'sqlite',
+                                  child: Text('Локальная SQLite')),
+                              DropdownMenuItem(
+                                  value: 'direct',
+                                  child: Text('Напрямую из SQL Server')),
                             ],
                             onChanged: (value) {
                               if (value == null) return;
@@ -1559,4 +1579,3 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
     );
   }
 }
-

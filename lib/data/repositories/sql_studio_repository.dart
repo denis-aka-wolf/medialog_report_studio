@@ -43,7 +43,8 @@ class SqlStudioRepository {
         ..add(Variable.withString(pattern))
         ..add(Variable.withString(pattern));
     }
-    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
+    final where =
+        conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
     final order = recentlyUpdated
         ? 'updated_at DESC, id DESC'
         : 'title COLLATE NOCASE ASC, updated_at DESC';
@@ -74,7 +75,8 @@ class SqlStudioRepository {
         ..add(Variable.withString(pattern));
     }
     variables.add(Variable.withInt(limit));
-    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
+    final where =
+        conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
     final rows = await database.readSelect(
       'SELECT d.* FROM sql_documents d '
       'LEFT JOIN (SELECT document_id, MAX(started_at) AS last_executed '
@@ -160,18 +162,20 @@ class SqlStudioRepository {
   }
 
   Future<void> renameDocument(int id, String title) async {
-    await _write(() => database.customStatement(
-      'UPDATE sql_documents SET title = ?, updated_at = ? WHERE id = ?',
-      [title, DateTime.now().millisecondsSinceEpoch, id],
-    ),
+    await _write(
+      () => database.customStatement(
+        'UPDATE sql_documents SET title = ?, updated_at = ? WHERE id = ?',
+        [title, DateTime.now().millisecondsSinceEpoch, id],
+      ),
     );
   }
 
   Future<void> moveDocument(int id, int? folderId) async {
-    await _write(() => database.customStatement(
-      'UPDATE sql_documents SET folder_id = ?, updated_at = ? WHERE id = ?',
-      [folderId, DateTime.now().millisecondsSinceEpoch, id],
-    ),
+    await _write(
+      () => database.customStatement(
+        'UPDATE sql_documents SET folder_id = ?, updated_at = ? WHERE id = ?',
+        [folderId, DateTime.now().millisecondsSinceEpoch, id],
+      ),
     );
   }
 
@@ -191,16 +195,17 @@ class SqlStudioRepository {
 
   Future<int> createFolder(String name, {int? parentId}) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    return _write(() => database.customInsert(
-      'INSERT INTO sql_folders(name, parent_id, created_at, updated_at) '
-      'VALUES (?, ?, ?, ?)',
-      variables: [
-        Variable.withString(name),
-        Variable<int>(parentId),
-        Variable.withInt(timestamp),
-        Variable.withInt(timestamp),
-      ],
-    ),
+    return _write(
+      () => database.customInsert(
+        'INSERT INTO sql_folders(name, parent_id, created_at, updated_at) '
+        'VALUES (?, ?, ?, ?)',
+        variables: [
+          Variable.withString(name),
+          Variable<int>(parentId),
+          Variable.withInt(timestamp),
+          Variable.withInt(timestamp),
+        ],
+      ),
     );
   }
 
@@ -212,19 +217,22 @@ class SqlStudioRepository {
   }
 
   Future<void> renameFolder(int id, String name) {
-    return _write(() => database.customStatement(
-      'UPDATE sql_folders SET name = ?, updated_at = ? WHERE id = ?',
-      [name, DateTime.now().millisecondsSinceEpoch, id],
-    ),
+    return _write(
+      () => database.customStatement(
+        'UPDATE sql_folders SET name = ?, updated_at = ? WHERE id = ?',
+        [name, DateTime.now().millisecondsSinceEpoch, id],
+      ),
     );
   }
 
   Future<void> deleteFolder(int id) {
-    return _write(() => database.customStatement('DELETE FROM sql_folders WHERE id = ?', [id]));
+    return _write(() =>
+        database.customStatement('DELETE FROM sql_folders WHERE id = ?', [id]));
   }
 
   Future<void> deleteDocument(int id) async {
-    await _write(() => database.customStatement('DELETE FROM sql_documents WHERE id = ?', [id]));
+    await _write(() => database
+        .customStatement('DELETE FROM sql_documents WHERE id = ?', [id]));
   }
 
   Future<void> saveSession({
@@ -238,7 +246,8 @@ class SqlStudioRepository {
     await saveSetting('workspace.session', jsonEncode(value));
   }
 
-  Future<({List<int> openDocumentIds, int activeDocumentId})?> loadSession() async {
+  Future<({List<int> openDocumentIds, int activeDocumentId})?>
+      loadSession() async {
     final value = await loadSetting('workspace.session');
     if (value == null) return null;
     try {
@@ -254,11 +263,12 @@ class SqlStudioRepository {
   }
 
   Future<void> saveSetting(String key, String value) async {
-    await _write(() => database.customStatement(
-      'INSERT INTO sql_studio_settings(key, value, updated_at) VALUES (?, ?, ?) '
-      'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
-      [key, value, DateTime.now().millisecondsSinceEpoch],
-    ),
+    await _write(
+      () => database.customStatement(
+        'INSERT INTO sql_studio_settings(key, value, updated_at) VALUES (?, ?, ?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+        [key, value, DateTime.now().millisecondsSinceEpoch],
+      ),
     );
   }
 
@@ -282,24 +292,25 @@ class SqlStudioRepository {
     required bool success,
     String? errorText,
   }) async {
-    await _write(() => database.customStatement(
-      'INSERT INTO sql_query_history '
-      '(document_id, title, sql_text, database_name, started_at, duration_ms, '
-      'row_count, was_truncated, success, error_text) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        documentId,
-        title,
-        sqlText,
-        databaseName,
-        startedAt.millisecondsSinceEpoch,
-        durationMs,
-        rowCount,
-        truncated ? 1 : 0,
-        success ? 1 : 0,
-        errorText,
-      ],
-    ),
+    await _write(
+      () => database.customStatement(
+        'INSERT INTO sql_query_history '
+        '(document_id, title, sql_text, database_name, started_at, duration_ms, '
+        'row_count, was_truncated, success, error_text) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          documentId,
+          title,
+          sqlText,
+          databaseName,
+          startedAt.millisecondsSinceEpoch,
+          durationMs,
+          rowCount,
+          truncated ? 1 : 0,
+          success ? 1 : 0,
+          errorText,
+        ],
+      ),
     );
   }
 
@@ -318,7 +329,8 @@ class SqlStudioRepository {
       conditions.add('started_at >= ?');
       variables.add(Variable.withInt(since));
     }
-    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
+    final where =
+        conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
     variables.add(Variable.withInt(limit));
     final rows = await database.readSelect(
       'SELECT * FROM sql_query_history $where ORDER BY started_at DESC LIMIT ?',
@@ -391,7 +403,8 @@ class SqlStudioRepository {
         ..add(Variable.withString(pattern))
         ..add(Variable.withString(pattern));
     }
-    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
+    final where =
+        conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} ';
     final rows = await database.readSelect(
       'SELECT MIN(id) AS id, title, sql_text, MAX(folder_id) AS folder_id, '
       'MAX(created_at) AS created_at, MAX(updated_at) AS updated_at '
@@ -402,10 +415,11 @@ class SqlStudioRepository {
   }
 
   Future<void> removeFavorite(int id) {
-    return _write(() => database.customStatement(
-      'DELETE FROM sql_favorites WHERE id = ?',
-      [id],
-    ),
+    return _write(
+      () => database.customStatement(
+        'DELETE FROM sql_favorites WHERE id = ?',
+        [id],
+      ),
     );
   }
 
@@ -431,56 +445,71 @@ class SqlStudioRepository {
     return rows.map((row) => row.data).toList();
   }
 
-  Future<void> saveLayout(String name, String layoutJson, {bool isDefault = false}) {
-    return _write(() => database.customStatement(
-      'INSERT INTO sql_workspace_layouts(name, layout_json, is_default, updated_at) '
-      'VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET '
-      'layout_json = excluded.layout_json, is_default = excluded.is_default, '
-      'updated_at = excluded.updated_at',
-      [name, layoutJson, isDefault ? 1 : 0, DateTime.now().millisecondsSinceEpoch],
-    ),
+  Future<void> saveLayout(String name, String layoutJson,
+      {bool isDefault = false}) {
+    return _write(
+      () => database.customStatement(
+        'INSERT INTO sql_workspace_layouts(name, layout_json, is_default, updated_at) '
+        'VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET '
+        'layout_json = excluded.layout_json, is_default = excluded.is_default, '
+        'updated_at = excluded.updated_at',
+        [
+          name,
+          layoutJson,
+          isDefault ? 1 : 0,
+          DateTime.now().millisecondsSinceEpoch
+        ],
+      ),
     );
   }
-
 
   Future<List<Map<String, dynamic>>> loadSqlViews({String? search}) async {
     final q = search?.trim() ?? '';
     final rows = await database.readSelect(
       'SELECT * FROM sql_studio_views WHERE ? = \'\' OR title LIKE ? OR description LIKE ? OR category LIKE ? OR sql_text LIKE ? '
       'ORDER BY is_favorite DESC, category COLLATE NOCASE, title COLLATE NOCASE',
-      variables: [Variable.withString(q), ...List.filled(4, Variable.withString('%$q%'))],
+      variables: [
+        Variable.withString(q),
+        ...List.filled(4, Variable.withString('%$q%'))
+      ],
     );
     return rows.map((row) => row.data).toList();
   }
 
   Future<void> saveSqlView({
-    int? id, required String title, required String description,
-    required String category, required String sqlText, bool favorite = false,
+    int? id,
+    required String title,
+    required String description,
+    required String category,
+    required String sqlText,
+    bool favorite = false,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (id == null) {
-      await _write(() => database.customStatement(
-        'INSERT INTO sql_studio_views(title, description, category, sql_text, is_favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [title, description, category, sqlText, favorite ? 1 : 0, now, now],
-      ),
+      await _write(
+        () => database.customStatement(
+          'INSERT INTO sql_studio_views(title, description, category, sql_text, is_favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [title, description, category, sqlText, favorite ? 1 : 0, now, now],
+        ),
       );
     } else {
-      await _write(() => database.customStatement(
-        'UPDATE sql_studio_views SET title = ?, description = ?, category = ?, sql_text = ?, is_favorite = ?, updated_at = ? WHERE id = ?',
-        [title, description, category, sqlText, favorite ? 1 : 0, now, id],
-      ),
+      await _write(
+        () => database.customStatement(
+          'UPDATE sql_studio_views SET title = ?, description = ?, category = ?, sql_text = ?, is_favorite = ?, updated_at = ? WHERE id = ?',
+          [title, description, category, sqlText, favorite ? 1 : 0, now, id],
+        ),
       );
     }
   }
 
-  Future<void> deleteSqlView(int id) =>
-      _write(() => database.customStatement('DELETE FROM sql_studio_views WHERE id = ?', [id]));
+  Future<void> deleteSqlView(int id) => _write(() => database
+      .customStatement('DELETE FROM sql_studio_views WHERE id = ?', [id]));
 
-  Future<void> toggleSqlViewFavorite(int id, bool favorite) =>
-      _write(() => database.customStatement(
-        'UPDATE sql_studio_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
-        [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id],
-      ),
+  Future<void> toggleSqlViewFavorite(int id, bool favorite) => _write(
+        () => database.customStatement(
+          'UPDATE sql_studio_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
+          [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id],
+        ),
       );
 
   Future<List<Map<String, dynamic>>> loadVisualViews({String? search}) async {
@@ -488,41 +517,70 @@ class SqlStudioRepository {
     final rows = await database.readSelect(
       'SELECT * FROM sql_studio_visual_views WHERE ? = \'\' OR title LIKE ? OR description LIKE ? OR category LIKE ? OR source_sql LIKE ? '
       'ORDER BY is_favorite DESC, category COLLATE NOCASE, title COLLATE NOCASE',
-      variables: [Variable.withString(q), ...List.filled(4, Variable.withString('%$q%'))],
+      variables: [
+        Variable.withString(q),
+        ...List.filled(4, Variable.withString('%$q%'))
+      ],
     );
     return rows.map((row) => row.data).toList();
   }
 
   Future<void> saveVisualView({
-    int? id, required String title, required String description,
-    required String category, required String visualizationType,
-    required String sourceSql, required String configJson, bool favorite = false,
+    int? id,
+    required String title,
+    required String description,
+    required String category,
+    required String visualizationType,
+    required String sourceSql,
+    required String configJson,
+    bool favorite = false,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (id == null) {
-      await _write(() => database.customStatement(
-        'INSERT INTO sql_studio_visual_views(title, description, category, visualization_type, source_sql, config_json, is_favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [title, description, category, visualizationType, sourceSql, configJson, favorite ? 1 : 0, now, now],
-      ),
+      await _write(
+        () => database.customStatement(
+          'INSERT INTO sql_studio_visual_views(title, description, category, visualization_type, source_sql, config_json, is_favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            title,
+            description,
+            category,
+            visualizationType,
+            sourceSql,
+            configJson,
+            favorite ? 1 : 0,
+            now,
+            now
+          ],
+        ),
       );
     } else {
-      await _write(() => database.customStatement(
-        'UPDATE sql_studio_visual_views SET title = ?, description = ?, category = ?, visualization_type = ?, source_sql = ?, config_json = ?, is_favorite = ?, updated_at = ? WHERE id = ?',
-        [title, description, category, visualizationType, sourceSql, configJson, favorite ? 1 : 0, now, id],
-      ),
+      await _write(
+        () => database.customStatement(
+          'UPDATE sql_studio_visual_views SET title = ?, description = ?, category = ?, visualization_type = ?, source_sql = ?, config_json = ?, is_favorite = ?, updated_at = ? WHERE id = ?',
+          [
+            title,
+            description,
+            category,
+            visualizationType,
+            sourceSql,
+            configJson,
+            favorite ? 1 : 0,
+            now,
+            id
+          ],
+        ),
       );
     }
   }
 
   Future<void> deleteVisualView(int id) => _write(
-    () => database.customStatement(
-      'DELETE FROM sql_studio_visual_views WHERE id = ?',
-      [id],
-    ),
-  );
+        () => database.customStatement(
+          'DELETE FROM sql_studio_visual_views WHERE id = ?',
+          [id],
+        ),
+      );
 
-  Future<void> toggleVisualViewFavorite(int id, bool favorite) =>
-      _write(
+  Future<void> toggleVisualViewFavorite(int id, bool favorite) => _write(
         () => database.customStatement(
           'UPDATE sql_studio_visual_views SET is_favorite = ?, updated_at = ? WHERE id = ?',
           [favorite ? 1 : 0, DateTime.now().millisecondsSinceEpoch, id],
@@ -530,8 +588,10 @@ class SqlStudioRepository {
       );
 
   SqlStudioDocument _documentFromRow(QueryRow row) {
-    final createdAt = DateTime.fromMillisecondsSinceEpoch(row.read<int>('created_at'));
-    final updatedAt = DateTime.fromMillisecondsSinceEpoch(row.read<int>('updated_at'));
+    final createdAt =
+        DateTime.fromMillisecondsSinceEpoch(row.read<int>('created_at'));
+    final updatedAt =
+        DateTime.fromMillisecondsSinceEpoch(row.read<int>('updated_at'));
     return SqlStudioDocument(
       id: row.read<int>('id'),
       title: row.read<String>('title'),
@@ -543,5 +603,4 @@ class SqlStudioRepository {
       updatedAt: updatedAt,
     );
   }
-
 }

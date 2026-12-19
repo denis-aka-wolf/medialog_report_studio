@@ -42,7 +42,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   String _detailSearch = '';
   List<Map<String, dynamic>> _databases = [];
   List<Map<String, dynamic>> _objects = [];
-  Map<String, Map<String, List<Map<String, dynamic>>>> _objectCategoriesBySchema = {};
+  Map<String, Map<String, List<Map<String, dynamic>>>>
+      _objectCategoriesBySchema = {};
   List<Map<String, dynamic>> _columns = [];
   List<Map<String, dynamic>> _indexes = [];
   List<Map<String, dynamic>> _constraints = [];
@@ -57,7 +58,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   bool _skipNextDatabaseChangeReload = false;
   Timer? _metadataRefreshTimer;
   final Map<String, SqlMetadataSnapshot> _ramMetadata = {};
-  final Map<String, ({Map<String, dynamic> details, DateTime syncedAt})> _ramObjectDetails = {};
+  final Map<String, ({Map<String, dynamic> details, DateTime syncedAt})>
+      _ramObjectDetails = {};
   String _metadataMode = 'ram';
   bool _autoMetadataRefresh = true;
   int _metadataIntervalSeconds = 300;
@@ -92,13 +94,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   @override
   void initState() {
     super.initState();
-    SqlServerMetadataRepository.settingsVersion.addListener(_onMetadataSettingsChanged);
+    SqlServerMetadataRepository.settingsVersion
+        .addListener(_onMetadataSettingsChanged);
     _initializeMetadata();
   }
 
   @override
   void dispose() {
-    SqlServerMetadataRepository.settingsVersion.removeListener(_onMetadataSettingsChanged);
+    SqlServerMetadataRepository.settingsVersion
+        .removeListener(_onMetadataSettingsChanged);
     _metadataRefreshTimer?.cancel();
     super.dispose();
   }
@@ -118,7 +122,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   void _onMetadataSettingsChanged() {
     _loadMetadataSettings().then((_) {
-      if (mounted && widget.isConnected && widget.isActive) _reload(force: true);
+      if (mounted && widget.isConnected && widget.isActive)
+        _reload(force: true);
     });
   }
 
@@ -168,9 +173,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final skipLocalDatabaseReload =
         databaseRequestChanged && _skipNextDatabaseChangeReload;
     if (databaseRequestChanged) _skipNextDatabaseChangeReload = false;
-    if (widget.isConnected && widget.isActive &&
-        (!oldWidget.isConnected || !oldWidget.isActive ||
-         (databaseRequestChanged && !skipLocalDatabaseReload))) {
+    if (widget.isConnected &&
+        widget.isActive &&
+        (!oldWidget.isConnected ||
+            !oldWidget.isActive ||
+            (databaseRequestChanged && !skipLocalDatabaseReload))) {
       _reload();
     }
     if (!widget.isConnected && oldWidget.isConnected) {
@@ -238,7 +245,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _reload({bool force = false}) async {
-    if (!widget.isConnected || !widget.isActive || _loading || _metadataRefreshing) return;
+    if (!widget.isConnected ||
+        !widget.isActive ||
+        _loading ||
+        _metadataRefreshing) return;
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
     SqlServerMetadataRepository? repository;
@@ -246,20 +256,28 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     try {
       final db = await SqlStudioDatabase.instance;
       repository = SqlServerMetadataRepository(db);
-      if (_metadataMode != 'direct' && server.isNotEmpty && databaseName.isNotEmpty) {
-        final key = '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}';
+      if (_metadataMode != 'direct' &&
+          server.isNotEmpty &&
+          databaseName.isNotEmpty) {
+        final key =
+            '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}';
         cached = _metadataMode == 'ram' ? _ramMetadata[key] : null;
-        cached ??= await repository.loadSnapshot(serverName: server, databaseName: databaseName);
-        if (cached != null && _metadataMode == 'ram') _ramMetadata[key] = cached;
+        cached ??= await repository.loadSnapshot(
+            serverName: server, databaseName: databaseName);
+        if (cached != null && _metadataMode == 'ram')
+          _ramMetadata[key] = cached;
       }
     } catch (_) {
       // A cache read failure must not prevent a direct SQL Server refresh.
     }
 
-    final cacheHasObjectIds = cached == null || cached.objects.isEmpty ||
+    final cacheHasObjectIds = cached == null ||
+        cached.objects.isEmpty ||
         cached.objects.every((row) => _str(row, 'object_id').isNotEmpty);
-    final cacheIsFresh = cached != null && cacheHasObjectIds &&
-        DateTime.now().difference(cached.syncedAt).inSeconds < _metadataIntervalSeconds;
+    final cacheIsFresh = cached != null &&
+        cacheHasObjectIds &&
+        DateTime.now().difference(cached.syncedAt).inSeconds <
+            _metadataIntervalSeconds;
     if (cached != null && _metadataMode != 'direct') {
       if (mounted) {
         setState(() {
@@ -273,7 +291,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           _loading = false;
         });
       }
-      if (!force && cacheHasObjectIds && (!_autoMetadataRefresh || cacheIsFresh)) {
+      if (!force &&
+          cacheHasObjectIds &&
+          (!_autoMetadataRefresh || cacheIsFresh)) {
         if (cacheHasObjectIds && _metadataMode != 'direct') {
           unawaited(_hydrateMissingObjectMetadata());
         }
@@ -291,8 +311,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     try {
       final overview = await widget.service.getExplorerOverview();
       final objects = await widget.service.getDatabaseObjects();
-      final currentServer = overview.isEmpty ? server : _str(overview.first, 'server_name');
-      final currentDatabase = overview.isEmpty ? databaseName : _str(overview.first, 'database_name');
+      final currentServer =
+          overview.isEmpty ? server : _str(overview.first, 'server_name');
+      final currentDatabase = overview.isEmpty
+          ? databaseName
+          : _str(overview.first, 'database_name');
       final snapshot = SqlMetadataSnapshot(
         serverName: currentServer,
         databaseName: currentDatabase,
@@ -316,7 +339,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _lastMetadataSync = snapshot.syncedAt;
         _clearSelection();
       });
-      if (_metadataMode != 'direct') unawaited(_hydrateMissingObjectMetadata(force: force));
+      if (_metadataMode != 'direct')
+        unawaited(_hydrateMissingObjectMetadata(force: force));
     } catch (error) {
       if (repository != null && server.isNotEmpty && databaseName.isNotEmpty) {
         try {
@@ -328,9 +352,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         } catch (_) {}
       }
       if (mounted) {
-        setState(() => _error = cached == null
-            ? error.toString()
-            : 'Не удалось обновить метаданные. Показана последняя сохранённая копия. $error',);
+        setState(
+          () => _error = cached == null
+              ? error.toString()
+              : 'Не удалось обновить метаданные. Показана последняя сохранённая копия. $error',
+        );
       }
     } finally {
       if (mounted) {
@@ -390,11 +416,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   Future<void> _hydrateMissingObjectMetadata({bool force = false}) async {
     if (_metadataHydrationRunning) {
       _metadataHydrationRequested = true;
-      _metadataHydrationForceRequested = _metadataHydrationForceRequested || force;
+      _metadataHydrationForceRequested =
+          _metadataHydrationForceRequested || force;
       return;
     }
-    if (_metadataMode == 'direct' || !widget.isConnected ||
-        !widget.isActive || _objects.isEmpty) return;
+    if (_metadataMode == 'direct' ||
+        !widget.isConnected ||
+        !widget.isActive ||
+        _objects.isEmpty) return;
     final serverName = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
     if (serverName.isEmpty || databaseName.isEmpty) return;
@@ -405,7 +434,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final newerThan = force
           ? DateTime.now().add(const Duration(days: 1))
           : _autoMetadataRefresh
-              ? DateTime.now().subtract(Duration(seconds: _metadataIntervalSeconds))
+              ? DateTime.now()
+                  .subtract(Duration(seconds: _metadataIntervalSeconds))
               : DateTime.fromMillisecondsSinceEpoch(0);
       final cachedKeys = await repository.loadCachedObjectKeys(
         serverName: serverName,
@@ -422,22 +452,27 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         }
       }
       for (var offset = 0; offset < missingIds.length; offset += 30) {
-        if (!mounted || !widget.isConnected || !widget.isActive ||
+        if (!mounted ||
+            !widget.isConnected ||
+            !widget.isActive ||
             widget.service.activeDatabaseName != databaseName) return;
         while (_metadataHydrationPauseUntil != null &&
             DateTime.now().isBefore(_metadataHydrationPauseUntil!)) {
           await Future<void>.delayed(const Duration(milliseconds: 250));
-          if (!mounted || widget.service.activeDatabaseName != databaseName) return;
+          if (!mounted || widget.service.activeDatabaseName != databaseName)
+            return;
         }
         final batch = missingIds.skip(offset).take(30).toList();
-        final metadataRows = await widget.service.getObjectMetadataBatch(objectIds: batch);
+        final metadataRows =
+            await widget.service.getObjectMetadataBatch(objectIds: batch);
         await repository.saveObjectDetailsBatch(
           serverName: serverName,
           databaseName: databaseName,
           rows: metadataRows,
         );
         for (final row in metadataRows) {
-          final key = '${serverName.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${_str(row, 'schema_name').toLowerCase()}::${_str(row, 'object_name').toLowerCase()}';
+          final key =
+              '${serverName.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${_str(row, 'schema_name').toLowerCase()}::${_str(row, 'object_name').toLowerCase()}';
           _ramObjectDetails.remove(key);
         }
         await Future<void>.delayed(const Duration(milliseconds: 120));
@@ -464,7 +499,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Future<void> _selectObject(Map<String, dynamic> row) async {
     _activeObjectHydration = null;
-    _metadataHydrationPauseUntil = DateTime.now().add(const Duration(seconds: 5));
+    _metadataHydrationPauseUntil =
+        DateTime.now().add(const Duration(seconds: 5));
     final schema = _str(row, 'schema_name');
     final name = _str(row, 'object_name');
     final type = _str(row, 'object_type_desc');
@@ -500,7 +536,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
-      if (_metadataMode == 'direct' || server.isEmpty || databaseName.isEmpty) {
+    if (_metadataMode == 'direct' || server.isEmpty || databaseName.isEmpty) {
       _activeObjectHydration = _refreshObjectCoreDetails(schema, name, type);
       unawaited(_activeObjectHydration);
       return;
@@ -509,13 +545,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     try {
       final db = await SqlStudioDatabase.instance;
       final repository = SqlServerMetadataRepository(db);
-      final ramKey = '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${schema.toLowerCase()}::${name.toLowerCase()}';
-      final cached = _ramObjectDetails[ramKey] ?? await repository.loadObjectDetails(
-        serverName: server,
-        databaseName: databaseName,
-        schemaName: schema,
-        objectName: name,
-      );
+      final ramKey =
+          '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${schema.toLowerCase()}::${name.toLowerCase()}';
+      final cached = _ramObjectDetails[ramKey] ??
+          await repository.loadObjectDetails(
+            serverName: server,
+            databaseName: databaseName,
+            schemaName: schema,
+            objectName: name,
+          );
       if (cached != null) _rememberObjectDetails(ramKey, cached);
       if (!mounted || _object != name || _schema != schema) return;
       final details = cached?.details ?? <String, dynamic>{};
@@ -542,14 +580,16 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             'Параметры последовательности': 'sequence',
           }.entries) {
             if (details[entry.value] is List) {
-              _objectAuxiliary[entry.key] = _rowsFromDetails(details, entry.value);
+              _objectAuxiliary[entry.key] =
+                  _rowsFromDetails(details, entry.value);
             }
           }
           if (details['sql'] is List) {
             final sqlRows = _rowsFromDetails(details, 'sql');
             if (sqlRows.isNotEmpty) {
               _objectAuxiliary['SQL'] = sqlRows;
-              _definition = sqlRows.first['definition']?.toString() ?? _definition;
+              _definition =
+                  sqlRows.first['definition']?.toString() ?? _definition;
             }
           }
           _extendedDetailsLoaded = details.containsKey('indexes') &&
@@ -559,19 +599,30 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         });
       }
       const requiredKeys = [
-        'columns', 'indexes', 'constraints', 'foreignKeys', 'permissions',
-        'parameters', 'triggers', 'dependencies', 'events', 'properties',
+        'columns',
+        'indexes',
+        'constraints',
+        'foreignKeys',
+        'permissions',
+        'parameters',
+        'triggers',
+        'dependencies',
+        'events',
+        'properties',
       ];
       final hasCompleteDetails = requiredKeys.every(details.containsKey);
       final isFresh = cached != null &&
-          DateTime.now().difference(cached.syncedAt).inSeconds < _metadataIntervalSeconds;
+          DateTime.now().difference(cached.syncedAt).inSeconds <
+              _metadataIntervalSeconds;
       final objectId = int.tryParse(_str(row, 'object_id'));
       if (!hasCompleteDetails || (!isFresh && _autoMetadataRefresh)) {
         if (objectId != null) {
-          _activeObjectHydration = _refreshSingleObjectMetadata(objectId, schema, name);
+          _activeObjectHydration =
+              _refreshSingleObjectMetadata(objectId, schema, name);
           unawaited(_activeObjectHydration);
         } else {
-          _activeObjectHydration = _refreshObjectCoreDetails(schema, name, type);
+          _activeObjectHydration =
+              _refreshObjectCoreDetails(schema, name, type);
           unawaited(_activeObjectHydration);
         }
       }
@@ -581,37 +632,47 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
-  Future<void> _refreshObjectCoreDetails(String schema, String name, String type) async {
+  Future<void> _refreshObjectCoreDetails(
+      String schema, String name, String type) async {
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
     try {
       final columns = _isTabularType(type)
           ? await widget.service.getColumns(schema: schema, table: name)
           : <Map<String, dynamic>>[];
-      final properties = await widget.service.getObjectProperties(schema: schema, objectName: name);
+      final properties = await widget.service
+          .getObjectProperties(schema: schema, objectName: name);
       if (!mounted || _object != name || _schema != schema) return;
       setState(() {
         _columns = columns;
         _objectAuxiliary['properties'] = properties;
       });
-      if (_metadataMode != 'direct' && server.isNotEmpty && databaseName.isNotEmpty) {
+      if (_metadataMode != 'direct' &&
+          server.isNotEmpty &&
+          databaseName.isNotEmpty) {
         final db = await SqlStudioDatabase.instance;
         final repository = SqlServerMetadataRepository(db);
         final existing = await repository.loadObjectDetails(
-          serverName: server, databaseName: databaseName,
-          schemaName: schema, objectName: name,
+          serverName: server,
+          databaseName: databaseName,
+          schemaName: schema,
+          objectName: name,
         );
         final merged = Map<String, dynamic>.from(existing?.details ?? {});
         merged['columns'] = columns;
         merged['properties'] = properties;
         await repository.saveObjectDetails(
-          serverName: server, databaseName: databaseName,
-          schemaName: schema, objectName: name, details: merged,
+          serverName: server,
+          databaseName: databaseName,
+          schemaName: schema,
+          objectName: name,
+          details: merged,
         );
       }
     } catch (error) {
       if (mounted && _object == name && _schema == schema) {
-        setState(() => _error = 'Не удалось обновить метаданные объекта: $error');
+        setState(
+            () => _error = 'Не удалось обновить метаданные объекта: $error');
       }
     }
   }
@@ -627,11 +688,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
-  Future<void> _refreshSingleObjectMetadata(int objectId, String schema, String name) async {
+  Future<void> _refreshSingleObjectMetadata(
+      int objectId, String schema, String name) async {
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
     try {
-      final rows = await widget.service.getObjectMetadataBatch(objectIds: [objectId]);
+      final rows =
+          await widget.service.getObjectMetadataBatch(objectIds: [objectId]);
       if (rows.isEmpty) return;
       final db = await SqlStudioDatabase.instance;
       final repository = SqlServerMetadataRepository(db);
@@ -646,8 +709,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         schemaName: schema,
         objectName: name,
       );
-      if (!mounted || _object != name || _schema != schema || cached == null) return;
-      final ramKey = '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${schema.toLowerCase()}::${name.toLowerCase()}';
+      if (!mounted || _object != name || _schema != schema || cached == null)
+        return;
+      final ramKey =
+          '${server.trim().toLowerCase()}::${databaseName.trim().toLowerCase()}::${schema.toLowerCase()}::${name.toLowerCase()}';
       _rememberObjectDetails(ramKey, cached);
       final details = cached.details;
       setState(() {
@@ -672,28 +737,33 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           'Параметры последовательности': 'sequence',
         }.entries) {
           if (details[entry.value] is List) {
-            _objectAuxiliary[entry.key] = _rowsFromDetails(details, entry.value);
+            _objectAuxiliary[entry.key] =
+                _rowsFromDetails(details, entry.value);
           }
         }
         if (details['sql'] is List) {
           final sqlRows = _rowsFromDetails(details, 'sql');
           if (sqlRows.isNotEmpty) {
             _objectAuxiliary['SQL'] = sqlRows;
-            _definition = sqlRows.first['definition']?.toString() ?? _definition;
+            _definition =
+                sqlRows.first['definition']?.toString() ?? _definition;
           }
         }
         _extendedDetailsLoaded = true;
       });
     } catch (error) {
       if (mounted && _object == name && _schema == schema) {
-        setState(() => _error = 'Не удалось обновить локальные метаданные объекта: $error');
+        setState(() => _error =
+            'Не удалось обновить локальные метаданные объекта: $error');
       }
     }
   }
 
   Future<void> _loadObjectTab(String tab) async {
-    _metadataHydrationPauseUntil = DateTime.now().add(const Duration(seconds: 5));
-    if (_schema == null || _object == null ||
+    _metadataHydrationPauseUntil =
+        DateTime.now().add(const Duration(seconds: 5));
+    if (_schema == null ||
+        _object == null ||
         _objectAuxiliary.containsKey(tab) ||
         _auxiliaryLoadingTabs.contains(tab)) {
       return;
@@ -704,7 +774,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (pendingHydration != null) {
       setState(() => _auxiliaryLoadingTabs.add(tab));
       await pendingHydration;
-      if (!mounted || _schema != requestedSchema || _object != requestedObject) return;
+      if (!mounted || _schema != requestedSchema || _object != requestedObject)
+        return;
       if (_objectAuxiliary.containsKey(tab)) {
         setState(() => _auxiliaryLoadingTabs.remove(tab));
         return;
@@ -725,10 +796,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           await _loadExtendedDetails();
           return;
         case 'Назначение':
-          rows = await widget.service.getSynonymDetails(schema: schema, objectName: objectName);
+          rows = await widget.service
+              .getSynonymDetails(schema: schema, objectName: objectName);
           break;
         case 'Параметры последовательности':
-          rows = await widget.service.getSequenceDetails(schema: schema, objectName: objectName);
+          rows = await widget.service
+              .getSequenceDetails(schema: schema, objectName: objectName);
           break;
         case 'Зависимости':
           rows = await widget.service.getDependencies(
@@ -737,7 +810,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           );
           break;
         case 'События':
-          rows = await widget.service.getTriggerEvents(schema: schema, triggerName: objectName);
+          rows = await widget.service
+              .getTriggerEvents(schema: schema, triggerName: objectName);
           break;
         case 'Триггеры':
           rows = await widget.service.getObjectTriggers(
@@ -770,22 +844,32 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           rows = List<Map<String, dynamic>>.from(result['rows'] as List);
           _dataTotalRows = result['total'] as int? ?? 0;
           final dataColumns = result['columns'] as List? ?? [];
-          _dataSortColumn ??= dataColumns.isEmpty ? null : dataColumns.first.toString();
+          _dataSortColumn ??=
+              dataColumns.isEmpty ? null : dataColumns.first.toString();
           break;
         case 'SQL':
           if (objectType == 'SYNONYM') {
             final details = _objectAuxiliary['Назначение'] ??
                 await widget.service.getSynonymDetails(
-                  schema: schema, objectName: objectName,
+                  schema: schema,
+                  objectName: objectName,
                 );
-            final base = details.isEmpty ? '' : _str(details.first, 'base_object_name');
-            final target = '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
-            final definition = base.isEmpty ? null : 'CREATE SYNONYM $target FOR $base;';
-            rows = definition == null ? [] : [{'definition': definition}];
+            final base =
+                details.isEmpty ? '' : _str(details.first, 'base_object_name');
+            final target =
+                '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
+            final definition =
+                base.isEmpty ? null : 'CREATE SYNONYM $target FOR $base;';
+            rows = definition == null
+                ? []
+                : [
+                    {'definition': definition}
+                  ];
           } else if (objectType == 'SEQUENCE_OBJECT') {
             final details = _objectAuxiliary['Параметры последовательности'] ??
                 await widget.service.getSequenceDetails(
-                  schema: schema, objectName: objectName,
+                  schema: schema,
+                  objectName: objectName,
                 );
             if (details.isEmpty) {
               rows = [];
@@ -796,18 +880,29 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               final increment = _str(sequence, 'increment');
               final minimum = _str(sequence, 'minimum_value');
               final maximum = _str(sequence, 'maximum_value');
-              final cycling = _str(sequence, 'is_cycling') == '1' || _str(sequence, 'is_cycling').toLowerCase() == 'true';
-              final cached = _str(sequence, 'is_cached') == '1' || _str(sequence, 'is_cached').toLowerCase() == 'true';
+              final cycling = _str(sequence, 'is_cycling') == '1' ||
+                  _str(sequence, 'is_cycling').toLowerCase() == 'true';
+              final cached = _str(sequence, 'is_cached') == '1' ||
+                  _str(sequence, 'is_cached').toLowerCase() == 'true';
               final cacheSize = _str(sequence, 'cache_size');
-              final target = '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
-              final definition = 'CREATE SEQUENCE $target AS $dataType START WITH $start INCREMENT BY $increment MINVALUE $minimum MAXVALUE $maximum ${cycling ? 'CYCLE' : 'NO CYCLE'} ${cached ? 'CACHE ${cacheSize.isEmpty ? '1' : cacheSize}' : 'NO CACHE'};';
-              rows = [{'definition': definition}];
+              final target =
+                  '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
+              final definition =
+                  'CREATE SEQUENCE $target AS $dataType START WITH $start INCREMENT BY $increment MINVALUE $minimum MAXVALUE $maximum ${cycling ? 'CYCLE' : 'NO CYCLE'} ${cached ? 'CACHE ${cacheSize.isEmpty ? '1' : cacheSize}' : 'NO CACHE'};';
+              rows = [
+                {'definition': definition}
+              ];
             }
           } else {
             final definition = await widget.service.getObjectDefinition(
-              schema: schema, objectName: objectName,
+              schema: schema,
+              objectName: objectName,
             );
-            rows = definition == null ? [] : [{'definition': definition}];
+            rows = definition == null
+                ? []
+                : [
+                    {'definition': definition}
+                  ];
           }
           break;
         default:
@@ -816,7 +911,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (!mounted || _schema != schema || _object != objectName) return;
       setState(() {
         _objectAuxiliary[tab] = rows;
-        if (tab == 'SQL') _definition = rows.isEmpty ? null : rows.first['definition']?.toString();
+        if (tab == 'SQL')
+          _definition =
+              rows.isEmpty ? null : rows.first['definition']?.toString();
       });
       if (_metadataMode != 'direct' && tab != 'Данные') {
         try {
@@ -865,10 +962,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _loadCatalogExtras({required bool principals}) async {
-    if (principals ? (_catalogPrincipalsLoaded || _catalogPrincipalsLoading) : (_catalogTypesLoaded || _catalogTypesLoading)) return;
+    if (principals
+        ? (_catalogPrincipalsLoaded || _catalogPrincipalsLoading)
+        : (_catalogTypesLoaded || _catalogTypesLoading)) return;
     final databaseName = widget.service.activeDatabaseName;
     final serverName = widget.service.serverName;
-    if (_metadataMode != 'direct' && serverName.isNotEmpty && databaseName.isNotEmpty) {
+    if (_metadataMode != 'direct' &&
+        serverName.isNotEmpty &&
+        databaseName.isNotEmpty) {
       try {
         final db = await SqlStudioDatabase.instance;
         final repository = SqlServerMetadataRepository(db);
@@ -878,27 +979,36 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           schemaName: '__catalog',
           objectName: principals ? 'principals' : 'user-defined-types',
         );
-        if (!mounted || widget.service.activeDatabaseName != databaseName) return;
+        if (!mounted || widget.service.activeDatabaseName != databaseName)
+          return;
         final rows = cached?.details['rows'];
         if (rows is List) {
           setState(() {
             if (principals) {
-              _databasePrincipals = rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+              _databasePrincipals = rows
+                  .map((row) => Map<String, dynamic>.from(row as Map))
+                  .toList();
               _catalogPrincipalsLoaded = true;
             } else {
-              _userDefinedTypes = rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+              _userDefinedTypes = rows
+                  .map((row) => Map<String, dynamic>.from(row as Map))
+                  .toList();
               _catalogTypesLoaded = true;
             }
           });
         }
         final fresh = cached != null &&
-            DateTime.now().difference(cached.syncedAt).inSeconds < _metadataIntervalSeconds;
+            DateTime.now().difference(cached.syncedAt).inSeconds <
+                _metadataIntervalSeconds;
         if (rows is List && (fresh || !_autoMetadataRefresh)) return;
       } catch (_) {
         // Continue with the last in-memory data or a background server refresh.
       }
     }
-    unawaited(_refreshCatalogExtras(principals: principals, serverName: serverName, databaseName: databaseName));
+    unawaited(_refreshCatalogExtras(
+        principals: principals,
+        serverName: serverName,
+        databaseName: databaseName));
   }
 
   Future<void> _refreshCatalogExtras({
@@ -910,8 +1020,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (!mounted || !widget.isConnected || databaseName.isEmpty) return;
     setState(() {
       _catalogExtrasLoading = true;
-      if (principals) _catalogPrincipalsLoading = true;
-      else _catalogTypesLoading = true;
+      if (principals)
+        _catalogPrincipalsLoading = true;
+      else
+        _catalogTypesLoading = true;
     });
     try {
       final rows = principals
@@ -947,16 +1059,21 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         );
       }
     } finally {
-      if (mounted) setState(() {
-        if (principals) _catalogPrincipalsLoading = false;
-        else _catalogTypesLoading = false;
-        _catalogExtrasLoading = _catalogPrincipalsLoading || _catalogTypesLoading;
-      });
+      if (mounted)
+        setState(() {
+          if (principals)
+            _catalogPrincipalsLoading = false;
+          else
+            _catalogTypesLoading = false;
+          _catalogExtrasLoading =
+              _catalogPrincipalsLoading || _catalogTypesLoading;
+        });
     }
   }
 
   Future<void> _reloadDataPage({int? pageIndex, String? filter}) async {
-    _metadataHydrationPauseUntil = DateTime.now().add(const Duration(seconds: 5));
+    _metadataHydrationPauseUntil =
+        DateTime.now().add(const Duration(seconds: 5));
     if (_schema == null || _object == null || _dataPageLoading) return;
     final schema = _schema!;
     final objectName = _object!;
@@ -967,32 +1084,47 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     });
     try {
       final result = await widget.service.getObjectDataPage(
-        schema: schema, objectName: objectName, pageIndex: _dataPageIndex,
-        pageSize: _dataPageSize, filter: _dataFilter, sortColumn: _dataSortColumn,
+        schema: schema,
+        objectName: objectName,
+        pageIndex: _dataPageIndex,
+        pageSize: _dataPageSize,
+        filter: _dataFilter,
+        sortColumn: _dataSortColumn,
         descending: _dataSortDescending,
       );
       if (!mounted || _schema != schema || _object != objectName) return;
       setState(() {
-        _objectAuxiliary['Данные'] = List<Map<String, dynamic>>.from(result['rows'] as List);
+        _objectAuxiliary['Данные'] =
+            List<Map<String, dynamic>>.from(result['rows'] as List);
         _dataTotalRows = result['total'] as int? ?? 0;
         _dataPageLoading = false;
       });
     } catch (error) {
       if (mounted && _schema == schema && _object == objectName) {
         setState(() => _dataPageLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось загрузить данные: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Не удалось загрузить данные: $error')));
       }
     }
   }
+
   List<String> _objectTabs() {
     final tabs = <String>['Обзор'];
     if (_isTabularType(_objectType)) {
-      tabs.addAll(['Структура', 'Индексы', 'Ограничения', 'Связи', 'Триггеры', 'Данные']);
+      tabs.addAll([
+        'Структура',
+        'Индексы',
+        'Ограничения',
+        'Связи',
+        'Триггеры',
+        'Данные'
+      ]);
     } else if (_objectType == 'SYNONYM') {
       tabs.add('Назначение');
     } else if (_objectType == 'SEQUENCE_OBJECT') {
       tabs.add('Параметры последовательности');
-    } else if ((_objectType == 'SQL_STORED_PROCEDURE' || _objectType == 'CLR_STORED_PROCEDURE') ||
+    } else if ((_objectType == 'SQL_STORED_PROCEDURE' ||
+            _objectType == 'CLR_STORED_PROCEDURE') ||
         _objectType.contains('FUNCTION')) {
       tabs.add('Параметры');
       tabs.add('Зависимости');
@@ -1011,7 +1143,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(18),
-          child: Text('Выберите объект в каталоге', textAlign: TextAlign.center),
+          child:
+              Text('Выберите объект в каталоге', textAlign: TextAlign.center),
         ),
       );
     }
@@ -1030,7 +1163,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             child: TabBar(
               isScrollable: true,
               tabAlignment: TabAlignment.start,
-              labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              labelStyle:
+                  const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
               unselectedLabelStyle: const TextStyle(fontSize: 11),
               onTap: (index) {
                 final tab = tabs[index];
@@ -1058,26 +1192,43 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final principal = _selectedPrincipal!;
     final isRole = _str(principal, 'type_desc') == 'DATABASE_ROLE';
     final id = _str(principal, 'principal_id');
-    final memberships = _databasePrincipals.where((row) =>
-      _str(row, 'principal_id') == id && _str(row, 'database_role').isNotEmpty
-    ).map((row) => _str(row, 'database_role')).toSet().toList()..sort();
-    final members = _databasePrincipals.where((row) =>
-      _str(row, 'database_role') == _str(principal, 'name')
-    ).map((row) => _str(row, 'name')).toSet().toList()..sort();
-    final tabs = ['Обзор', isRole ? 'Участники' : 'Членство в ролях', 'Разрешения'];
+    final memberships = _databasePrincipals
+        .where((row) =>
+            _str(row, 'principal_id') == id &&
+            _str(row, 'database_role').isNotEmpty)
+        .map((row) => _str(row, 'database_role'))
+        .toSet()
+        .toList()
+      ..sort();
+    final members = _databasePrincipals
+        .where((row) => _str(row, 'database_role') == _str(principal, 'name'))
+        .map((row) => _str(row, 'name'))
+        .toSet()
+        .toList()
+      ..sort();
+    final tabs = [
+      'Обзор',
+      isRole ? 'Участники' : 'Членство в ролях',
+      'Разрешения'
+    ];
     return DefaultTabController(
       key: ValueKey('principal-$id'),
       length: tabs.length,
       child: Column(children: [
-        Material(color: Colors.transparent, child: TabBar(
-          isScrollable: true,
-          tabs: [for (final tab in tabs) Tab(text: tab)],
-        )),
+        Material(
+            color: Colors.transparent,
+            child: TabBar(
+              isScrollable: true,
+              tabs: [for (final tab in tabs) Tab(text: tab)],
+            )),
         const Divider(height: 1),
-        Expanded(child: TabBarView(children: [
+        Expanded(
+            child: TabBarView(children: [
           ListView(padding: const EdgeInsets.all(12), children: [
-            Text(_str(principal, 'name'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            for (final entry in <String,String>{
+            Text(_str(principal, 'name'),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            for (final entry in <String, String>{
               'Идентификатор': id,
               'Тип субъекта': _str(principal, 'type_desc'),
               'Аутентификация': _str(principal, 'authentication_type_desc'),
@@ -1085,27 +1236,47 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               'Создан': _str(principal, 'create_date'),
               'Изменён': _str(principal, 'modify_date'),
             }.entries.where((e) => e.value.isNotEmpty))
-              ListTile(dense: true, title: Text(entry.key, style: const TextStyle(fontSize: 10)), subtitle: Text(entry.value)),
+              ListTile(
+                  dense: true,
+                  title: Text(entry.key, style: const TextStyle(fontSize: 10)),
+                  subtitle: Text(entry.value)),
           ]),
           ListView(children: [
             for (final name in (isRole ? members : memberships))
-              ListTile(dense: true, leading: Icon(isRole ? Icons.person_outline : Icons.admin_panel_settings_outlined, size: 17), title: Text(name)),
+              ListTile(
+                  dense: true,
+                  leading: Icon(
+                      isRole
+                          ? Icons.person_outline
+                          : Icons.admin_panel_settings_outlined,
+                      size: 17),
+                  title: Text(name)),
             if ((isRole ? members : memberships).isEmpty)
-              const ListTile(title: Text('Членство не найдено в доступных метаданных.')),
+              const ListTile(
+                  title: Text('Членство не найдено в доступных метаданных.')),
           ]),
           _principalPermissionsLoading
-            ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-            : _principalPermissions.isEmpty
-              ? const Center(child: Text('Явные разрешения не найдены или недоступны текущей учётной записи.'))
-              : ListView(children: [
-                  for (final row in _principalPermissions)
-                    ListTile(
-                      dense: true,
-                      leading: Icon(_str(row,'state_desc').toUpperCase().contains('DENY') ? Icons.block_outlined : Icons.verified_user_outlined, size: 17),
-                      title: Text(_str(row,'permission_name')),
-                      subtitle: Text('${_str(row,'state_desc')} · ${_str(row,'class_desc')} · ${_str(row,'securable_name')}'),
-                    ),
-                ]),
+              ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+              : _principalPermissions.isEmpty
+                  ? const Center(
+                      child: Text(
+                          'Явные разрешения не найдены или недоступны текущей учётной записи.'))
+                  : ListView(children: [
+                      for (final row in _principalPermissions)
+                        ListTile(
+                          dense: true,
+                          leading: Icon(
+                              _str(row, 'state_desc')
+                                      .toUpperCase()
+                                      .contains('DENY')
+                                  ? Icons.block_outlined
+                                  : Icons.verified_user_outlined,
+                              size: 17),
+                          title: Text(_str(row, 'permission_name')),
+                          subtitle: Text(
+                              '${_str(row, 'state_desc')} · ${_str(row, 'class_desc')} · ${_str(row, 'securable_name')}'),
+                        ),
+                    ]),
         ])),
       ]),
     );
@@ -1113,38 +1284,47 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Widget _buildUserTypeWorkspace() {
     final row = _selectedUserType!;
-    final isTable = _str(row, 'is_table_type') == 'true' || _str(row, 'is_table_type') == '1';
+    final isTable = _str(row, 'is_table_type') == 'true' ||
+        _str(row, 'is_table_type') == '1';
     return ListView(padding: const EdgeInsets.all(12), children: [
-      Text('${_str(row,'schema_name')}.${_str(row,'type_name')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      Text('${_str(row, 'schema_name')}.${_str(row, 'type_name')}',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
-      for (final entry in <String,String>{
-        'Схема': _str(row,'schema_name'),
-        'Имя типа': _str(row,'type_name'),
-        'Идентификатор': _str(row,'user_type_id'),
-        'Категория': isTable ? 'Пользовательский табличный тип' : 'Пользовательский скалярный тип',
-        'Базовый тип': _str(row,'base_type'),
-        'Допускает NULL': _str(row,'is_nullable'),
-        'Максимальная длина': _str(row,'max_length'),
-        'Точность': _str(row,'precision'),
-        'Scale': _str(row,'scale'),
+      for (final entry in <String, String>{
+        'Схема': _str(row, 'schema_name'),
+        'Имя типа': _str(row, 'type_name'),
+        'Идентификатор': _str(row, 'user_type_id'),
+        'Категория': isTable
+            ? 'Пользовательский табличный тип'
+            : 'Пользовательский скалярный тип',
+        'Базовый тип': _str(row, 'base_type'),
+        'Допускает NULL': _str(row, 'is_nullable'),
+        'Максимальная длина': _str(row, 'max_length'),
+        'Точность': _str(row, 'precision'),
+        'Scale': _str(row, 'scale'),
       }.entries.where((e) => e.value.isNotEmpty))
-        ListTile(dense: true, title: Text(entry.key, style: const TextStyle(fontSize: 10)), subtitle: Text(entry.value)),
+        ListTile(
+            dense: true,
+            title: Text(entry.key, style: const TextStyle(fontSize: 10)),
+            subtitle: Text(entry.value)),
       const SizedBox(height: 8),
-      const Text('Свойства приведены из sys.types. Дополнительные ограничения и использование типа зависят от прав текущего подключения.', style: TextStyle(fontSize: 11)),
+      const Text(
+          'Свойства приведены из sys.types. Дополнительные ограничения и использование типа зависят от прав текущего подключения.',
+          style: TextStyle(fontSize: 11)),
     ]);
   }
 
   Widget _buildObjectTabBody(String tab, String detailQuery) {
     if (tab == 'Обзор') {
       final objectRow = _objects.firstWhere(
-        (row) => _str(row, 'schema_name') == _schema &&
+        (row) =>
+            _str(row, 'schema_name') == _schema &&
             _str(row, 'object_name') == _object,
         orElse: () => <String, dynamic>{},
       );
       final propertiesRows = _objectAuxiliary['properties'] ?? [];
-      final properties = propertiesRows.isEmpty
-          ? <String, dynamic>{}
-          : propertiesRows.first;
+      final properties =
+          propertiesRows.isEmpty ? <String, dynamic>{} : propertiesRows.first;
       final values = <String, String>{
         'Схема': _schema ?? '',
         'Имя': _object ?? '',
@@ -1159,7 +1339,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       return ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          Text('$_schema.$_object', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          Text('$_schema.$_object',
+              style:
+                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 4, children: [
             OutlinedButton.icon(
@@ -1171,16 +1353,23 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   _openDefinition();
                 }
               },
-              icon: const Icon(Icons.code, size: 15), label: Text(_isTableType(_objectType) ? 'Скрипт CREATE TABLE' : 'Открыть SQL'),
+              icon: const Icon(Icons.code, size: 15),
+              label: Text(_isTableType(_objectType)
+                  ? 'Скрипт CREATE TABLE'
+                  : 'Открыть SQL'),
             ),
-            if (_isTableType(_objectType)) OutlinedButton.icon(
-              onPressed: () => widget.onOpenQuery(_script('select')),
-              icon: const Icon(Icons.table_view_outlined, size: 15), label: const Text('SELECT'),
-            ),
+            if (_isTableType(_objectType))
+              OutlinedButton.icon(
+                onPressed: () => widget.onOpenQuery(_script('select')),
+                icon: const Icon(Icons.table_view_outlined, size: 15),
+                label: const Text('SELECT'),
+              ),
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error),
               onPressed: _confirmDropObject,
-              icon: const Icon(Icons.delete_outline, size: 15), label: const Text('Удалить объект'),
+              icon: const Icon(Icons.delete_outline, size: 15),
+              label: const Text('Удалить объект'),
             ),
           ]),
           const SizedBox(height: 8),
@@ -1192,67 +1381,107 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               subtitle: Text(entry.value, style: const TextStyle(fontSize: 12)),
             ),
           if (_isTabularType(_objectType))
-            Text('Столбцов: ${_columns.length}', style: const TextStyle(fontSize: 12)),
+            Text('Столбцов: ${_columns.length}',
+                style: const TextStyle(fontSize: 12)),
           if (_isModuleType(_objectType))
-            const Text('Модуль SQL Server. Исходный текст доступен во вкладке SQL.', style: TextStyle(fontSize: 11)),
+            const Text(
+                'Модуль SQL Server. Исходный текст доступен во вкладке SQL.',
+                style: TextStyle(fontSize: 11)),
         ],
       );
     }
     if (tab == 'Структура') {
-      final filtered = _columns.where((row) =>
-        _str(row, 'COLUMN_NAME').toLowerCase().contains(detailQuery) ||
-        _str(row, 'DATA_TYPE').toLowerCase().contains(detailQuery),
-      ).toList();
+      final filtered = _columns
+          .where(
+            (row) =>
+                _str(row, 'COLUMN_NAME').toLowerCase().contains(detailQuery) ||
+                _str(row, 'DATA_TYPE').toLowerCase().contains(detailQuery),
+          )
+          .toList();
       return Column(children: [
-        if (_objectType == 'USER_TABLE') Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-          child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-            onPressed: _showAddColumnDialog,
-            icon: const Icon(Icons.add, size: 16),
-            label: const Text('Добавить столбец'),
-          )),
-        ),
-        Expanded(child: filtered.isEmpty
-          ? const Center(child: Text('Столбцы не найдены.'))
-          : ListView(children: [
-              for (final row in filtered)
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.view_column_outlined, size: 17),
-                  title: Text('${_str(row, 'COLUMN_NAME')}  ·  ${_str(row, 'DATA_TYPE')}', style: const TextStyle(fontSize: 12)),
-                  subtitle: Text([
-                    _str(row, 'IS_NULLABLE') == 'YES' ? 'NULL' : 'NOT NULL',
-                    if (_str(row, 'is_identity') == '1' || _str(row, 'is_identity').toLowerCase() == 'true') 'IDENTITY',
-                    if (_str(row, 'is_computed') == '1' || _str(row, 'is_computed').toLowerCase() == 'true') 'COMPUTED',
-                    if (_str(row, 'max_length').isNotEmpty) 'Длина: ${_str(row, 'max_length')}',
-                    if (_str(row, 'precision').isNotEmpty) 'Точность: ${_str(row, 'precision')}',
-                    if (_str(row, 'scale').isNotEmpty) 'Scale: ${_str(row, 'scale')}',
-                    if (_str(row, 'default_definition').isNotEmpty) 'DEFAULT ${_str(row, 'default_definition')}',
-                    if (_str(row, 'computed_definition').isNotEmpty) 'AS ${_str(row, 'computed_definition')}',
-                  ].join(' · '), style: const TextStyle(fontSize: 10)),
-                  trailing: _objectType == 'USER_TABLE' && _str(row, 'is_identity') != '1' && _str(row, 'is_identity').toLowerCase() != 'true' && _str(row, 'is_computed') != '1' && _str(row, 'is_computed').toLowerCase() != 'true'
-                      ? IconButton(
-                          tooltip: 'Удалить столбец',
-                          onPressed: () => _confirmDropColumn(_str(row, 'COLUMN_NAME')),
-                          icon: const Icon(Icons.delete_outline, size: 16),
-                        )
-                      : null,
-                ),
-            ])),
+        if (_objectType == 'USER_TABLE')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+            child: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _showAddColumnDialog,
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Добавить столбец'),
+                )),
+          ),
+        Expanded(
+            child: filtered.isEmpty
+                ? const Center(child: Text('Столбцы не найдены.'))
+                : ListView(children: [
+                    for (final row in filtered)
+                      ListTile(
+                        dense: true,
+                        leading:
+                            const Icon(Icons.view_column_outlined, size: 17),
+                        title: Text(
+                            '${_str(row, 'COLUMN_NAME')}  ·  ${_str(row, 'DATA_TYPE')}',
+                            style: const TextStyle(fontSize: 12)),
+                        subtitle: Text(
+                            [
+                              _str(row, 'IS_NULLABLE') == 'YES'
+                                  ? 'NULL'
+                                  : 'NOT NULL',
+                              if (_str(row, 'is_identity') == '1' ||
+                                  _str(row, 'is_identity').toLowerCase() ==
+                                      'true')
+                                'IDENTITY',
+                              if (_str(row, 'is_computed') == '1' ||
+                                  _str(row, 'is_computed').toLowerCase() ==
+                                      'true')
+                                'COMPUTED',
+                              if (_str(row, 'max_length').isNotEmpty)
+                                'Длина: ${_str(row, 'max_length')}',
+                              if (_str(row, 'precision').isNotEmpty)
+                                'Точность: ${_str(row, 'precision')}',
+                              if (_str(row, 'scale').isNotEmpty)
+                                'Scale: ${_str(row, 'scale')}',
+                              if (_str(row, 'default_definition').isNotEmpty)
+                                'DEFAULT ${_str(row, 'default_definition')}',
+                              if (_str(row, 'computed_definition').isNotEmpty)
+                                'AS ${_str(row, 'computed_definition')}',
+                            ].join(' · '),
+                            style: const TextStyle(fontSize: 10)),
+                        trailing: _objectType == 'USER_TABLE' &&
+                                _str(row, 'is_identity') != '1' &&
+                                _str(row, 'is_identity').toLowerCase() !=
+                                    'true' &&
+                                _str(row, 'is_computed') != '1' &&
+                                _str(row, 'is_computed').toLowerCase() != 'true'
+                            ? IconButton(
+                                tooltip: 'Удалить столбец',
+                                onPressed: () => _confirmDropColumn(
+                                    _str(row, 'COLUMN_NAME')),
+                                icon:
+                                    const Icon(Icons.delete_outline, size: 16),
+                              )
+                            : null,
+                      ),
+                  ])),
       ]);
     }
     if (tab == 'SQL') {
       final loading = _auxiliaryLoadingTabs.contains(tab);
-      if (loading) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+      if (loading)
+        return const Center(child: CircularProgressIndicator(strokeWidth: 2));
       if (!_objectAuxiliary.containsKey(tab)) {
-        return Center(child: OutlinedButton.icon(
+        return Center(
+            child: OutlinedButton.icon(
           onPressed: () => _loadObjectTab(tab),
           icon: const Icon(Icons.download_outlined),
           label: const Text('Загрузить SQL definition'),
         ));
       }
       final sql = _definition ?? '';
-      if (sql.isEmpty) return const Center(child: Text('SQL definition недоступен. Возможны ограничения прав или объект не является SQL-модулем.'));
+      if (sql.isEmpty)
+        return const Center(
+            child: Text(
+                'SQL definition недоступен. Возможны ограничения прав или объект не является SQL-модулем.'));
       return Column(
         children: [
           Align(
@@ -1263,36 +1492,60 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               label: const Text('Открыть в SQL Studio'),
             ),
           ),
-          Expanded(child: SingleChildScrollView(
+          Expanded(
+              child: SingleChildScrollView(
             padding: const EdgeInsets.all(12),
-            child: SelectableText(sql, style: const TextStyle(fontFamily: 'Consolas', fontSize: 12)),
+            child: SelectableText(sql,
+                style: const TextStyle(fontFamily: 'Consolas', fontSize: 12)),
           )),
         ],
       );
     }
     if (tab == 'Индексы' || tab == 'Ограничения' || tab == 'Связи') {
       if (!_extendedDetailsLoaded && !_extendedDetailsLoading) {
-        return Center(child: OutlinedButton.icon(
+        return Center(
+            child: OutlinedButton.icon(
           onPressed: _loadExtendedDetails,
           icon: const Icon(Icons.download_outlined),
           label: const Text('Загрузить метаданные'),
         ));
       }
-      if (_extendedDetailsLoading) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-      final rows = tab == 'Индексы' ? _indexes : tab == 'Ограничения' ? _constraints : tab == 'Связи' ? [..._foreignKeys, ..._dependencies] : _dependencies;
-      if (rows.isEmpty) return Center(child: Text('Для объекта нет данных в разделе «$tab».'));
+      if (_extendedDetailsLoading)
+        return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+      final rows = tab == 'Индексы'
+          ? _indexes
+          : tab == 'Ограничения'
+              ? _constraints
+              : tab == 'Связи'
+                  ? [..._foreignKeys, ..._dependencies]
+                  : _dependencies;
+      if (rows.isEmpty)
+        return Center(child: Text('Для объекта нет данных в разделе «$tab».'));
       return ListView(children: [
         for (final row in rows)
           ListTile(
             dense: true,
-            leading: Icon(tab == 'Индексы' ? Icons.account_tree_outlined : tab == 'Связи' ? Icons.hub_outlined : Icons.rule_outlined, size: 17),
-            title: Text([
-              _str(row, 'index_name'),
-              _str(row, 'constraint_name'),
-              _str(row, 'foreign_key_name'),
-              _str(row, 'referenced_object'),
-            ].firstWhere((value) => value.isNotEmpty, orElse: () => 'Объект метаданных'), style: const TextStyle(fontSize: 11)),
-            subtitle: Text(row.entries.map((e) => '${e.key}: ${e.value ?? ''}').join(' · '), style: const TextStyle(fontSize: 10)),
+            leading: Icon(
+                tab == 'Индексы'
+                    ? Icons.account_tree_outlined
+                    : tab == 'Связи'
+                        ? Icons.hub_outlined
+                        : Icons.rule_outlined,
+                size: 17),
+            title: Text(
+                [
+                  _str(row, 'index_name'),
+                  _str(row, 'constraint_name'),
+                  _str(row, 'foreign_key_name'),
+                  _str(row, 'referenced_object'),
+                ].firstWhere((value) => value.isNotEmpty,
+                    orElse: () => 'Объект метаданных'),
+                style: const TextStyle(fontSize: 11)),
+            subtitle: Text(
+                row.entries
+                    .map((e) => '${e.key}: ${e.value ?? ''}')
+                    .join(' · '),
+                style: const TextStyle(fontSize: 10)),
           ),
       ]);
     }
@@ -1301,7 +1554,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       return const Center(child: CircularProgressIndicator(strokeWidth: 2));
     }
     if (rows == null) {
-      return Center(child: OutlinedButton.icon(
+      return Center(
+          child: OutlinedButton.icon(
         onPressed: () => _loadObjectTab(tab),
         icon: const Icon(Icons.download_outlined),
         label: Text('Загрузить: $tab'),
@@ -1309,38 +1563,53 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
     if (tab == 'Данные') {
       final columns = rows.isEmpty
-          ? _columns.map((row) => _str(row, 'COLUMN_NAME')).where((v) => v.isNotEmpty).toList()
+          ? _columns
+              .map((row) => _str(row, 'COLUMN_NAME'))
+              .where((v) => v.isNotEmpty)
+              .toList()
           : rows.first.keys.toList();
       final pageCount = (_dataTotalRows / _dataPageSize).ceil();
       return Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
           child: Row(children: [
-            Expanded(child: TextFormField(
+            Expanded(
+                child: TextFormField(
               key: ValueKey('data-filter-$_schema-$_object'),
               initialValue: _dataFilter,
-              onFieldSubmitted: (value) => _reloadDataPage(pageIndex: 0, filter: value),
+              onFieldSubmitted: (value) =>
+                  _reloadDataPage(pageIndex: 0, filter: value),
               decoration: const InputDecoration(
                 hintText: 'Фильтр по всем столбцам',
                 prefixIcon: Icon(Icons.search, size: 17),
-                isDense: true, border: OutlineInputBorder(),
+                isDense: true,
+                border: OutlineInputBorder(),
               ),
             )),
             const SizedBox(width: 8),
             DropdownButton<int>(
               value: _dataPageSize,
-              items: const [25, 50, 100, 200].map((value) => DropdownMenuItem(
-                value: value, child: Text('$value / стр.'),
-              )).toList(),
-              onChanged: _dataPageLoading ? null : (value) {
-                if (value != null) { _dataPageSize = value; _reloadDataPage(pageIndex: 0); }
-              },
+              items: const [25, 50, 100, 200]
+                  .map((value) => DropdownMenuItem(
+                        value: value,
+                        child: Text('$value / стр.'),
+                      ))
+                  .toList(),
+              onChanged: _dataPageLoading
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        _dataPageSize = value;
+                        _reloadDataPage(pageIndex: 0);
+                      }
+                    },
             ),
-            if (_objectType == 'USER_TABLE') IconButton(
-              tooltip: 'Добавить строку',
-              onPressed: _dataPageLoading ? null : () => _editDataRow(null),
-              icon: const Icon(Icons.add, size: 18),
-            ),
+            if (_objectType == 'USER_TABLE')
+              IconButton(
+                tooltip: 'Добавить строку',
+                onPressed: _dataPageLoading ? null : () => _editDataRow(null),
+                icon: const Icon(Icons.add, size: 18),
+              ),
             IconButton(
               tooltip: 'Обновить данные',
               onPressed: _dataPageLoading ? null : () => _reloadDataPage(),
@@ -1348,91 +1617,144 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             ),
           ]),
         ),
-        Expanded(child: _dataPageLoading
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-          : rows.isEmpty
-              ? const Center(child: Text('Нет строк, соответствующих фильтру.'))
-              : Scrollbar(child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SingleChildScrollView(child: DataTable(
-                    sortColumnIndex: _dataSortColumn == null ? null : columns.indexOf(_dataSortColumn!),
-                    sortAscending: !_dataSortDescending,
-                    columnSpacing: 18, headingRowHeight: 36,
-                    dataRowMinHeight: 32, dataRowMaxHeight: 56,
-                    columns: [
-                      for (final column in columns) DataColumn(
-                        label: Text(column, style: const TextStyle(fontSize: 11)),
-                        onSort: (_, ascending) {
-                          setState(() { _dataSortColumn = column; _dataSortDescending = !ascending; });
-                          _reloadDataPage(pageIndex: 0);
-                        },
-                      ),
-                      if (_objectType == 'USER_TABLE') const DataColumn(label: Text('Действия', style: TextStyle(fontSize: 11))),
-                    ],
-                    rows: [for (final row in rows) DataRow(
-                      cells: [
-                        for (final column in columns) DataCell(ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 240),
-                          child: SelectableText(row[column]?.toString() ?? 'NULL',
-                            style: const TextStyle(fontSize: 10), maxLines: 2),
-                        )),
-                        if (_objectType == 'USER_TABLE') DataCell(Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Изменить строку',
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _editDataRow(row),
-                              icon: const Icon(Icons.edit_outlined, size: 16),
+        Expanded(
+          child: _dataPageLoading
+              ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+              : rows.isEmpty
+                  ? const Center(
+                      child: Text('Нет строк, соответствующих фильтру.'))
+                  : Scrollbar(
+                      child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SingleChildScrollView(
+                          child: DataTable(
+                        sortColumnIndex: _dataSortColumn == null
+                            ? null
+                            : columns.indexOf(_dataSortColumn!),
+                        sortAscending: !_dataSortDescending,
+                        columnSpacing: 18,
+                        headingRowHeight: 36,
+                        dataRowMinHeight: 32,
+                        dataRowMaxHeight: 56,
+                        columns: [
+                          for (final column in columns)
+                            DataColumn(
+                              label: Text(column,
+                                  style: const TextStyle(fontSize: 11)),
+                              onSort: (_, ascending) {
+                                setState(() {
+                                  _dataSortColumn = column;
+                                  _dataSortDescending = !ascending;
+                                });
+                                _reloadDataPage(pageIndex: 0);
+                              },
                             ),
-                            IconButton(
-                              tooltip: 'Удалить строку',
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _deleteDataRow(row),
-                              icon: const Icon(Icons.delete_outline, size: 16),
-                            ),
-                          ],
-                        )),
-                      ],
-                    )],
-                  )),
-                )),
+                          if (_objectType == 'USER_TABLE')
+                            const DataColumn(
+                                label: Text('Действия',
+                                    style: TextStyle(fontSize: 11))),
+                        ],
+                        rows: [
+                          for (final row in rows)
+                            DataRow(
+                              cells: [
+                                for (final column in columns)
+                                  DataCell(ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 240),
+                                    child: SelectableText(
+                                        row[column]?.toString() ?? 'NULL',
+                                        style: const TextStyle(fontSize: 10),
+                                        maxLines: 2),
+                                  )),
+                                if (_objectType == 'USER_TABLE')
+                                  DataCell(Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: 'Изменить строку',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => _editDataRow(row),
+                                        icon: const Icon(Icons.edit_outlined,
+                                            size: 16),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Удалить строку',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => _deleteDataRow(row),
+                                        icon: const Icon(Icons.delete_outline,
+                                            size: 16),
+                                      ),
+                                    ],
+                                  )),
+                              ],
+                            )
+                        ],
+                      )),
+                    )),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           child: Row(children: [
-            Text('Строк: $_dataTotalRows · Страница ${_dataTotalRows == 0 ? 0 : _dataPageIndex + 1} из $pageCount', style: const TextStyle(fontSize: 10)),
+            Text(
+                'Строк: $_dataTotalRows · Страница ${_dataTotalRows == 0 ? 0 : _dataPageIndex + 1} из $pageCount',
+                style: const TextStyle(fontSize: 10)),
             const Spacer(),
-            IconButton(visualDensity: VisualDensity.compact, tooltip: 'Предыдущая страница',
-              onPressed: _dataPageLoading || _dataPageIndex <= 0 ? null : () => _reloadDataPage(pageIndex: _dataPageIndex - 1),
-              icon: const Icon(Icons.chevron_left, size: 18)),
-            IconButton(visualDensity: VisualDensity.compact, tooltip: 'Следующая страница',
-              onPressed: _dataPageLoading || _dataPageIndex + 1 >= pageCount ? null : () => _reloadDataPage(pageIndex: _dataPageIndex + 1),
-              icon: const Icon(Icons.chevron_right, size: 18)),
+            IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Предыдущая страница',
+                onPressed: _dataPageLoading || _dataPageIndex <= 0
+                    ? null
+                    : () => _reloadDataPage(pageIndex: _dataPageIndex - 1),
+                icon: const Icon(Icons.chevron_left, size: 18)),
+            IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Следующая страница',
+                onPressed: _dataPageLoading || _dataPageIndex + 1 >= pageCount
+                    ? null
+                    : () => _reloadDataPage(pageIndex: _dataPageIndex + 1),
+                icon: const Icon(Icons.chevron_right, size: 18)),
           ]),
         ),
       ]);
     }
-    if (rows.isEmpty) return Center(child: Text('Нет данных для раздела «$tab» или недостаточно прав.'));
+    if (rows.isEmpty)
+      return Center(
+          child: Text('Нет данных для раздела «$tab» или недостаточно прав.'));
     return ListView(
       children: [
         for (final row in rows)
           ListTile(
             dense: true,
-            leading: Icon(tab == 'Параметры' ? Icons.tune : tab == 'Триггеры' ? Icons.bolt_outlined : Icons.security_outlined, size: 17),
-            title: Text([
-              _str(row, 'parameter_name'),
-              _str(row, 'trigger_name'),
-              _str(row, 'event_type'),
-              _str(row, 'permission_name'),
-              _str(row, 'base_object_name'),
-              _str(row, 'sequence_name'),
-            ].firstWhere((value) => value.isNotEmpty, orElse: () => 'Метаданные'), style: const TextStyle(fontSize: 11)),
-            subtitle: Text(row.entries.where((e) => e.key != 'definition').map((e) => '${e.key}: ${e.value ?? ''}').join(' · '), style: const TextStyle(fontSize: 10)),
+            leading: Icon(
+                tab == 'Параметры'
+                    ? Icons.tune
+                    : tab == 'Триггеры'
+                        ? Icons.bolt_outlined
+                        : Icons.security_outlined,
+                size: 17),
+            title: Text(
+                [
+                  _str(row, 'parameter_name'),
+                  _str(row, 'trigger_name'),
+                  _str(row, 'event_type'),
+                  _str(row, 'permission_name'),
+                  _str(row, 'base_object_name'),
+                  _str(row, 'sequence_name'),
+                ].firstWhere((value) => value.isNotEmpty,
+                    orElse: () => 'Метаданные'),
+                style: const TextStyle(fontSize: 11)),
+            subtitle: Text(
+                row.entries
+                    .where((e) => e.key != 'definition')
+                    .map((e) => '${e.key}: ${e.value ?? ''}')
+                    .join(' · '),
+                style: const TextStyle(fontSize: 10)),
             trailing: tab == 'Триггеры' && row['definition'] != null
                 ? IconButton(
                     tooltip: 'Открыть SQL триггера',
-                    onPressed: () => widget.onOpenQuery(row['definition'].toString()),
+                    onPressed: () =>
+                        widget.onOpenQuery(row['definition'].toString()),
                     icon: const Icon(Icons.open_in_new, size: 16),
                   )
                 : null,
@@ -1451,8 +1773,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _loadExtendedDetails({bool force = false}) async {
-    if ((!force && _extendedDetailsLoaded) || _extendedDetailsLoading ||
-        _schema == null || _object == null) {
+    if ((!force && _extendedDetailsLoaded) ||
+        _extendedDetailsLoading ||
+        _schema == null ||
+        _object == null) {
       return;
     }
     final requestedSchema = _schema;
@@ -1461,7 +1785,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (pendingHydration != null) {
       setState(() => _extendedDetailsLoading = true);
       await pendingHydration;
-      if (!mounted || _schema != requestedSchema || _object != requestedObject) return;
+      if (!mounted || _schema != requestedSchema || _object != requestedObject)
+        return;
       if (!force && _extendedDetailsLoaded) {
         setState(() => _extendedDetailsLoading = false);
         return;
@@ -1474,22 +1799,30 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     setState(() => _extendedDetailsLoading = true);
     try {
       final values = await Future.wait([
-        widget.service.getIndexes(
-          schema: schema,
-          objectName: objectName,
-        ).catchError((_) => <Map<String, dynamic>>[]),
-        widget.service.getConstraints(
-          schema: schema,
-          objectName: objectName,
-        ).catchError((_) => <Map<String, dynamic>>[]),
-        widget.service.getForeignKeys(
-          schema: schema,
-          objectName: objectName,
-        ).catchError((_) => <Map<String, dynamic>>[]),
-        widget.service.getDependencies(
-          schema: schema,
-          objectName: objectName,
-        ).catchError((_) => <Map<String, dynamic>>[]),
+        widget.service
+            .getIndexes(
+              schema: schema,
+              objectName: objectName,
+            )
+            .catchError((_) => <Map<String, dynamic>>[]),
+        widget.service
+            .getConstraints(
+              schema: schema,
+              objectName: objectName,
+            )
+            .catchError((_) => <Map<String, dynamic>>[]),
+        widget.service
+            .getForeignKeys(
+              schema: schema,
+              objectName: objectName,
+            )
+            .catchError((_) => <Map<String, dynamic>>[]),
+        widget.service
+            .getDependencies(
+              schema: schema,
+              objectName: objectName,
+            )
+            .catchError((_) => <Map<String, dynamic>>[]),
       ]);
       if (!mounted || _schema != schema || _object != objectName) return;
       setState(() {
@@ -1537,7 +1870,6 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
-
   Map<String, Map<String, List<Map<String, dynamic>>>> _buildObjectCatalogIndex(
     List<Map<String, dynamic>> rows,
   ) {
@@ -1545,12 +1877,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     for (final row in rows) {
       final schema = _str(row, 'schema_name');
       final category = _catalogCategory(row);
-      final categories = result.putIfAbsent(schema, () => <String, List<Map<String, dynamic>>>{});
+      final categories = result.putIfAbsent(
+          schema, () => <String, List<Map<String, dynamic>>>{});
       (categories[category] ??= <Map<String, dynamic>>[]).add(row);
     }
     for (final categories in result.values) {
       for (final values in categories.values) {
-        values.sort((a, b) => _str(a, 'object_name').toLowerCase().compareTo(_str(b, 'object_name').toLowerCase()));
+        values.sort((a, b) => _str(a, 'object_name')
+            .toLowerCase()
+            .compareTo(_str(b, 'object_name').toLowerCase()));
       }
     }
     return result;
@@ -1564,7 +1899,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   String _catalogCategory(Map<String, dynamic> row) {
     final type = _str(row, 'object_type_desc');
-    if (type == 'USER_TABLE' || type == 'SYSTEM_TABLE' || type == 'INTERNAL_TABLE') return 'Таблицы';
+    if (type == 'USER_TABLE' ||
+        type == 'SYSTEM_TABLE' ||
+        type == 'INTERNAL_TABLE') return 'Таблицы';
     if (type == 'VIEW' || type == 'SYSTEM_VIEW') return 'Представления';
     if (type.contains('STORED_PROCEDURE')) return 'Хранимые процедуры';
     if (type.contains('FUNCTION') || type == 'SQL_AGGREGATE') return 'Функции';
@@ -1576,16 +1913,16 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   IconData _categoryIcon(String category) => switch (category) {
-    'Таблицы' => Icons.table_chart_outlined,
-    'Представления' => Icons.visibility_outlined,
-    'Хранимые процедуры' => Icons.play_circle_outline,
-    'Функции' => Icons.functions,
-    'Триггеры' => Icons.bolt_outlined,
-    'Синонимы' => Icons.shortcut_outlined,
-    'Последовательности' => Icons.format_list_numbered_outlined,
-    'Ограничения и ключи' => Icons.rule_outlined,
-    _ => Icons.folder_outlined,
-  };
+        'Таблицы' => Icons.table_chart_outlined,
+        'Представления' => Icons.visibility_outlined,
+        'Хранимые процедуры' => Icons.play_circle_outline,
+        'Функции' => Icons.functions,
+        'Триггеры' => Icons.bolt_outlined,
+        'Синонимы' => Icons.shortcut_outlined,
+        'Последовательности' => Icons.format_list_numbered_outlined,
+        'Ограничения и ключи' => Icons.rule_outlined,
+        _ => Icons.folder_outlined,
+      };
 
   Widget _buildSchemaTree(ThemeData theme) {
     final groups = _objectCategoriesBySchema;
@@ -1594,52 +1931,113 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       schemas.addAll(_userDefinedTypes.map((row) => _str(row, 'schema_name')));
     }
     final query = _objectSearch.trim().toLowerCase();
-    final sortedSchemas = schemas.where((value) => value.isNotEmpty).toList()..sort();
-    final rows = <({String kind, String title, int count, String schema, String category, Map<String, dynamic>? data})>[];
+    final sortedSchemas = schemas.where((value) => value.isNotEmpty).toList()
+      ..sort();
+    final rows = <({
+      String kind,
+      String title,
+      int count,
+      String schema,
+      String category,
+      Map<String, dynamic>? data
+    })>[];
 
     for (final schema in sortedSchemas) {
-      final allCategories = groups[schema] ?? const <String, List<Map<String, dynamic>>>{};
-      final typeRows = _userDefinedTypes.where((row) =>
-        _str(row, 'schema_name') == schema &&
-        (query.isEmpty || schema.toLowerCase().contains(query) || _str(row, 'type_name').toLowerCase().contains(query))
-      ).toList();
+      final allCategories =
+          groups[schema] ?? const <String, List<Map<String, dynamic>>>{};
+      final typeRows = _userDefinedTypes
+          .where((row) =>
+              _str(row, 'schema_name') == schema &&
+              (query.isEmpty ||
+                  schema.toLowerCase().contains(query) ||
+                  _str(row, 'type_name').toLowerCase().contains(query)))
+          .toList();
       final categoryOrder = <String>[
-        'Таблицы', 'Представления', 'Хранимые процедуры', 'Функции',
-        'Триггеры', 'Синонимы', 'Последовательности',
-        'Ограничения и ключи', 'Другие объекты',
+        'Таблицы',
+        'Представления',
+        'Хранимые процедуры',
+        'Функции',
+        'Триггеры',
+        'Синонимы',
+        'Последовательности',
+        'Ограничения и ключи',
+        'Другие объекты',
       ];
-      final categories = <({String name, int count, List<Map<String, dynamic>> objects})>[];
+      final categories =
+          <({String name, int count, List<Map<String, dynamic>> objects})>[];
       var schemaObjectCount = 0;
       for (final category in categoryOrder) {
-        final allRows = allCategories[category] ?? const <Map<String, dynamic>>[];
-        final filteredRows = query.isEmpty || schema.toLowerCase().contains(query)
+        final allRows =
+            allCategories[category] ?? const <Map<String, dynamic>>[];
+        final filteredRows = query.isEmpty ||
+                schema.toLowerCase().contains(query)
             ? allRows
-            : allRows.where((row) =>
-                _str(row, 'object_name').toLowerCase().contains(query) ||
-                _str(row, 'object_type_desc').toLowerCase().contains(query)
-              ).toList();
+            : allRows
+                .where((row) =>
+                    _str(row, 'object_name').toLowerCase().contains(query) ||
+                    _str(row, 'object_type_desc').toLowerCase().contains(query))
+                .toList();
         if (filteredRows.isEmpty) continue;
         schemaObjectCount += filteredRows.length;
-        categories.add((name: category, count: filteredRows.length, objects: filteredRows));
+        categories.add((
+          name: category,
+          count: filteredRows.length,
+          objects: filteredRows
+        ));
       }
-      if (typeRows.isNotEmpty || (!_catalogTypesLoaded && _catalogExtrasLoading)) {
-        categories.add((name: 'Пользовательские типы данных', count: typeRows.length, objects: const []));
+      if (typeRows.isNotEmpty ||
+          (!_catalogTypesLoaded && _catalogExtrasLoading)) {
+        categories.add((
+          name: 'Пользовательские типы данных',
+          count: typeRows.length,
+          objects: const []
+        ));
       }
       if (categories.isEmpty && query.isNotEmpty) continue;
-      rows.add((kind: 'schema', title: schema, count: schemaObjectCount + typeRows.length, schema: schema, category: '', data: null));
+      rows.add((
+        kind: 'schema',
+        title: schema,
+        count: schemaObjectCount + typeRows.length,
+        schema: schema,
+        category: '',
+        data: null
+      ));
       if (!_expandedSchemas.contains(schema)) continue;
       for (final category in categories) {
-        rows.add((kind: 'category', title: category.name, count: category.count, schema: schema, category: category.name, data: null));
+        rows.add((
+          kind: 'category',
+          title: category.name,
+          count: category.count,
+          schema: schema,
+          category: category.name,
+          data: null
+        ));
         final categoryKey = '$schema::${category.name}';
         if (!_expandedCatalogCategories.contains(categoryKey)) continue;
         if (category.name == 'Пользовательские типы данных') {
-          typeRows.sort((a, b) => _str(a, 'type_name').toLowerCase().compareTo(_str(b, 'type_name').toLowerCase()));
+          typeRows.sort((a, b) => _str(a, 'type_name')
+              .toLowerCase()
+              .compareTo(_str(b, 'type_name').toLowerCase()));
           for (final item in typeRows) {
-            rows.add((kind: 'userType', title: _str(item, 'type_name'), count: 0, schema: schema, category: category.name, data: item));
+            rows.add((
+              kind: 'userType',
+              title: _str(item, 'type_name'),
+              count: 0,
+              schema: schema,
+              category: category.name,
+              data: item
+            ));
           }
         } else {
           for (final item in category.objects) {
-            rows.add((kind: 'object', title: _str(item, 'object_name'), count: 0, schema: schema, category: category.name, data: item));
+            rows.add((
+              kind: 'object',
+              title: _str(item, 'object_name'),
+              count: 0,
+              schema: schema,
+              category: category.name,
+              data: item
+            ));
           }
         }
       }
@@ -1647,35 +2045,89 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
     final principalById = <String, Map<String, dynamic>>{};
     for (final principal in _databasePrincipals) {
-      principalById.putIfAbsent(_str(principal, 'principal_id'), () => principal);
+      principalById.putIfAbsent(
+          _str(principal, 'principal_id'), () => principal);
     }
     final principals = principalById.values;
-    final users = principals.where((row) =>
-      _str(row, 'type_desc') != 'DATABASE_ROLE' &&
-      (query.isEmpty || _str(row, 'name').toLowerCase().contains(query))
-    ).toList()..sort((a,b) => _str(a,'name').compareTo(_str(b,'name')));
-    final roles = principals.where((row) =>
-      _str(row, 'type_desc') == 'DATABASE_ROLE' &&
-      (query.isEmpty || _str(row, 'name').toLowerCase().contains(query))
-    ).toList()..sort((a,b) => _str(a,'name').compareTo(_str(b,'name')));
-    rows.add((kind: 'security', title: 'Безопасность', count: users.length + roles.length, schema: '', category: '', data: null));
+    final users = principals
+        .where((row) =>
+            _str(row, 'type_desc') != 'DATABASE_ROLE' &&
+            (query.isEmpty || _str(row, 'name').toLowerCase().contains(query)))
+        .toList()
+      ..sort((a, b) => _str(a, 'name').compareTo(_str(b, 'name')));
+    final roles = principals
+        .where((row) =>
+            _str(row, 'type_desc') == 'DATABASE_ROLE' &&
+            (query.isEmpty || _str(row, 'name').toLowerCase().contains(query)))
+        .toList()
+      ..sort((a, b) => _str(a, 'name').compareTo(_str(b, 'name')));
+    rows.add((
+      kind: 'security',
+      title: 'Безопасность',
+      count: users.length + roles.length,
+      schema: '',
+      category: '',
+      data: null
+    ));
     if (_securityCatalogExpanded) {
-      rows.add((kind: 'securityGroup', title: 'Пользователи', count: users.length, schema: '', category: 'users', data: null));
+      rows.add((
+        kind: 'securityGroup',
+        title: 'Пользователи',
+        count: users.length,
+        schema: '',
+        category: 'users',
+        data: null
+      ));
       if (_securityUsersExpanded) {
         if (!_catalogPrincipalsLoaded && _catalogExtrasLoading) {
-          rows.add((kind: 'loading', title: 'Загрузка пользователей…', count: 0, schema: '', category: '', data: null));
+          rows.add((
+            kind: 'loading',
+            title: 'Загрузка пользователей…',
+            count: 0,
+            schema: '',
+            category: '',
+            data: null
+          ));
         }
         for (final item in users) {
-          rows.add((kind: 'principal', title: _str(item, 'name'), count: 0, schema: '', category: 'user', data: item));
+          rows.add((
+            kind: 'principal',
+            title: _str(item, 'name'),
+            count: 0,
+            schema: '',
+            category: 'user',
+            data: item
+          ));
         }
       }
-      rows.add((kind: 'securityGroup', title: 'Роли', count: roles.length, schema: '', category: 'roles', data: null));
+      rows.add((
+        kind: 'securityGroup',
+        title: 'Роли',
+        count: roles.length,
+        schema: '',
+        category: 'roles',
+        data: null
+      ));
       if (_securityRolesExpanded) {
         if (!_catalogPrincipalsLoaded && _catalogExtrasLoading) {
-          rows.add((kind: 'loading', title: 'Загрузка ролей…', count: 0, schema: '', category: '', data: null));
+          rows.add((
+            kind: 'loading',
+            title: 'Загрузка ролей…',
+            count: 0,
+            schema: '',
+            category: '',
+            data: null
+          ));
         }
         for (final item in roles) {
-          rows.add((kind: 'principal', title: _str(item, 'name'), count: 0, schema: '', category: 'role', data: item));
+          rows.add((
+            kind: 'principal',
+            title: _str(item, 'name'),
+            count: 0,
+            schema: '',
+            category: 'role',
+            data: item
+          ));
         }
       }
     }
@@ -1687,11 +2139,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         switch (row.kind) {
           case 'schema':
             return _catalogTreeHeader(
-              title: row.title, count: row.count, icon: Icons.folder_outlined,
-              expanded: _expandedSchemas.contains(row.schema), depth: 0,
+              title: row.title,
+              count: row.count,
+              icon: Icons.folder_outlined,
+              expanded: _expandedSchemas.contains(row.schema),
+              depth: 0,
               onTap: () {
                 setState(() {
-                  if (!_expandedSchemas.add(row.schema)) _expandedSchemas.remove(row.schema);
+                  if (!_expandedSchemas.add(row.schema))
+                    _expandedSchemas.remove(row.schema);
                 });
                 if (!_catalogTypesLoaded) _loadCatalogExtras(principals: false);
               },
@@ -1699,36 +2155,56 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           case 'category':
             final key = '${row.schema}::${row.category}';
             return _catalogTreeHeader(
-              title: row.title, count: row.count, icon: _categoryIcon(row.title),
-              expanded: _expandedCatalogCategories.contains(key), depth: 1,
+              title: row.title,
+              count: row.count,
+              icon: _categoryIcon(row.title),
+              expanded: _expandedCatalogCategories.contains(key),
+              depth: 1,
               onTap: () {
                 setState(() {
-                  if (!_expandedCatalogCategories.add(key)) _expandedCatalogCategories.remove(key);
+                  if (!_expandedCatalogCategories.add(key))
+                    _expandedCatalogCategories.remove(key);
                 });
-                if (row.title == 'Пользовательские типы данных' && !_catalogTypesLoaded) {
+                if (row.title == 'Пользовательские типы данных' &&
+                    !_catalogTypesLoaded) {
                   _loadCatalogExtras(principals: false);
                 }
               },
             );
           case 'object':
-            return Padding(padding: const EdgeInsets.only(left: 30), child: _objectTile(row.data!, theme));
+            return Padding(
+                padding: const EdgeInsets.only(left: 30),
+                child: _objectTile(row.data!, theme));
           case 'userType':
-            return Padding(padding: const EdgeInsets.only(left: 30), child: _userTypeTile(row.data!));
+            return Padding(
+                padding: const EdgeInsets.only(left: 30),
+                child: _userTypeTile(row.data!));
           case 'security':
             return _catalogTreeHeader(
-              title: row.title, count: row.count, icon: Icons.security_outlined,
-              expanded: _securityCatalogExpanded, depth: 0,
+              title: row.title,
+              count: row.count,
+              icon: Icons.security_outlined,
+              expanded: _securityCatalogExpanded,
+              depth: 0,
               onTap: () {
-                setState(() => _securityCatalogExpanded = !_securityCatalogExpanded);
-                if (!_catalogPrincipalsLoaded) _loadCatalogExtras(principals: true);
+                setState(
+                    () => _securityCatalogExpanded = !_securityCatalogExpanded);
+                if (!_catalogPrincipalsLoaded)
+                  _loadCatalogExtras(principals: true);
               },
             );
           case 'securityGroup':
-            final expanded = row.category == 'users' ? _securityUsersExpanded : _securityRolesExpanded;
+            final expanded = row.category == 'users'
+                ? _securityUsersExpanded
+                : _securityRolesExpanded;
             return _catalogTreeHeader(
-              title: row.title, count: row.count,
-              icon: row.category == 'users' ? Icons.person_outline : Icons.admin_panel_settings_outlined,
-              expanded: expanded, depth: 1,
+              title: row.title,
+              count: row.count,
+              icon: row.category == 'users'
+                  ? Icons.person_outline
+                  : Icons.admin_panel_settings_outlined,
+              expanded: expanded,
+              depth: 1,
               onTap: () => setState(() {
                 if (row.category == 'users') {
                   _securityUsersExpanded = !_securityUsersExpanded;
@@ -1738,7 +2214,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               }),
             );
           case 'principal':
-            return Padding(padding: const EdgeInsets.only(left: 30), child: _principalTile(row.data!, isRole: row.category == 'role'));
+            return Padding(
+                padding: const EdgeInsets.only(left: 30),
+                child:
+                    _principalTile(row.data!, isRole: row.category == 'role'));
           default:
             return const Padding(
               padding: EdgeInsets.fromLTRB(44, 8, 8, 8),
@@ -1768,8 +2247,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             child: Row(children: [
               Icon(icon, size: 17),
               const SizedBox(width: 8),
-              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, fontWeight: depth == 0 ? FontWeight.w600 : FontWeight.w500))),
+              Expanded(
+                  child: Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight:
+                              depth == 0 ? FontWeight.w600 : FontWeight.w500))),
               Text('$count', style: Theme.of(context).textTheme.labelSmall),
               const SizedBox(width: 5),
               Icon(expanded ? Icons.expand_less : Icons.expand_more, size: 17),
@@ -1782,7 +2267,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Widget _userTypeTile(Map<String, dynamic> row) {
     final selected = identical(_selectedUserType, row) ||
-        (_selectedUserType != null && _str(_selectedUserType!, 'user_type_id') == _str(row, 'user_type_id'));
+        (_selectedUserType != null &&
+            _str(_selectedUserType!, 'user_type_id') ==
+                _str(row, 'user_type_id'));
     return ListTile(
       dense: true,
       visualDensity: VisualDensity.compact,
@@ -1790,9 +2277,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       selected: selected,
       leading: const Icon(Icons.data_object_outlined, size: 17),
       title: Text(_str(row, 'type_name'), style: const TextStyle(fontSize: 11)),
-      subtitle: Text(_str(row, 'is_table_type') == 'true' || _str(row, 'is_table_type') == '1'
-          ? 'Табличный тип'
-          : 'Базовый: ${_str(row, 'base_type')}', style: const TextStyle(fontSize: 10)),
+      subtitle: Text(
+          _str(row, 'is_table_type') == 'true' ||
+                  _str(row, 'is_table_type') == '1'
+              ? 'Табличный тип'
+              : 'Базовый: ${_str(row, 'base_type')}',
+          style: const TextStyle(fontSize: 10)),
       onTap: () => _selectUserType(row),
     );
   }
@@ -1805,9 +2295,12 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       visualDensity: VisualDensity.compact,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       selected: selected,
-      leading: Icon(isRole ? Icons.admin_panel_settings_outlined : Icons.person_outline, size: 17),
+      leading: Icon(
+          isRole ? Icons.admin_panel_settings_outlined : Icons.person_outline,
+          size: 17),
       title: Text(_str(row, 'name'), style: const TextStyle(fontSize: 11)),
-      subtitle: Text(_str(row, 'type_desc'), style: const TextStyle(fontSize: 10)),
+      subtitle:
+          Text(_str(row, 'type_desc'), style: const TextStyle(fontSize: 10)),
       onTap: () => _selectPrincipal(row),
     );
   }
@@ -1821,7 +2314,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _selectPrincipal(Map<String, dynamic> row) async {
-    _metadataHydrationPauseUntil = DateTime.now().add(const Duration(seconds: 5));
+    _metadataHydrationPauseUntil =
+        DateTime.now().add(const Duration(seconds: 5));
     final id = int.tryParse(_str(row, 'principal_id'));
     setState(() {
       _clearSelection();
@@ -1833,24 +2327,33 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (id == null) return;
     final server = widget.service.serverName;
     final databaseName = widget.service.activeDatabaseName;
-    if (_metadataMode != 'direct' && server.isNotEmpty && databaseName.isNotEmpty) {
+    if (_metadataMode != 'direct' &&
+        server.isNotEmpty &&
+        databaseName.isNotEmpty) {
       try {
         final db = await SqlStudioDatabase.instance;
         final repository = SqlServerMetadataRepository(db);
         final cached = await repository.loadObjectDetails(
-          serverName: server, databaseName: databaseName,
-          schemaName: '__security', objectName: 'principal:$id',
+          serverName: server,
+          databaseName: databaseName,
+          schemaName: '__security',
+          objectName: 'principal:$id',
         );
-        if (!mounted || _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) return;
+        if (!mounted ||
+            _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString())
+          return;
         final permissions = cached?.details['permissions'];
         if (permissions is List) {
           setState(() {
-            _principalPermissions = permissions.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+            _principalPermissions = permissions
+                .map((row) => Map<String, dynamic>.from(row as Map))
+                .toList();
             _principalPermissionsLoading = false;
           });
         }
         final fresh = cached != null &&
-            DateTime.now().difference(cached.syncedAt).inSeconds < _metadataIntervalSeconds;
+            DateTime.now().difference(cached.syncedAt).inSeconds <
+                _metadataIntervalSeconds;
         if (permissions is! List || (!fresh && _autoMetadataRefresh)) {
           unawaited(_refreshPrincipalPermissions(id, server, databaseName));
         }
@@ -1862,25 +2365,35 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     unawaited(_refreshPrincipalPermissions(id, server, databaseName));
   }
 
-  Future<void> _refreshPrincipalPermissions(int id, String server, String databaseName) async {
+  Future<void> _refreshPrincipalPermissions(
+      int id, String server, String databaseName) async {
     try {
-      final permissions = await widget.service.getDatabasePrincipalPermissions(principalId: id);
-      if (!mounted || _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) return;
+      final permissions =
+          await widget.service.getDatabasePrincipalPermissions(principalId: id);
+      if (!mounted ||
+          _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString())
+        return;
       setState(() {
         _principalPermissions = permissions;
         _principalPermissionsLoading = false;
       });
-      if (_metadataMode != 'direct' && server.isNotEmpty && databaseName.isNotEmpty) {
+      if (_metadataMode != 'direct' &&
+          server.isNotEmpty &&
+          databaseName.isNotEmpty) {
         final db = await SqlStudioDatabase.instance;
         final repository = SqlServerMetadataRepository(db);
         await repository.saveObjectDetails(
-          serverName: server, databaseName: databaseName,
-          schemaName: '__security', objectName: 'principal:$id',
+          serverName: server,
+          databaseName: databaseName,
+          schemaName: '__security',
+          objectName: 'principal:$id',
           details: {'permissions': permissions},
         );
       }
     } catch (error) {
-      if (!mounted || _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString()) return;
+      if (!mounted ||
+          _str(_selectedPrincipal ?? {}, 'principal_id') != id.toString())
+        return;
       setState(() {
         _error = 'Не удалось обновить разрешения субъекта: $error';
         _principalPermissionsLoading = false;
@@ -1897,12 +2410,19 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       'USER_TABLE' => Icons.table_chart_outlined,
       'VIEW' => Icons.visibility_outlined,
       'SQL_STORED_PROCEDURE' => Icons.play_circle_outline,
-      'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' || 'SQL_INLINE_TABLE_VALUED_FUNCTION' => Icons.functions,
+      'SQL_SCALAR_FUNCTION' ||
+      'SQL_TABLE_VALUED_FUNCTION' ||
+      'SQL_INLINE_TABLE_VALUED_FUNCTION' =>
+        Icons.functions,
       'SQL_TRIGGER' || 'CLR_TRIGGER' => Icons.bolt_outlined,
       'SYNONYM' => Icons.shortcut_outlined,
       'SEQUENCE_OBJECT' => Icons.format_list_numbered_outlined,
-      'FOREIGN_KEY_CONSTRAINT' || 'PRIMARY_KEY_CONSTRAINT' ||
-      'UNIQUE_CONSTRAINT' || 'CHECK_CONSTRAINT' || 'DEFAULT_CONSTRAINT' => Icons.rule_outlined,
+      'FOREIGN_KEY_CONSTRAINT' ||
+      'PRIMARY_KEY_CONSTRAINT' ||
+      'UNIQUE_CONSTRAINT' ||
+      'CHECK_CONSTRAINT' ||
+      'DEFAULT_CONSTRAINT' =>
+        Icons.rule_outlined,
       'SQL_AGGREGATE' => Icons.functions,
       'INTERNAL_TABLE' || 'SYSTEM_TABLE' => Icons.table_chart_outlined,
       'SERVICE_QUEUE' => Icons.list_alt_outlined,
@@ -1911,65 +2431,91 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     return Material(
       color: Colors.transparent,
       child: ListTile(
-      dense: true,
-      visualDensity: VisualDensity.compact,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      minLeadingWidth: 24,
-      hoverColor: Colors.transparent,
-      focusColor: Colors.transparent,
-      splashColor: Colors.transparent,
-      selected: selected,
-      selectedTileColor: theme.colorScheme.primaryContainer,
-      leading: Icon(icon, size: 17),
-      title: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
-      subtitle: Text(
-        type == 'SYNONYM'
-            ? 'Синоним → ${_str(row, 'base_object_name')}'
-            : (_str(row, 'is_ms_shipped') == '1' || _str(row, 'is_ms_shipped').toLowerCase() == 'true'
-                ? 'Системный объект · $schema'
-                : 'Схема: $schema'),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 9),
-      ),
-      trailing: PopupMenuButton<String>(
-        tooltip: 'Действия',
-        onSelected: (action) {
-          if (action == 'select') {
-            widget.onOpenQuery('SELECT TOP (1000) *\nFROM [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
-          } else if (action == 'execute') {
-            widget.onOpenQuery('EXEC [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
-          } else if (action == 'function') {
-            final qualified = '[${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}]';
-            widget.onOpenQuery(type == 'SQL_SCALAR_FUNCTION' ? 'SELECT $qualified();' : 'SELECT * FROM $qualified;');
-          } else if (action == 'insert' || action == 'update' || action == 'delete') {
-            _selectObject(row).then((_) { if (mounted) widget.onOpenQuery(_script(action)); });
-          } else if (action == 'definition') {
-            _selectObject(row).then((_) => _openDefinition());
-          }
-        },
-        itemBuilder: (_) => [
-          if (type == 'USER_TABLE' || type == 'SYSTEM_TABLE' || type == 'VIEW' || type == 'SYSTEM_VIEW')
-            const PopupMenuItem(value: 'select', child: Text('SELECT TOP (1000)')),
-          if (type == 'SQL_STORED_PROCEDURE')
-            const PopupMenuItem(value: 'execute', child: Text('Выполнить процедуру')),
-          if (type == 'SQL_SCALAR_FUNCTION' || type == 'SQL_TABLE_VALUED_FUNCTION' || type == 'SQL_INLINE_TABLE_VALUED_FUNCTION')
-            const PopupMenuItem(value: 'function', child: Text('Сформировать SELECT')),
-          if (type == 'USER_TABLE') ...[
-            const PopupMenuItem(value: 'insert', child: Text('Создать INSERT')),
-            const PopupMenuItem(value: 'update', child: Text('Создать UPDATE')),
-            const PopupMenuItem(value: 'delete', child: Text('Создать DELETE')),
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        minLeadingWidth: 24,
+        hoverColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        selected: selected,
+        selectedTileColor: theme.colorScheme.primaryContainer,
+        leading: Icon(icon, size: 17),
+        title: Text(name,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11)),
+        subtitle: Text(
+          type == 'SYNONYM'
+              ? 'Синоним → ${_str(row, 'base_object_name')}'
+              : (_str(row, 'is_ms_shipped') == '1' ||
+                      _str(row, 'is_ms_shipped').toLowerCase() == 'true'
+                  ? 'Системный объект · $schema'
+                  : 'Схема: $schema'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 9),
+        ),
+        trailing: PopupMenuButton<String>(
+          tooltip: 'Действия',
+          onSelected: (action) {
+            if (action == 'select') {
+              widget.onOpenQuery(
+                  'SELECT TOP (1000) *\nFROM [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
+            } else if (action == 'execute') {
+              widget.onOpenQuery(
+                  'EXEC [${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}];');
+            } else if (action == 'function') {
+              final qualified =
+                  '[${schema.replaceAll(']', ']]')}].[${name.replaceAll(']', ']]')}]';
+              widget.onOpenQuery(type == 'SQL_SCALAR_FUNCTION'
+                  ? 'SELECT $qualified();'
+                  : 'SELECT * FROM $qualified;');
+            } else if (action == 'insert' ||
+                action == 'update' ||
+                action == 'delete') {
+              _selectObject(row).then((_) {
+                if (mounted) widget.onOpenQuery(_script(action));
+              });
+            } else if (action == 'definition') {
+              _selectObject(row).then((_) => _openDefinition());
+            }
+          },
+          itemBuilder: (_) => [
+            if (type == 'USER_TABLE' ||
+                type == 'SYSTEM_TABLE' ||
+                type == 'VIEW' ||
+                type == 'SYSTEM_VIEW')
+              const PopupMenuItem(
+                  value: 'select', child: Text('SELECT TOP (1000)')),
+            if (type == 'SQL_STORED_PROCEDURE')
+              const PopupMenuItem(
+                  value: 'execute', child: Text('Выполнить процедуру')),
+            if (type == 'SQL_SCALAR_FUNCTION' ||
+                type == 'SQL_TABLE_VALUED_FUNCTION' ||
+                type == 'SQL_INLINE_TABLE_VALUED_FUNCTION')
+              const PopupMenuItem(
+                  value: 'function', child: Text('Сформировать SELECT')),
+            if (type == 'USER_TABLE') ...[
+              const PopupMenuItem(
+                  value: 'insert', child: Text('Создать INSERT')),
+              const PopupMenuItem(
+                  value: 'update', child: Text('Создать UPDATE')),
+              const PopupMenuItem(
+                  value: 'delete', child: Text('Создать DELETE')),
+            ],
+            if (type != 'USER_TABLE' && type != 'SYSTEM_TABLE')
+              const PopupMenuItem(
+                  value: 'definition', child: Text('Открыть SQL-код')),
           ],
-          if (type != 'USER_TABLE' && type != 'SYSTEM_TABLE') const PopupMenuItem(value: 'definition', child: Text('Открыть SQL-код')),
-        ],
-      ),
-      onTap: () => _selectObject(row),
+        ),
+        onTap: () => _selectObject(row),
       ),
     );
   }
 
   Future<void> _showAddColumnDialog() async {
-    if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE')
+      return;
     final selectedSchema = _schema!;
     final selectedObject = _object!;
     final selectedTarget = _qualifiedName();
@@ -1982,37 +2528,85 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Добавить столбец'),
-          content: SizedBox(width: 440, child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: nameController, autofocus: true, decoration: const InputDecoration(labelText: 'Имя столбца')),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: dataType,
-              decoration: const InputDecoration(labelText: 'Тип данных'),
-              items: const ['int', 'bigint', 'smallint', 'bit', 'decimal(18,2)', 'money', 'float', 'date', 'datetime2', 'uniqueidentifier', 'nvarchar(100)', 'nvarchar(255)', 'nvarchar(max)', 'varchar(100)', 'varchar(255)', 'varchar(max)', 'varbinary(max)']
-                .map((type) => DropdownMenuItem(value: type, child: Text(type))).toList(),
-              onChanged: (value) { if (value != null) setDialogState(() => dataType = value); },
-            ),
-            TextField(controller: defaultController, decoration: const InputDecoration(labelText: 'DEFAULT (необязательно)', hintText: 'например: GETDATE()')),
-            CheckboxListTile(value: nullable, contentPadding: EdgeInsets.zero, title: const Text('Допускает NULL'), onChanged: (value) => setDialogState(() => nullable = value ?? true)),
-          ])),
+          content: SizedBox(
+              width: 440,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(
+                    controller: nameController,
+                    autofocus: true,
+                    decoration:
+                        const InputDecoration(labelText: 'Имя столбца')),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: dataType,
+                  decoration: const InputDecoration(labelText: 'Тип данных'),
+                  items: const [
+                    'int',
+                    'bigint',
+                    'smallint',
+                    'bit',
+                    'decimal(18,2)',
+                    'money',
+                    'float',
+                    'date',
+                    'datetime2',
+                    'uniqueidentifier',
+                    'nvarchar(100)',
+                    'nvarchar(255)',
+                    'nvarchar(max)',
+                    'varchar(100)',
+                    'varchar(255)',
+                    'varchar(max)',
+                    'varbinary(max)'
+                  ]
+                      .map((type) =>
+                          DropdownMenuItem(value: type, child: Text(type)))
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => dataType = value);
+                  },
+                ),
+                TextField(
+                    controller: defaultController,
+                    decoration: const InputDecoration(
+                        labelText: 'DEFAULT (необязательно)',
+                        hintText: 'например: GETDATE()')),
+                CheckboxListTile(
+                    value: nullable,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Допускает NULL'),
+                    onChanged: (value) =>
+                        setDialogState(() => nullable = value ?? true)),
+              ])),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Продолжить')),
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Отмена')),
+            FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Продолжить')),
           ],
         ),
       ),
     );
-    if (confirmed != true) { nameController.dispose(); defaultController.dispose(); return; }
+    if (confirmed != true) {
+      nameController.dispose();
+      defaultController.dispose();
+      return;
+    }
     final name = nameController.text.trim();
     final defaultExpression = defaultController.text.trim();
     nameController.dispose();
     defaultController.dispose();
     if (name.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Укажите имя столбца.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Укажите имя столбца.')));
       return;
     }
     final escapedName = name.replaceAll(']', ']]');
-    final sql = 'ALTER TABLE $selectedTarget ADD [$escapedName] $dataType ${nullable ? 'NULL' : 'NOT NULL'}${defaultExpression.isEmpty ? '' : ' CONSTRAINT [DF_${escapedName}_Default] DEFAULT $defaultExpression'};';
+    final sql =
+        'ALTER TABLE $selectedTarget ADD [$escapedName] $dataType ${nullable ? 'NULL' : 'NOT NULL'}${defaultExpression.isEmpty ? '' : ' CONSTRAINT [DF_${escapedName}_Default] DEFAULT $defaultExpression'};';
     if (!mounted) return;
     final apply = await showDialog<bool>(
       context: context,
@@ -2020,26 +2614,40 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         title: const Text('Применить изменение структуры?'),
         content: SelectableText(sql),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Выполнить')),
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Выполнить')),
         ],
       ),
     );
-    if (apply != true || !mounted || _schema != selectedSchema || _object != selectedObject) return;
+    if (apply != true ||
+        !mounted ||
+        _schema != selectedSchema ||
+        _object != selectedObject) return;
     try {
       await widget.service.executeDdl(sql);
       await _reload(force: true);
       if (mounted) {
-        final updatedRows = _objects.where((row) => _str(row, 'schema_name') == selectedSchema && _str(row, 'object_name') == selectedObject).toList();
+        final updatedRows = _objects
+            .where((row) =>
+                _str(row, 'schema_name') == selectedSchema &&
+                _str(row, 'object_name') == selectedObject)
+            .toList();
         if (updatedRows.isNotEmpty) await _selectObject(updatedRows.first);
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось добавить столбец: $error')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Не удалось добавить столбец: $error')));
     }
   }
 
   Future<void> _confirmDropColumn(String columnName) async {
-    if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE')
+      return;
     final selectedSchema = _schema!;
     final selectedObject = _object!;
     final escaped = columnName.replaceAll(']', ']]');
@@ -2048,47 +2656,78 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Удалить столбец?'),
-        content: SelectableText('Операция может повлиять на индексы, ограничения и зависимости.\n\n$sql'),
+        content: SelectableText(
+            'Операция может повлиять на индексы, ограничения и зависимости.\n\n$sql'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
-            onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена')),
+          FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Удалить')),
         ],
       ),
     );
-    if (confirmed != true || !mounted || _schema != selectedSchema || _object != selectedObject) return;
+    if (confirmed != true ||
+        !mounted ||
+        _schema != selectedSchema ||
+        _object != selectedObject) return;
     try {
       await widget.service.executeDdl(sql);
       await _reload(force: true);
       if (mounted) {
-        final updatedRows = _objects.where((row) => _str(row, 'schema_name') == selectedSchema && _str(row, 'object_name') == selectedObject).toList();
+        final updatedRows = _objects
+            .where((row) =>
+                _str(row, 'schema_name') == selectedSchema &&
+                _str(row, 'object_name') == selectedObject)
+            .toList();
         if (updatedRows.isNotEmpty) await _selectObject(updatedRows.first);
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось удалить столбец: $error')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Не удалось удалить столбец: $error')));
     }
   }
+
   Future<void> _editDataRow(Map<String, dynamic>? row) async {
-    if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE')
+      return;
     final selectedSchema = _schema!;
     final selectedObject = _object!;
     if (row != null) {
       await _loadExtendedDetails();
-      if (!mounted || _schema != selectedSchema || _object != selectedObject) return;
-      final primaryKeys = _indexes.where((item) => item['is_primary_key'] == true || _str(item, 'is_primary_key') == '1' || _str(item, 'is_primary_key').toLowerCase() == 'true')
-          .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet().toList();
+      if (!mounted || _schema != selectedSchema || _object != selectedObject)
+        return;
+      final primaryKeys = _indexes
+          .where((item) =>
+              item['is_primary_key'] == true ||
+              _str(item, 'is_primary_key') == '1' ||
+              _str(item, 'is_primary_key').toLowerCase() == 'true')
+          .map((item) => _str(item, 'column_name'))
+          .where((name) => name.isNotEmpty)
+          .toSet()
+          .toList();
       if (primaryKeys.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Редактирование и удаление требуют первичного ключа.')));
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content:
+                  Text('Редактирование и удаление требуют первичного ключа.')));
         return;
       }
     }
     final controllers = <String, TextEditingController>{};
     for (final column in _columns) {
       final name = _str(column, 'COLUMN_NAME');
-      final identity = _str(column, 'is_identity') == '1' || _str(column, 'is_identity').toLowerCase() == 'true';
-      final computed = _str(column, 'is_computed') == '1' || _str(column, 'is_computed').toLowerCase() == 'true';
+      final identity = _str(column, 'is_identity') == '1' ||
+          _str(column, 'is_identity').toLowerCase() == 'true';
+      final computed = _str(column, 'is_computed') == '1' ||
+          _str(column, 'is_computed').toLowerCase() == 'true';
       if (name.isNotEmpty && !identity && !computed) {
-        controllers[name] = TextEditingController(text: row?[name]?.toString() ?? '');
+        controllers[name] =
+            TextEditingController(text: row?[name]?.toString() ?? '');
       }
     }
     try {
@@ -2096,17 +2735,30 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(row == null ? 'Добавить строку' : 'Изменить строку'),
-          content: SizedBox(width: 560, height: 480, child: ListView(
-            children: [for (final entry in controllers.entries)
-              Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(
-                controller: entry.value,
-                decoration: InputDecoration(labelText: entry.key, isDense: true, border: const OutlineInputBorder()),
+          content: SizedBox(
+              width: 560,
+              height: 480,
+              child: ListView(
+                children: [
+                  for (final entry in controllers.entries)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: TextField(
+                          controller: entry.value,
+                          decoration: InputDecoration(
+                              labelText: entry.key,
+                              isDense: true,
+                              border: const OutlineInputBorder()),
+                        )),
+                ],
               )),
-            ],
-          )),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Сохранить')),
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Отмена')),
+            FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Сохранить')),
           ],
         ),
       );
@@ -2114,141 +2766,236 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final values = <String, dynamic>{};
       for (final entry in controllers.entries) {
         final value = entry.value.text;
-        if (row == null) { if (value.isNotEmpty) values[entry.key] = value; }
-        else if (value != (row[entry.key]?.toString() ?? '')) { values[entry.key] = value.isEmpty ? null : value; }
+        if (row == null) {
+          if (value.isNotEmpty) values[entry.key] = value;
+        } else if (value != (row[entry.key]?.toString() ?? '')) {
+          values[entry.key] = value.isEmpty ? null : value;
+        }
       }
       if (row == null) {
-        await widget.service.insertObjectRow(schema: selectedSchema, objectName: selectedObject, values: values);
+        await widget.service.insertObjectRow(
+            schema: selectedSchema, objectName: selectedObject, values: values);
       } else if (values.isNotEmpty) {
-        final keyColumns = _indexes.where((item) => item['is_primary_key'] == true || _str(item, 'is_primary_key') == '1' || _str(item, 'is_primary_key').toLowerCase() == 'true')
-            .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet();
-        final keyValues = <String, dynamic>{for (final key in keyColumns) key: row[key]};
-        await widget.service.updateObjectRow(schema: selectedSchema, objectName: selectedObject, keyValues: keyValues, values: values);
+        final keyColumns = _indexes
+            .where((item) =>
+                item['is_primary_key'] == true ||
+                _str(item, 'is_primary_key') == '1' ||
+                _str(item, 'is_primary_key').toLowerCase() == 'true')
+            .map((item) => _str(item, 'column_name'))
+            .where((name) => name.isNotEmpty)
+            .toSet();
+        final keyValues = <String, dynamic>{
+          for (final key in keyColumns) key: row[key]
+        };
+        await widget.service.updateObjectRow(
+            schema: selectedSchema,
+            objectName: selectedObject,
+            keyValues: keyValues,
+            values: values);
       }
-      if (mounted && _schema == selectedSchema && _object == selectedObject) await _reloadDataPage();
+      if (mounted && _schema == selectedSchema && _object == selectedObject)
+        await _reloadDataPage();
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось сохранить строку: $error')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Не удалось сохранить строку: $error')));
     } finally {
-      for (final controller in controllers.values) { controller.dispose(); }
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
     }
   }
 
   Future<void> _deleteDataRow(Map<String, dynamic> row) async {
-    if (_schema == null || _object == null || _objectType != 'USER_TABLE') return;
+    if (_schema == null || _object == null || _objectType != 'USER_TABLE')
+      return;
     final selectedSchema = _schema!;
     final selectedObject = _object!;
     await _loadExtendedDetails();
-    if (!mounted || _schema != selectedSchema || _object != selectedObject) return;
-    final keyColumns = _indexes.where((item) => item['is_primary_key'] == true || _str(item, 'is_primary_key') == '1' || _str(item, 'is_primary_key').toLowerCase() == 'true')
-        .map((item) => _str(item, 'column_name')).where((name) => name.isNotEmpty).toSet();
+    if (!mounted || _schema != selectedSchema || _object != selectedObject)
+      return;
+    final keyColumns = _indexes
+        .where((item) =>
+            item['is_primary_key'] == true ||
+            _str(item, 'is_primary_key') == '1' ||
+            _str(item, 'is_primary_key').toLowerCase() == 'true')
+        .map((item) => _str(item, 'column_name'))
+        .where((name) => name.isNotEmpty)
+        .toSet();
     if (keyColumns.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Удаление требует первичного ключа.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Удаление требует первичного ключа.')));
       return;
     }
-    final keyValues = <String, dynamic>{for (final key in keyColumns) key: row[key]};
+    final keyValues = <String, dynamic>{
+      for (final key in keyColumns) key: row[key]
+    };
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Удалить строку?'),
-        content: Text('Будет удалена одна строка по первичному ключу: ${keyValues.entries.map((e) => '${e.key} = ${e.value}').join(', ')}'),
+        content: Text(
+            'Будет удалена одна строка по первичному ключу: ${keyValues.entries.map((e) => '${e.key} = ${e.value}').join(', ')}'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
-            onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена')),
+          FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Удалить')),
         ],
       ),
     );
-    if (confirmed != true || !mounted || _schema != selectedSchema || _object != selectedObject) return;
+    if (confirmed != true ||
+        !mounted ||
+        _schema != selectedSchema ||
+        _object != selectedObject) return;
     try {
-      await widget.service.deleteObjectRow(schema: selectedSchema, objectName: selectedObject, keyValues: keyValues);
-      if (mounted && _schema == selectedSchema && _object == selectedObject) await _reloadDataPage();
+      await widget.service.deleteObjectRow(
+          schema: selectedSchema,
+          objectName: selectedObject,
+          keyValues: keyValues);
+      if (mounted && _schema == selectedSchema && _object == selectedObject)
+        await _reloadDataPage();
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось удалить строку: $error')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Не удалось удалить строку: $error')));
     }
   }
+
   String _createTableScript() {
     final definitions = <String>[];
     for (final row in _columns) {
       final name = _str(row, 'COLUMN_NAME').replaceAll(']', ']]');
       final type = _str(row, 'DATA_TYPE');
       if (name.isEmpty || type.isEmpty) continue;
-      final computed = _str(row, 'is_computed') == '1' || _str(row, 'is_computed').toLowerCase() == 'true';
+      final computed = _str(row, 'is_computed') == '1' ||
+          _str(row, 'is_computed').toLowerCase() == 'true';
       final computedDefinition = _str(row, 'computed_definition');
       if (computed && computedDefinition.isNotEmpty) {
-        final persisted = _str(row, 'is_persisted') == '1' || _str(row, 'is_persisted').toLowerCase() == 'true';
-        definitions.add('  [$name] AS $computedDefinition${persisted ? ' PERSISTED' : ''}');
+        final persisted = _str(row, 'is_persisted') == '1' ||
+            _str(row, 'is_persisted').toLowerCase() == 'true';
+        definitions.add(
+            '  [$name] AS $computedDefinition${persisted ? ' PERSISTED' : ''}');
         continue;
       }
       final maxLength = int.tryParse(_str(row, 'max_length')) ?? 0;
       final precision = _str(row, 'precision');
       final scale = _str(row, 'scale');
       var typeSql = '[$type]';
-      if (['varchar', 'char', 'varbinary', 'binary'].contains(type.toLowerCase())) {
-        typeSql += maxLength == -1 ? '(MAX)' : '(${maxLength > 0 ? maxLength : 1})';
+      if (['varchar', 'char', 'varbinary', 'binary']
+          .contains(type.toLowerCase())) {
+        typeSql +=
+            maxLength == -1 ? '(MAX)' : '(${maxLength > 0 ? maxLength : 1})';
       } else if (['nvarchar', 'nchar'].contains(type.toLowerCase())) {
-        typeSql += maxLength == -1 ? '(MAX)' : '(${maxLength > 0 ? maxLength ~/ 2 : 1})';
+        typeSql += maxLength == -1
+            ? '(MAX)'
+            : '(${maxLength > 0 ? maxLength ~/ 2 : 1})';
       } else if (['decimal', 'numeric'].contains(type.toLowerCase())) {
-        typeSql += '(${precision.isEmpty ? '18' : precision},${scale.isEmpty ? '0' : scale})';
-      } else if (['datetime2', 'datetimeoffset', 'time'].contains(type.toLowerCase())) {
+        typeSql +=
+            '(${precision.isEmpty ? '18' : precision},${scale.isEmpty ? '0' : scale})';
+      } else if (['datetime2', 'datetimeoffset', 'time']
+          .contains(type.toLowerCase())) {
         typeSql += '(${scale.isEmpty ? '7' : scale})';
       }
-      final identity = _str(row, 'is_identity') == '1' || _str(row, 'is_identity').toLowerCase() == 'true';
-      final identitySeed = _str(row, 'identity_seed').isEmpty ? '1' : _str(row, 'identity_seed');
-      final identityIncrement = _str(row, 'identity_increment').isEmpty ? '1' : _str(row, 'identity_increment');
+      final identity = _str(row, 'is_identity') == '1' ||
+          _str(row, 'is_identity').toLowerCase() == 'true';
+      final identitySeed =
+          _str(row, 'identity_seed').isEmpty ? '1' : _str(row, 'identity_seed');
+      final identityIncrement = _str(row, 'identity_increment').isEmpty
+          ? '1'
+          : _str(row, 'identity_increment');
       final nullable = _str(row, 'IS_NULLABLE') == 'YES';
       final defaultValue = _str(row, 'default_definition');
-      definitions.add('  [$name] $typeSql${identity ? ' IDENTITY($identitySeed,$identityIncrement)' : ''}${nullable ? ' NULL' : ' NOT NULL'}${defaultValue.isEmpty ? '' : ' DEFAULT $defaultValue'}');
+      definitions.add(
+          '  [$name] $typeSql${identity ? ' IDENTITY($identitySeed,$identityIncrement)' : ''}${nullable ? ' NULL' : ' NOT NULL'}${defaultValue.isEmpty ? '' : ' DEFAULT $defaultValue'}');
     }
-    if (definitions.isEmpty) return 'CREATE TABLE [dbo].[NewTable] ([Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY);';
+    if (definitions.isEmpty)
+      return 'CREATE TABLE [dbo].[NewTable] ([Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY);';
     final constraintGroups = <String, List<Map<String, dynamic>>>{};
     for (final constraint in _constraints) {
       final name = _str(constraint, 'constraint_name');
       if (name.isNotEmpty) (constraintGroups[name] ??= []).add(constraint);
     }
     for (final entry in constraintGroups.entries) {
-      final rows = entry.value..sort((a, b) =>
-        (int.tryParse(_str(a, 'ordinal')) ?? 0).compareTo(int.tryParse(_str(b, 'ordinal')) ?? 0));
+      final rows = entry.value
+        ..sort((a, b) => (int.tryParse(_str(a, 'ordinal')) ?? 0)
+            .compareTo(int.tryParse(_str(b, 'ordinal')) ?? 0));
       final kind = _str(rows.first, 'constraint_type').toUpperCase();
       final name = entry.key.replaceAll(']', ']]');
-      final columns = rows.map((row) => _str(row, 'column_name'))
-          .where((value) => value.isNotEmpty).toSet();
+      final columns = rows
+          .map((row) => _str(row, 'column_name'))
+          .where((value) => value.isNotEmpty)
+          .toSet();
       if (kind == 'PRIMARY_KEY_CONSTRAINT' && columns.isNotEmpty) {
-        definitions.add('  CONSTRAINT [$name] PRIMARY KEY (${columns.map((value) => '[${value.replaceAll(']', ']]')}]').join(', ')})');
+        definitions.add(
+            '  CONSTRAINT [$name] PRIMARY KEY (${columns.map((value) => '[${value.replaceAll(']', ']]')}]').join(', ')})');
       } else if (kind == 'UNIQUE_CONSTRAINT' && columns.isNotEmpty) {
-        definitions.add('  CONSTRAINT [$name] UNIQUE (${columns.map((value) => '[${value.replaceAll(']', ']]')}]').join(', ')})');
+        definitions.add(
+            '  CONSTRAINT [$name] UNIQUE (${columns.map((value) => '[${value.replaceAll(']', ']]')}]').join(', ')})');
       } else if (kind == 'CHECK_CONSTRAINT') {
         final expression = _str(rows.first, 'definition');
-        if (expression.isNotEmpty) definitions.add('  CONSTRAINT [$name] CHECK $expression');
+        if (expression.isNotEmpty)
+          definitions.add('  CONSTRAINT [$name] CHECK $expression');
       }
     }
     final schema = (_schema ?? 'dbo').replaceAll(']', ']]');
-    final tableScript = 'CREATE TABLE [$schema].[NewTable] (\n${definitions.join(',\n')}\n);';
+    final tableScript =
+        'CREATE TABLE [$schema].[NewTable] (\n${definitions.join(',\n')}\n);';
     final groupedIndexes = <String, List<Map<String, dynamic>>>{};
     for (final index in _indexes) {
       final indexName = _str(index, 'index_name');
-      final isPrimary = _str(index, 'is_primary_key') == '1' || _str(index, 'is_primary_key').toLowerCase() == 'true';
-      final isConstraint = _str(index, 'is_unique_constraint') == '1' || _str(index, 'is_unique_constraint').toLowerCase() == 'true';
-      if (indexName.isNotEmpty && !isPrimary && !isConstraint && _str(index, 'is_disabled') != '1' && _str(index, 'is_disabled').toLowerCase() != 'true' && !_str(index, 'index_type').toUpperCase().contains('COLUMNSTORE')) {
+      final isPrimary = _str(index, 'is_primary_key') == '1' ||
+          _str(index, 'is_primary_key').toLowerCase() == 'true';
+      final isConstraint = _str(index, 'is_unique_constraint') == '1' ||
+          _str(index, 'is_unique_constraint').toLowerCase() == 'true';
+      if (indexName.isNotEmpty &&
+          !isPrimary &&
+          !isConstraint &&
+          _str(index, 'is_disabled') != '1' &&
+          _str(index, 'is_disabled').toLowerCase() != 'true' &&
+          !_str(index, 'index_type').toUpperCase().contains('COLUMNSTORE')) {
         (groupedIndexes[indexName] ??= []).add(index);
       }
     }
     final indexScripts = <String>[];
     for (final entry in groupedIndexes.entries) {
       final rows = entry.value;
-      final keyColumns = rows.where((row) => _str(row, 'is_included_column') != '1' && _str(row, 'is_included_column').toLowerCase() != 'true')
-          .map((row) => _str(row, 'column_name')).where((name) => name.isNotEmpty).toSet();
-      final includedColumns = rows.where((row) => _str(row, 'is_included_column') == '1' || _str(row, 'is_included_column').toLowerCase() == 'true')
-          .map((row) => _str(row, 'column_name')).where((name) => name.isNotEmpty).toSet();
+      final keyColumns = rows
+          .where((row) =>
+              _str(row, 'is_included_column') != '1' &&
+              _str(row, 'is_included_column').toLowerCase() != 'true')
+          .map((row) => _str(row, 'column_name'))
+          .where((name) => name.isNotEmpty)
+          .toSet();
+      final includedColumns = rows
+          .where((row) =>
+              _str(row, 'is_included_column') == '1' ||
+              _str(row, 'is_included_column').toLowerCase() == 'true')
+          .map((row) => _str(row, 'column_name'))
+          .where((name) => name.isNotEmpty)
+          .toSet();
       if (keyColumns.isEmpty) continue;
-      final unique = _str(rows.first, 'is_unique') == '1' || _str(rows.first, 'is_unique').toLowerCase() == 'true';
+      final unique = _str(rows.first, 'is_unique') == '1' ||
+          _str(rows.first, 'is_unique').toLowerCase() == 'true';
       final indexType = _str(rows.first, 'index_type').toUpperCase();
-      final clustered = indexType.contains('CLUSTERED') && !indexType.contains('NONCLUSTERED');
+      final clustered = indexType.contains('CLUSTERED') &&
+          !indexType.contains('NONCLUSTERED');
       final indexName = entry.key.replaceAll(']', ']]');
-      final keys = keyColumns.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ');
-      final includes = includedColumns.isEmpty ? '' : ' INCLUDE (${includedColumns.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ')})';
+      final keys = keyColumns
+          .map((name) => '[${name.replaceAll(']', ']]')}]')
+          .join(', ');
+      final includes = includedColumns.isEmpty
+          ? ''
+          : ' INCLUDE (${includedColumns.map((name) => '[${name.replaceAll(']', ']]')}]').join(', ')})';
       final filter = _str(rows.first, 'filter_definition');
       final filterSql = filter.isEmpty ? '' : ' WHERE $filter';
-      indexScripts.add('CREATE ${unique ? 'UNIQUE ' : ''}${clustered ? 'CLUSTERED' : 'NONCLUSTERED'} INDEX [$indexName] ON [$schema].[NewTable] ($keys)$includes$filterSql;');
+      indexScripts.add(
+          'CREATE ${unique ? 'UNIQUE ' : ''}${clustered ? 'CLUSTERED' : 'NONCLUSTERED'} INDEX [$indexName] ON [$schema].[NewTable] ($keys)$includes$filterSql;');
     }
     final foreignKeyGroups = <String, List<Map<String, dynamic>>>{};
     for (final foreignKey in _foreignKeys) {
@@ -2257,22 +3004,35 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
     final foreignKeyScripts = <String>[];
     for (final entry in foreignKeyGroups.entries) {
-      final rows = entry.value..sort((a, b) =>
-        (int.tryParse(_str(a, 'constraint_column_id')) ?? 0)
+      final rows = entry.value
+        ..sort((a, b) => (int.tryParse(_str(a, 'constraint_column_id')) ?? 0)
             .compareTo(int.tryParse(_str(b, 'constraint_column_id')) ?? 0));
-      final localColumns = rows.map((row) => _str(row, 'column_name'))
-          .where((value) => value.isNotEmpty).map((value) => '[${value.replaceAll(']', ']]')}]').join(', ');
-      final remoteColumns = rows.map((row) => _str(row, 'referenced_column'))
-          .where((value) => value.isNotEmpty).map((value) => '[${value.replaceAll(']', ']]')}]').join(', ');
+      final localColumns = rows
+          .map((row) => _str(row, 'column_name'))
+          .where((value) => value.isNotEmpty)
+          .map((value) => '[${value.replaceAll(']', ']]')}]')
+          .join(', ');
+      final remoteColumns = rows
+          .map((row) => _str(row, 'referenced_column'))
+          .where((value) => value.isNotEmpty)
+          .map((value) => '[${value.replaceAll(']', ']]')}]')
+          .join(', ');
       if (localColumns.isEmpty || remoteColumns.isEmpty) continue;
-      final remoteSchema = _str(rows.first, 'referenced_schema').replaceAll(']', ']]');
-      final remoteObject = _str(rows.first, 'referenced_object').replaceAll(']', ']]');
+      final remoteSchema =
+          _str(rows.first, 'referenced_schema').replaceAll(']', ']]');
+      final remoteObject =
+          _str(rows.first, 'referenced_object').replaceAll(']', ']]');
       final name = entry.key.replaceAll(']', ']]');
       final deleteAction = _str(rows.first, 'delete_referential_action_desc');
       final updateAction = _str(rows.first, 'update_referential_action_desc');
-      final onDelete = deleteAction.isEmpty || deleteAction == 'NO_ACTION' ? '' : ' ON DELETE ${deleteAction.replaceAll('_', ' ')}';
-      final onUpdate = updateAction.isEmpty || updateAction == 'NO_ACTION' ? '' : ' ON UPDATE ${updateAction.replaceAll('_', ' ')}';
-      foreignKeyScripts.add('ALTER TABLE [$schema].[NewTable] ADD CONSTRAINT [$name] FOREIGN KEY ($localColumns) REFERENCES [$remoteSchema].[$remoteObject] ($remoteColumns)$onDelete$onUpdate;');
+      final onDelete = deleteAction.isEmpty || deleteAction == 'NO_ACTION'
+          ? ''
+          : ' ON DELETE ${deleteAction.replaceAll('_', ' ')}';
+      final onUpdate = updateAction.isEmpty || updateAction == 'NO_ACTION'
+          ? ''
+          : ' ON UPDATE ${updateAction.replaceAll('_', ' ')}';
+      foreignKeyScripts.add(
+          'ALTER TABLE [$schema].[NewTable] ADD CONSTRAINT [$name] FOREIGN KEY ($localColumns) REFERENCES [$remoteSchema].[$remoteObject] ($remoteColumns)$onDelete$onUpdate;');
     }
     return [tableScript, ...indexScripts, ...foreignKeyScripts].join('\n\n');
   }
@@ -2283,11 +3043,18 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       'USER_TABLE' => 'TABLE',
       'VIEW' => 'VIEW',
       'SQL_STORED_PROCEDURE' || 'CLR_STORED_PROCEDURE' => 'PROCEDURE',
-      'SQL_SCALAR_FUNCTION' || 'SQL_TABLE_VALUED_FUNCTION' || 'SQL_INLINE_TABLE_VALUED_FUNCTION' || 'CLR_SCALAR_FUNCTION' || 'CLR_TABLE_VALUED_FUNCTION' => 'FUNCTION',
+      'SQL_SCALAR_FUNCTION' ||
+      'SQL_TABLE_VALUED_FUNCTION' ||
+      'SQL_INLINE_TABLE_VALUED_FUNCTION' ||
+      'CLR_SCALAR_FUNCTION' ||
+      'CLR_TABLE_VALUED_FUNCTION' =>
+        'FUNCTION',
       _ => null,
     };
     if (type == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Удаление этого типа объекта из обозревателя пока недоступно.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Удаление этого типа объекта из обозревателя пока недоступно.')));
       return;
     }
     final properties = _objectAuxiliary['properties'];
@@ -2295,7 +3062,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       final shipped = _str(properties.first, 'is_ms_shipped').toLowerCase();
       if (shipped == '1' || shipped == 'true') {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Системные объекты нельзя удалять из обозревателя.')),
+          const SnackBar(
+              content:
+                  Text('Системные объекты нельзя удалять из обозревателя.')),
         );
         return;
       }
@@ -2305,11 +3074,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Удалить объект?'),
-        content: SelectableText('Операция необратима. Будет выполнен SQL:\n\n$sql'),
+        content:
+            SelectableText('Операция необратима. Будет выполнен SQL:\n\n$sql'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Удалить'),
           ),
@@ -2322,21 +3095,31 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (!mounted) return;
       _clearSelection();
       await _reload(force: true);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Объект удалён.')));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Объект удалён.')));
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось удалить объект: $error')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Не удалось удалить объект: $error')));
     }
   }
+
   void _openNewObjectTemplate(String kind) {
     final sql = switch (kind) {
       'view' => 'CREATE VIEW [dbo].[NewView] AS\nSELECT 1 AS [ExampleColumn];',
-      'procedure' => 'CREATE PROCEDURE [dbo].[NewProcedure]\nAS\nBEGIN\n  SET NOCOUNT ON;\n  SELECT 1 AS [ExampleColumn];\nEND;',
-      'function' => 'CREATE FUNCTION [dbo].[NewFunction]()\nRETURNS int\nAS\nBEGIN\n  RETURN 1;\nEND;',
-      'trigger' => 'CREATE TRIGGER [dbo].[NewTrigger] ON [dbo].[TargetTable]\nAFTER INSERT\nAS\nBEGIN\n  SET NOCOUNT ON;\nEND;',
-      _ => 'CREATE TABLE [dbo].[NewTable] (\n  [Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY\n);',
+      'procedure' =>
+        'CREATE PROCEDURE [dbo].[NewProcedure]\nAS\nBEGIN\n  SET NOCOUNT ON;\n  SELECT 1 AS [ExampleColumn];\nEND;',
+      'function' =>
+        'CREATE FUNCTION [dbo].[NewFunction]()\nRETURNS int\nAS\nBEGIN\n  RETURN 1;\nEND;',
+      'trigger' =>
+        'CREATE TRIGGER [dbo].[NewTrigger] ON [dbo].[TargetTable]\nAFTER INSERT\nAS\nBEGIN\n  SET NOCOUNT ON;\nEND;',
+      _ =>
+        'CREATE TABLE [dbo].[NewTable] (\n  [Id] int IDENTITY(1,1) NOT NULL PRIMARY KEY\n);',
     };
     widget.onOpenQuery(sql);
   }
+
   String _qualifiedName() {
     final schema = (_schema ?? '').replaceAll(']', ']]');
     final name = (_object ?? '').replaceAll(']', ']]');
@@ -2345,9 +3128,23 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   String _script(String action) {
     final target = _qualifiedName();
-    final columns = _columns.where((row) => row['is_identity']?.toString() != '1' && row['is_computed']?.toString() != '1' && row['is_identity'] != true && row['is_computed'] != true).map((row) => _str(row, 'COLUMN_NAME')).where((s) => s.isNotEmpty).toList();
-    final keys = _indexes.where((row) => row['is_primary_key'] == true || row['is_primary_key']?.toString() == '1')
-        .map((row) => _str(row, 'column_name')).where((s) => s.isNotEmpty).toSet().toList();
+    final columns = _columns
+        .where((row) =>
+            row['is_identity']?.toString() != '1' &&
+            row['is_computed']?.toString() != '1' &&
+            row['is_identity'] != true &&
+            row['is_computed'] != true)
+        .map((row) => _str(row, 'COLUMN_NAME'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final keys = _indexes
+        .where((row) =>
+            row['is_primary_key'] == true ||
+            row['is_primary_key']?.toString() == '1')
+        .map((row) => _str(row, 'column_name'))
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList();
     switch (action) {
       case 'select':
         return 'SELECT TOP (1000) *\nFROM $target;';
@@ -2355,10 +3152,18 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         if (columns.isEmpty) return 'INSERT INTO $target DEFAULT VALUES;';
         return 'INSERT INTO $target (\n  ${columns.map((c) => '[${c.replaceAll(']', ']]')}]').join(',\n  ')}\n)\nVALUES (\n  ${columns.map((_) => 'NULL').join(',\n  ')}\n);';
       case 'update':
-        final where = keys.isEmpty ? '-- Укажите условие WHERE перед выполнением' : keys.map((k) => '[${k.replaceAll(']', ']]')}] = NULL').join(' AND ');
+        final where = keys.isEmpty
+            ? '-- Укажите условие WHERE перед выполнением'
+            : keys
+                .map((k) => '[${k.replaceAll(']', ']]')}] = NULL')
+                .join(' AND ');
         return 'UPDATE $target\nSET ${columns.isEmpty ? '[Column] = NULL' : '[${columns.first.replaceAll(']', ']]')}] = NULL'}\nWHERE $where;';
       case 'delete':
-        final where = keys.isEmpty ? '-- Укажите условие WHERE перед выполнением' : keys.map((k) => '[${k.replaceAll(']', ']]')}] = NULL').join(' AND ');
+        final where = keys.isEmpty
+            ? '-- Укажите условие WHERE перед выполнением'
+            : keys
+                .map((k) => '[${k.replaceAll(']', ']]')}] = NULL')
+                .join(' AND ');
         return 'DELETE FROM $target\nWHERE $where;';
       default:
         return _definition ?? '';
@@ -2368,19 +3173,25 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   Future<void> _openDefinition() async {
     if (_schema == null || _object == null) return;
     try {
-      final definition = await widget.service.getObjectDefinition(schema: _schema!, objectName: _object!);
+      final definition = await widget.service
+          .getObjectDefinition(schema: _schema!, objectName: _object!);
       if (!mounted) return;
       if (definition == null || definition.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Исходный SQL-код недоступен для этого объекта.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Исходный SQL-код недоступен для этого объекта.')));
       } else {
         final editableDefinition = definition.replaceFirstMapped(
-          RegExp(r'^\s*CREATE(?:\s+OR\s+ALTER)?\s+(VIEW|PROC(?:EDURE)?|FUNCTION|TRIGGER)', caseSensitive: false),
+          RegExp(
+              r'^\s*CREATE(?:\s+OR\s+ALTER)?\s+(VIEW|PROC(?:EDURE)?|FUNCTION|TRIGGER)',
+              caseSensitive: false),
           (match) => 'ALTER ${match.group(1)}',
         );
         widget.onOpenQuery(editableDefinition);
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось получить SQL-код: $error')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Не удалось получить SQL-код: $error')));
     }
   }
 
@@ -2458,9 +3269,14 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                       ),
                     ),
                   IconButton(
-                    tooltip: _catalogVisible ? 'Свернуть каталог объектов' : 'Показать каталог объектов',
-                    onPressed: () => setState(() => _catalogVisible = !_catalogVisible),
-                    icon: Icon(_catalogVisible ? Icons.chevron_left : Icons.chevron_right),
+                    tooltip: _catalogVisible
+                        ? 'Свернуть каталог объектов'
+                        : 'Показать каталог объектов',
+                    onPressed: () =>
+                        setState(() => _catalogVisible = !_catalogVisible),
+                    icon: Icon(_catalogVisible
+                        ? Icons.chevron_left
+                        : Icons.chevron_right),
                   ),
                   const Spacer(),
                   PopupMenuButton<String>(
@@ -2469,15 +3285,20 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     icon: const Icon(Icons.add_box_outlined),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'table', child: Text('Таблица')),
-                      PopupMenuItem(value: 'view', child: Text('Представление')),
-                      PopupMenuItem(value: 'procedure', child: Text('Хранимая процедура')),
+                      PopupMenuItem(
+                          value: 'view', child: Text('Представление')),
+                      PopupMenuItem(
+                          value: 'procedure',
+                          child: Text('Хранимая процедура')),
                       PopupMenuItem(value: 'function', child: Text('Функция')),
                       PopupMenuItem(value: 'trigger', child: Text('Триггер')),
                     ],
                   ),
                   IconButton(
                     tooltip: 'Обновить дерево',
-                    onPressed: _loading || _metadataRefreshing ? null : () => _reload(force: true),
+                    onPressed: _loading || _metadataRefreshing
+                        ? null
+                        : () => _reload(force: true),
                     icon: _loading
                         ? const SizedBox(
                             width: 18,
@@ -2502,39 +3323,70 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   children: [
                     SizedBox(
                       width: _catalogVisible ? _catalogWidth : 0,
-                      child: _catalogVisible ? _ExplorerPanel(
-                        title: 'Каталог объектов',
-                        count: objects.length,
-                        searchHint: 'Поиск таблиц, представлений, процедур...',
-                        searchText: _objectSearch,
-                        onSearchChanged: (value) => setState(() => _objectSearch = value),
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-                              child: DropdownButtonFormField<String>(
-                                initialValue: databases.any((row) => _str(row, 'name') == _database) ? _database : null,
-                                isExpanded: true,
-                                decoration: const InputDecoration(labelText: 'База данных', isDense: true, prefixIcon: Icon(Icons.storage_outlined, size: 17)),
-                                items: databases.map((row) {
-                                  final name = _str(row, 'name');
-                                  final state = _str(row, 'state_desc');
-                                  return DropdownMenuItem<String>(value: name, enabled: !_loading && state.toUpperCase() == 'ONLINE', child: Text(name, overflow: TextOverflow.ellipsis));
-                                }).toList(),
-                                onChanged: _loading ? null : (value) { if (value != null) _switchDatabase(value); },
+                      child: _catalogVisible
+                          ? _ExplorerPanel(
+                              title: 'Каталог объектов',
+                              count: objects.length,
+                              searchHint:
+                                  'Поиск таблиц, представлений, процедур...',
+                              searchText: _objectSearch,
+                              onSearchChanged: (value) =>
+                                  setState(() => _objectSearch = value),
+                              child: Column(
+                                children: [
+                                  Padding(
+                                    padding:
+                                        const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                                    child: DropdownButtonFormField<String>(
+                                      initialValue: databases.any((row) =>
+                                              _str(row, 'name') == _database)
+                                          ? _database
+                                          : null,
+                                      isExpanded: true,
+                                      decoration: const InputDecoration(
+                                          labelText: 'База данных',
+                                          isDense: true,
+                                          prefixIcon: Icon(
+                                              Icons.storage_outlined,
+                                              size: 17)),
+                                      items: databases.map((row) {
+                                        final name = _str(row, 'name');
+                                        final state = _str(row, 'state_desc');
+                                        return DropdownMenuItem<String>(
+                                            value: name,
+                                            enabled: !_loading &&
+                                                state.toUpperCase() == 'ONLINE',
+                                            child: Text(name,
+                                                overflow:
+                                                    TextOverflow.ellipsis));
+                                      }).toList(),
+                                      onChanged: _loading
+                                          ? null
+                                          : (value) {
+                                              if (value != null)
+                                                _switchDatabase(value);
+                                            },
+                                    ),
+                                  ),
+                                  Expanded(
+                                      child: _loading && objects.isEmpty
+                                          ? const Center(
+                                              child: CircularProgressIndicator(
+                                                  strokeWidth: 2))
+                                          : _buildSchemaTree(theme)),
+                                ],
                               ),
-                            ),
-                            Expanded(child: _loading && objects.isEmpty
-                              ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-                              : _buildSchemaTree(theme)),
-                          ],
-                        ),
-                      ) : const SizedBox.shrink(),
+                            )
+                          : const SizedBox.shrink(),
                     ),
                     if (_catalogVisible)
                       GestureDetector(
                         behavior: HitTestBehavior.translucent,
-                        onHorizontalDragUpdate: (details) => setState(() { _catalogWidth = (_catalogWidth + details.delta.dx).clamp(220.0, 560.0).toDouble(); }),
+                        onHorizontalDragUpdate: (details) => setState(() {
+                          _catalogWidth = (_catalogWidth + details.delta.dx)
+                              .clamp(220.0, 560.0)
+                              .toDouble();
+                        }),
                         child: MouseRegion(
                           cursor: SystemMouseCursors.resizeColumn,
                           child: SizedBox(
@@ -2590,9 +3442,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     List<Map<String, dynamic>> objects,
     String detailQuery,
   ) {
-    final activeDatabase = databases.any((row) => _str(row, 'name') == _database)
-        ? _database
-        : null;
+    final activeDatabase =
+        databases.any((row) => _str(row, 'name') == _database)
+            ? _database
+            : null;
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Column(
@@ -2600,34 +3453,42 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         children: [
           Row(
             children: [
-            Expanded(
-              child: Text('Обозреватель БД',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              Expanded(
+                child: Text(
+                  'Обозреватель БД',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
               ),
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'Создать SQL-объект',
-              onSelected: _openNewObjectTemplate,
-              icon: const Icon(Icons.add_box_outlined, size: 18),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'table', child: Text('Таблица')),
-                PopupMenuItem(value: 'view', child: Text('Представление')),
-                PopupMenuItem(value: 'procedure', child: Text('Хранимая процедура')),
-                PopupMenuItem(value: 'function', child: Text('Функция')),
-                PopupMenuItem(value: 'trigger', child: Text('Триггер')),
-              ],
-            ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              tooltip: 'Обновить дерево',
-              onPressed: _loading || _metadataRefreshing ? null : () => _reload(force: true),
-              icon: _loading
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.refresh, size: 18),
-            ),
-          ],
+              PopupMenuButton<String>(
+                tooltip: 'Создать SQL-объект',
+                onSelected: _openNewObjectTemplate,
+                icon: const Icon(Icons.add_box_outlined, size: 18),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'table', child: Text('Таблица')),
+                  PopupMenuItem(value: 'view', child: Text('Представление')),
+                  PopupMenuItem(
+                      value: 'procedure', child: Text('Хранимая процедура')),
+                  PopupMenuItem(value: 'function', child: Text('Функция')),
+                  PopupMenuItem(value: 'trigger', child: Text('Триггер')),
+                ],
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Обновить дерево',
+                onPressed: _loading || _metadataRefreshing
+                    ? null
+                    : () => _reload(force: true),
+                icon: _loading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.refresh, size: 18),
+              ),
+            ],
           ),
           Text(
             _server.isEmpty ? 'SQL Server' : _server,
@@ -2639,14 +3500,19 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           DropdownButtonFormField<String>(
             initialValue: activeDatabase,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'База данных', isDense: true),
+            decoration:
+                const InputDecoration(labelText: 'База данных', isDense: true),
             items: databases.map((row) {
               final name = _str(row, 'name');
-              return DropdownMenuItem(value: name, child: Text(name, overflow: TextOverflow.ellipsis));
+              return DropdownMenuItem(
+                  value: name,
+                  child: Text(name, overflow: TextOverflow.ellipsis));
             }).toList(),
-            onChanged: _loading ? null : (value) {
-              if (value != null) _switchDatabase(value);
-            },
+            onChanged: _loading
+                ? null
+                : (value) {
+                    if (value != null) _switchDatabase(value);
+                  },
           ),
           const SizedBox(height: 6),
           TextFormField(
@@ -2671,14 +3537,16 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 if (_loading && objects.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(18),
-                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                    child: Center(
+                        child: CircularProgressIndicator(strokeWidth: 2)),
                   )
                 else
                   SizedBox(
                     height: 320,
                     child: _buildSchemaTree(theme),
                   ),
-                if (_selectedPrincipal != null || _selectedUserType != null) ...[
+                if (_selectedPrincipal != null ||
+                    _selectedUserType != null) ...[
                   const Divider(height: 1),
                   SizedBox(
                     height: 480,
@@ -2693,45 +3561,59 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       children: [
-                      Expanded(
-                        child: Text('$_schema.$_object',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        Expanded(
+                          child: Text(
+                            '$_schema.$_object',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
                         ),
-                      ),
-                      if (_objectType != 'USER_TABLE')
-                        IconButton(
-                          tooltip: 'Открыть SQL-код',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _openDefinition,
-                          icon: const Icon(Icons.code, size: 17),
-                        ),
-                    ],
+                        if (_objectType != 'USER_TABLE')
+                          IconButton(
+                            tooltip: 'Открыть SQL-код',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _openDefinition,
+                            icon: const Icon(Icons.code, size: 17),
+                          ),
+                      ],
                     ),
                   ),
                   if (_detailLoading)
                     const Padding(
                       padding: EdgeInsets.all(12),
-                      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                      child: Center(
+                          child: CircularProgressIndicator(strokeWidth: 2)),
                     )
                   else ...[
                     if (_isTabularType(_objectType))
                       ExpansionTile(
                         initiallyExpanded: true,
                         tilePadding: EdgeInsets.zero,
-                        title: Text('Столбцы (${_columns.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                        title: Text('Столбцы (${_columns.length})',
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w700)),
                         children: [
-                          for (final row in _columns.where((r) =>
-                              _str(r, 'COLUMN_NAME').toLowerCase().contains(detailQuery) ||
-                              _str(r, 'DATA_TYPE').toLowerCase().contains(detailQuery),
-                            ))
+                          for (final row in _columns.where(
+                            (r) =>
+                                _str(r, 'COLUMN_NAME')
+                                    .toLowerCase()
+                                    .contains(detailQuery) ||
+                                _str(r, 'DATA_TYPE')
+                                    .toLowerCase()
+                                    .contains(detailQuery),
+                          ))
                             ListTile(
                               dense: true,
                               contentPadding: const EdgeInsets.only(left: 8),
-                              leading: const Icon(Icons.view_column_outlined, size: 16),
-                              title: Text(_str(row, 'COLUMN_NAME'), style: const TextStyle(fontSize: 11)),
-                              subtitle: Text('${_str(row, 'DATA_TYPE')} · ${_str(row, 'IS_NULLABLE')}', style: const TextStyle(fontSize: 10)),
+                              leading: const Icon(Icons.view_column_outlined,
+                                  size: 16),
+                              title: Text(_str(row, 'COLUMN_NAME'),
+                                  style: const TextStyle(fontSize: 11)),
+                              subtitle: Text(
+                                  '${_str(row, 'DATA_TYPE')} · ${_str(row, 'IS_NULLABLE')}',
+                                  style: const TextStyle(fontSize: 10)),
                             ),
                         ],
                       ),
@@ -2754,42 +3636,74 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                               onPressed: _extendedDetailsLoaded
                                   ? null
                                   : _loadExtendedDetails,
-                              icon: const Icon(Icons.download_outlined, size: 17),
+                              icon:
+                                  const Icon(Icons.download_outlined, size: 17),
                             ),
                     ),
                     if (_extendedDetailsLoaded) ...[
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: Text('Индексы (${_indexes.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                      children: [
-                        for (final row in _indexes)
-                          ListTile(dense: true, title: Text(_str(row, 'index_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'index_type')} · ${_str(row, 'column_name')}', style: const TextStyle(fontSize: 10))),
-                      ],
-                    ),
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: Text('Ограничения (${_constraints.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                      children: [
-                        for (final row in _constraints)
-                          ListTile(dense: true, title: Text(_str(row, 'constraint_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'constraint_type')} · ${_str(row, 'column_name')}', style: const TextStyle(fontSize: 10))),
-                      ],
-                    ),
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: Text('Внешние ключи (${_foreignKeys.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                      children: [
-                        for (final row in _foreignKeys)
-                          ListTile(dense: true, title: Text(_str(row, 'foreign_key_name'), style: const TextStyle(fontSize: 11)), subtitle: Text('${_str(row, 'column_name')} → ${_str(row, 'referenced_schema')}.${_str(row, 'referenced_object')}', style: const TextStyle(fontSize: 10))),
-                      ],
-                    ),
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: Text('Зависимости (${_dependencies.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                      children: [
-                        for (final row in _dependencies)
-                          ListTile(dense: true, title: Text(_str(row, 'referenced_object'), style: const TextStyle(fontSize: 11)), subtitle: Text(_str(row, 'referenced_schema'), style: const TextStyle(fontSize: 10))),
-                      ],
-                    ),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text('Индексы (${_indexes.length})',
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w700)),
+                        children: [
+                          for (final row in _indexes)
+                            ListTile(
+                                dense: true,
+                                title: Text(_str(row, 'index_name'),
+                                    style: const TextStyle(fontSize: 11)),
+                                subtitle: Text(
+                                    '${_str(row, 'index_type')} · ${_str(row, 'column_name')}',
+                                    style: const TextStyle(fontSize: 10))),
+                        ],
+                      ),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text('Ограничения (${_constraints.length})',
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w700)),
+                        children: [
+                          for (final row in _constraints)
+                            ListTile(
+                                dense: true,
+                                title: Text(_str(row, 'constraint_name'),
+                                    style: const TextStyle(fontSize: 11)),
+                                subtitle: Text(
+                                    '${_str(row, 'constraint_type')} · ${_str(row, 'column_name')}',
+                                    style: const TextStyle(fontSize: 10))),
+                        ],
+                      ),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text('Внешние ключи (${_foreignKeys.length})',
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w700)),
+                        children: [
+                          for (final row in _foreignKeys)
+                            ListTile(
+                                dense: true,
+                                title: Text(_str(row, 'foreign_key_name'),
+                                    style: const TextStyle(fontSize: 11)),
+                                subtitle: Text(
+                                    '${_str(row, 'column_name')} → ${_str(row, 'referenced_schema')}.${_str(row, 'referenced_object')}',
+                                    style: const TextStyle(fontSize: 10))),
+                        ],
+                      ),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text('Зависимости (${_dependencies.length})',
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w700)),
+                        children: [
+                          for (final row in _dependencies)
+                            ListTile(
+                                dense: true,
+                                title: Text(_str(row, 'referenced_object'),
+                                    style: const TextStyle(fontSize: 11)),
+                                subtitle: Text(_str(row, 'referenced_schema'),
+                                    style: const TextStyle(fontSize: 10))),
+                        ],
+                      ),
                     ],
                   ],
                 ],

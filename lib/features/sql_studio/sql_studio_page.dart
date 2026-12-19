@@ -188,9 +188,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     if (_hasLoadedDatabases && !force) return;
     try {
       final databases = await widget.service.getExplorerOverview();
-      final currentDatabase = databases.isEmpty
-          ? ''
-          : _databaseName(databases.first);
+      final currentDatabase =
+          databases.isEmpty ? '' : _databaseName(databases.first);
       if (!mounted) return;
       setState(() {
         _currentDatabase = currentDatabase;
@@ -237,7 +236,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   void didUpdateWidget(covariant SqlStudioPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.service != widget.service) {
-      oldWidget.service.busyListenable.removeListener(_handleServiceBusyChanged);
+      oldWidget.service.busyListenable
+          .removeListener(_handleServiceBusyChanged);
       widget.service.busyListenable.addListener(_handleServiceBusyChanged);
     }
     if (widget.isConnected &&
@@ -337,7 +337,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         );
       } catch (historyError) {
         if (kDebugMode) {
-          debugPrint('[SQL Studio] Could not persist query history: $historyError');
+          debugPrint(
+              '[SQL Studio] Could not persist query history: $historyError');
         }
       }
       if (mounted) {
@@ -383,7 +384,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                               widget.documentTitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                             ),
@@ -415,7 +419,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                                 ),
                                 padding: EdgeInsets.zero,
                                 onPressed: widget.onDuplicateDocument,
-                                icon: const Icon(Icons.content_copy_outlined, size: 17),
+                                icon: const Icon(Icons.content_copy_outlined,
+                                    size: 17),
                               ),
                             ),
                           if (widget.onFavorite != null)
@@ -433,7 +438,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                                 padding: EdgeInsets.zero,
                                 onPressed: widget.onFavorite,
                                 icon: Icon(
-                                  widget.isFavorite ? Icons.star : Icons.star_outline,
+                                  widget.isFavorite
+                                      ? Icons.star
+                                      : Icons.star_outline,
                                   size: 18,
                                 ),
                               ),
@@ -497,7 +504,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.play_arrow),
                         label: Text(
@@ -523,7 +531,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.play_arrow),
                       ),
@@ -594,7 +603,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       setState(() {
                         _resultsPaneRatio = (_resultsPaneRatio +
                                 (resultsFirst ? 1 : -1) *
-                                    details.delta.dx / constraints.maxWidth)
+                                    details.delta.dx /
+                                    constraints.maxWidth)
                             .clamp(.22, .65)
                             .toDouble();
                       });
@@ -607,7 +617,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                       setState(() {
                         _resultsPaneRatio = (_resultsPaneRatio +
                                 (resultsFirst ? 1 : -1) *
-                                    details.delta.dy / constraints.maxHeight)
+                                    details.delta.dy /
+                                    constraints.maxHeight)
                             .clamp(.22, .65)
                             .toDouble();
                       });
@@ -693,7 +704,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
               },
               child: CodeField(
                 controller: _sqlController,
-                enabled: widget.isConnected && !_isExecuting && !widget.service.isBusy,
+                enabled: widget.isConnected &&
+                    !_isExecuting &&
+                    !widget.service.isBusy,
                 expands: true,
                 minLines: null,
                 maxLines: null,
@@ -764,35 +777,50 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           itemBuilder: (context) => [
             PopupMenuItem(
               value: SqlResultsPlacement.bottom,
-              child: Text('Снизу', style: TextStyle(
-                fontWeight: widget.resultsPlacement == SqlResultsPlacement.bottom
-                    ? FontWeight.w700
-                    : FontWeight.normal,
-              ),),
+              child: Text(
+                'Снизу',
+                style: TextStyle(
+                  fontWeight:
+                      widget.resultsPlacement == SqlResultsPlacement.bottom
+                          ? FontWeight.w700
+                          : FontWeight.normal,
+                ),
+              ),
             ),
             PopupMenuItem(
               value: SqlResultsPlacement.top,
-              child: Text('Сверху', style: TextStyle(
-                fontWeight: widget.resultsPlacement == SqlResultsPlacement.top
-                    ? FontWeight.w700
-                    : FontWeight.normal,
-              ),),
+              child: Text(
+                'Сверху',
+                style: TextStyle(
+                  fontWeight: widget.resultsPlacement == SqlResultsPlacement.top
+                      ? FontWeight.w700
+                      : FontWeight.normal,
+                ),
+              ),
             ),
             PopupMenuItem(
               value: SqlResultsPlacement.left,
-              child: Text('Слева', style: TextStyle(
-                fontWeight: widget.resultsPlacement == SqlResultsPlacement.left
-                    ? FontWeight.w700
-                    : FontWeight.normal,
-              ),),
+              child: Text(
+                'Слева',
+                style: TextStyle(
+                  fontWeight:
+                      widget.resultsPlacement == SqlResultsPlacement.left
+                          ? FontWeight.w700
+                          : FontWeight.normal,
+                ),
+              ),
             ),
             PopupMenuItem(
               value: SqlResultsPlacement.right,
-              child: Text('Справа', style: TextStyle(
-                fontWeight: widget.resultsPlacement == SqlResultsPlacement.right
-                    ? FontWeight.w700
-                    : FontWeight.normal,
-              ),),
+              child: Text(
+                'Справа',
+                style: TextStyle(
+                  fontWeight:
+                      widget.resultsPlacement == SqlResultsPlacement.right
+                          ? FontWeight.w700
+                          : FontWeight.normal,
+                ),
+              ),
             ),
           ],
         ),

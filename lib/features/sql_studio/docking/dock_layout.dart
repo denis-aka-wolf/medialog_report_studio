@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 enum DockAxis { horizontal, vertical }
+
 enum DockSide { left, right, top, bottom, center }
 
 sealed class DockNode {
@@ -143,7 +144,8 @@ class DockLayout {
         DockSplit(
           axis: DockAxis.horizontal,
           ratio: .23,
-          first: DockTabs(panels: ['queryLibrary'], activePanel: 'queryLibrary'),
+          first:
+              DockTabs(panels: ['queryLibrary'], activePanel: 'queryLibrary'),
           second: DockSplit(
             axis: DockAxis.horizontal,
             ratio: .76,
@@ -226,7 +228,8 @@ class DockLayout {
       if (panels.isEmpty) return null;
       return DockTabs(
         panels: panels,
-        activePanel: node.activePanel == panelId ? panels.first : node.activePanel,
+        activePanel:
+            node.activePanel == panelId ? panels.first : node.activePanel,
       );
     }
     final split = node as DockSplit;

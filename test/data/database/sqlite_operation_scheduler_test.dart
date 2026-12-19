@@ -5,7 +5,8 @@ import 'package:medialog_report_studio/data/database/sqlite_operation_scheduler.
 
 void main() {
   group('SqliteWriteCoordinator', () {
-    test('executes waiting writes by priority while preserving FIFO order', () async {
+    test('executes waiting writes by priority while preserving FIFO order',
+        () async {
       final coordinator = SqliteWriteCoordinator.instance;
       final gate = Completer<void>();
       final order = <String>[];
