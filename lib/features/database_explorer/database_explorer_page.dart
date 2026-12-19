@@ -734,6 +734,48 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (_catalogExtrasLoading) return;
     if (principals ? _catalogPrincipalsLoaded : _catalogTypesLoaded) return;
     final databaseName = widget.service.activeDatabaseName;
+    final serverName = widget.service.serverName;
+    if (_metadataMode != 'direct' && serverName.isNotEmpty && databaseName.isNotEmpty) {
+      try {
+        final db = await SqlStudioDatabase.instance;
+        final repository = SqlServerMetadataRepository(db);
+        final cached = await repository.loadObjectDetails(
+          serverName: serverName,
+          databaseName: databaseName,
+          schemaName: '__catalog',
+          objectName: principals ? 'principals' : 'user-defined-types',
+        );
+        if (!mounted || widget.service.activeDatabaseName != databaseName) return;
+        final key = principals ? 'rows' : 'rows';
+        final rows = cached?.details[key];
+        if (rows is List) {
+          setState(() {
+            if (principals) {
+              _databasePrincipals = rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+              _catalogPrincipalsLoaded = true;
+            } else {
+              _userDefinedTypes = rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+              _catalogTypesLoaded = true;
+            }
+          });
+        }
+        final fresh = cached != null &&
+            DateTime.now().difference(cached.syncedAt).inSeconds < _metadataIntervalSeconds;
+        if (rows is List && (fresh || !_autoMetadataRefresh)) return;
+      } catch (_) {
+        // Continue with the last in-memory data or a background server refresh.
+      }
+    }
+    unawaited(_refreshCatalogExtras(principals: principals, serverName: serverName, databaseName: databaseName));
+  }
+
+  Future<void> _refreshCatalogExtras({
+    required bool principals,
+    required String serverName,
+    required String databaseName,
+  }) async {
+    if (_catalogExtrasLoading) return;
+    if (!mounted || !widget.isConnected || databaseName.isEmpty) return;
     setState(() => _catalogExtrasLoading = true);
     try {
       final rows = principals
@@ -741,13 +783,38 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           : await widget.service.getUserDefinedTypes();
       if (!mounted || widget.service.activeDatabaseName != databaseName) return;
       setState(() {
-        if (principals) { _databasePrincipals = rows; _catalogPrincipalsLoaded = true; }
-        else { _userDefinedTypes = rows; _catalogTypesLoaded = true; }
+        if (principals) {
+          _databasePrincipals = rows;
+          _catalogPrincipalsLoaded = true;
+        } else {
+          _userDefinedTypes = rows;
+          _catalogTypesLoaded = true;
+        }
       });
+      if (_metadataMode != 'direct' && serverName.isNotEmpty) {
+        try {
+          final db = await SqlStudioDatabase.instance;
+          final repository = SqlServerMetadataRepository(db);
+          await repository.saveObjectDetails(
+            serverName: serverName,
+            databaseName: databaseName,
+            schemaName: '__catalog',
+            objectName: principals ? 'principals' : 'user-defined-types',
+            details: {'rows': rows},
+          );
+        } catch (_) {}
+      }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Не удалось загрузить каталог: $error')));
-    } finally { if (mounted) setState(() => _catalogExtrasLoading = false); }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось обновить каталог: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _catalogExtrasLoading = false);
+    }
   }
+
   Future<void> _reloadDataPage({int? pageIndex, String? filter}) async {
     if (_schema == null || _object == null || _dataPageLoading) return;
     final schema = _schema!;
