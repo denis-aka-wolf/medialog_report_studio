@@ -207,7 +207,11 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
   }
 
   DockNode _updateRatio(
-      DockNode node, List<int> path, int depth, double ratio) {
+    DockNode node,
+    List<int> path,
+    int depth,
+    double ratio,
+  ) {
     if (depth == path.length) {
       final split = node as DockSplit;
       return split.copyWith(ratio: ratio.clamp(.12, .88));
@@ -228,7 +232,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     final activePanels = _layout.panelIds;
     final hidden = _autoHidden
         .where(
-            (id) => widget.panels.containsKey(id) && !activePanels.contains(id))
+          (id) => widget.panels.containsKey(id) && !activePanels.contains(id),
+        )
         .toList();
 
     return Column(
@@ -242,7 +247,8 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
               color: Theme.of(context).colorScheme.surfaceContainer,
               border: Border(
                 top: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant),
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
               ),
             ),
             child: Row(
@@ -338,7 +344,9 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                 },
                 itemBuilder: (context) => const [
                   PopupMenuItem(
-                      value: 'development', child: Text('Разработка')),
+                    value: 'development',
+                    child: Text('Разработка'),
+                  ),
                   PopupMenuItem(value: 'analytics', child: Text('Аналитика')),
                   PopupMenuItem(value: 'explorer', child: Text('Обозреватель')),
                 ],
@@ -502,7 +510,9 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         tooltip: 'Прокрутить вкладки влево',
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(
-                            width: 28, height: 30),
+                          width: 28,
+                          height: 30,
+                        ),
                         padding: EdgeInsets.zero,
                         onPressed: () => _scrollTabs(pathKey, -1),
                         icon: const Icon(Icons.chevron_left, size: 19),
@@ -524,7 +534,9 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         tooltip: 'Открепить в отдельное окно',
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(
-                            width: 30, height: 30),
+                          width: 30,
+                          height: 30,
+                        ),
                         onPressed: () => widget.onFloatPanel!(selected),
                         icon: const Icon(Icons.open_in_new, size: 15),
                       ),
@@ -537,7 +549,9 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                       },
                       itemBuilder: (context) => const [
                         PopupMenuItem(
-                            value: 'hide', child: Text('Автоскрытие')),
+                          value: 'hide',
+                          child: Text('Автоскрытие'),
+                        ),
                       ],
                     ),
                   ],
@@ -557,7 +571,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                               child: widget.panels[panelId]?.call(context) ??
                                   Center(
                                       child:
-                                          Text('Панель недоступна: $panelId')),
+                                          Text('Панель недоступна: $panelId'),),
                             ),
                           ),
                         ),
