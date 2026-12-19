@@ -758,7 +758,7 @@ class SqlServerConnectionService {
       ORDER BY usage_type, related_schema, related_object;
       """,
       parameters: [schema, objectName, columnName, columnName],
-    ));
+    ),);
   }
 
   Future<List<Map<String, dynamic>>> getDependencies({
