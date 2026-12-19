@@ -13,7 +13,7 @@ class SqlServerConnectionInfo {
     required this.databaseName,
     required this.loginName,
     required this.version,
-  },);
+  });
 
   final String serverName;
   final String databaseName;
