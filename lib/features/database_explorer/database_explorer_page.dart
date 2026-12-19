@@ -2883,12 +2883,12 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ),
         onTap: () {
           if (_isTabularType(type)) {
-            _toggleObjectColumns(row);
+            unawaited(_selectObject(row));
+            unawaited(_toggleObjectColumns(row));
           } else {
             _selectObject(row);
           }
         },
-        onLongPress: _isTabularType(type) ? () => _selectObject(row) : null,
       ),
     );
   }
