@@ -3528,8 +3528,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                                       onChanged: _loading
                                           ? null
                                           : (value) {
-                                              if (value != null)
+                                              if (value != null) {
                                                 _switchDatabase(value);
+                                              }
                                             },
                                     ),
                                   ),
