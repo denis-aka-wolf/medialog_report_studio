@@ -775,6 +775,23 @@ class SqlServerConnectionService {
     ));
   }
 
+  Future<List<Map<String, dynamic>>> getDatabasePrincipalPermissions({
+    required int principalId,
+  }) {
+    return _runExclusive(() => _executeRaw(
+      'SELECT dp.state_desc, dp.permission_name, dp.class_desc, '
+      'CASE WHEN dp.class = 0 THEN DB_NAME() '
+      'WHEN dp.class = 1 THEN OBJECT_SCHEMA_NAME(dp.major_id) + N\'.\' + OBJECT_NAME(dp.major_id) '
+      'WHEN dp.class = 3 THEN SCHEMA_NAME(dp.major_id) ELSE dp.class_desc END AS securable_name, '
+      'grantor.name AS grantor_name '
+      'FROM sys.database_permissions dp '
+      'LEFT JOIN sys.database_principals grantor ON grantor.principal_id = dp.grantor_principal_id '
+      'WHERE dp.grantee_principal_id = ? '
+      'ORDER BY dp.class_desc, dp.permission_name',
+      parameters: [principalId],
+    ));
+  }
+
   Future<List<Map<String, dynamic>>> getUserDefinedTypes() {
     return _runExclusive(() => _executeRaw(
       'SELECT t.user_type_id, SCHEMA_NAME(t.schema_id) AS schema_name, '
