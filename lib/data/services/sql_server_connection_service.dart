@@ -862,10 +862,14 @@ class SqlServerConnectionService {
           'SELECT o.object_id, o.type, o.type_desc, o.create_date, o.modify_date, '
           'o.is_ms_shipped, sm.uses_ansi_nulls, sm.uses_quoted_identifier, '
           'sm.is_schema_bound, sm.execute_as_principal_id, '
-          'USER_NAME(sm.execute_as_principal_id) AS execute_as_user '
+          'USER_NAME(sm.execute_as_principal_id) AS execute_as_user, '
+          'CONVERT(nvarchar(max), ep.value) AS description '
           'FROM sys.objects o '
           'INNER JOIN sys.schemas s ON s.schema_id = o.schema_id '
           'LEFT JOIN sys.sql_modules sm ON sm.object_id = o.object_id '
+          'LEFT JOIN sys.extended_properties ep ON ep.class = 1 '
+          'AND ep.major_id = o.object_id AND ep.minor_id = 0 '
+          'AND ep.name = N\'MS_Description\' '
           'WHERE s.name = ? AND o.name = ?',
           parameters: [schema, objectName],
         ),);
