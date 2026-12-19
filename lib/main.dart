@@ -1563,7 +1563,11 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                         _save();
                       },
                     ),
-                    Row(
+                    Wrap(
+                      alignment: WrapAlignment.start,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         const Text('Интервал:'),
                         const SizedBox(width: 12),
@@ -1608,7 +1612,6 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                                 : null,
                           ),
                         ),
-                        const Spacer(),
                         SizedBox(
                           width: 230,
                           child: DropdownButtonFormField<String>(
