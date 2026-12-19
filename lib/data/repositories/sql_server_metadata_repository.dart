@@ -144,19 +144,33 @@ class SqlServerMetadataRepository {
     required String databaseName,
   }) async {
     final rows = await database.readSelect(
-      'SELECT schema_name, object_name FROM sql_metadata_object_details '
+      'SELECT schema_name, object_name, details_json FROM sql_metadata_object_details '
       'WHERE server_name = ? AND database_name = ? '
       'AND schema_name NOT IN (?, ?)',
       variables: [
         Variable.withString(serverName),
         Variable.withString(databaseName),
-        const Variable.withString('__catalog'),
-        const Variable.withString('__security'),
+        Variable.withString('__catalog'),
+        Variable.withString('__security'),
       ],
     );
-    return rows.map((row) =>
-      '${row.read<String>('schema_name').toLowerCase()}::${row.read<String>('object_name').toLowerCase()}'
-    ).toSet();
+    final complete = <String>{};
+    const requiredKeys = [
+      'columns', 'indexes', 'constraints', 'foreignKeys', 'permissions',
+      'parameters', 'triggers', 'dependencies', 'events', 'properties',
+    ];
+    for (final row in rows) {
+      try {
+        final details = Map<String, dynamic>.from(
+          jsonDecode(row.read<String>('details_json')) as Map,
+        );
+        if (!requiredKeys.every(details.containsKey)) continue;
+        complete.add(
+          '${row.read<String>('schema_name').toLowerCase()}::${row.read<String>('object_name').toLowerCase()}',
+        );
+      } catch (_) {}
+    }
+    return complete;
   }
 
   Future<void> saveObjectDetailsBatch({
