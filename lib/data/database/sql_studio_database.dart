@@ -40,6 +40,10 @@ class SqlStudioDatabase extends GeneratedDatabase {
   static Future<void> requestDataDirectoryChange(String directory) async {
     final normalized = p.normalize(directory.trim());
     if (normalized.isEmpty) throw ArgumentError('Путь к папке не указан.');
+    if (!p.isAbsolute(normalized)) {
+      throw ArgumentError('Укажите абсолютный путь к папке.');
+    }
+    await Directory(normalized).create(recursive: true);
     final preferences = await SharedPreferences.getInstance();
     final current = preferences.getString(_dataDirectoryKey)?.trim();
     final currentDirectory = current == null || current.isEmpty
