@@ -492,8 +492,23 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     'TABLELINK.CUSTOM': 'Дополнительные свойства связи.',
   };
 
-  String? _suggestedObjectDescription() =>
-      _medialogTableDescriptions[_object?.toUpperCase() ?? ''];
+  String? _suggestedObjectDescription() {
+    final name = _object?.toUpperCase() ?? '';
+    final tableDescription = _medialogTableDescriptions[name];
+    if (tableDescription != null) return tableDescription;
+    if (_objectType == 'SQL_TRIGGER' || _objectType == 'CLR_TRIGGER') {
+      if (name.startsWith('TI_')) {
+        return 'Системный триггер DBKernel. Обрабатывает INSERT для таблицы ${name.substring(3)}.';
+      }
+      if (name.startsWith('TU_')) {
+        return 'Системный триггер DBKernel. Обрабатывает UPDATE для таблицы ${name.substring(3)}.';
+      }
+      if (name.startsWith('TD_')) {
+        return 'Системный триггер DBKernel. Обрабатывает DELETE для таблицы ${name.substring(3)}.';
+      }
+    }
+    return null;
+  }
 
   String? _suggestedColumnDescription(String table, String column) =>
       _medialogColumnDescriptions['${table.toUpperCase()}.${column.toUpperCase()}'];
@@ -535,9 +550,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (value.trim().isEmpty) {
       return "EXEC sys.sp_dropextendedproperty @name=N'MS_Description', $targetLevels;";
     }
-    final procedure = hasDescription
-        ? 'sp_updateextendedproperty'
-        : 'sp_addextendedproperty';
+    const procedure = 'sp_updateextendedproperty';
     return "IF EXISTS (SELECT 1 FROM sys.extended_properties ep WHERE ep.class=1 AND ep.name=N'MS_Description' AND $exists)\n"
         "  EXEC sys.$procedure @name=N'MS_Description', @value=${_sqlLiteral(value)}, $targetLevels;\n"
         "ELSE\n"
@@ -580,9 +593,12 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         ],
       ),
     );
-    final proposed = controller.text;
     controller.dispose();
-    if (value == null || !mounted || _schema != schema || _object != objectName) return;
+    if (value == null ||
+        (value.isEmpty && current.trim().isEmpty) ||
+        !mounted ||
+        _schema != schema ||
+        _object != objectName) return;
     final sql = _descriptionSql(
       schema: schema,
       objectName: objectName,
