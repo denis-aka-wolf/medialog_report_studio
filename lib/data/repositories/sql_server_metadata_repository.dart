@@ -161,7 +161,7 @@ class SqlServerMetadataRepository {
     );
     return rows
         .map((row) =>
-            '${row.read<String>('schema_name').toLowerCase()}::${row.read<String>('object_name').toLowerCase()}')
+            '${row.read<String>('schema_name').toLowerCase()}::${row.read<String>('object_name').toLowerCase()}',)
         .toSet();
   }
 
@@ -221,7 +221,8 @@ class SqlServerMetadataRepository {
               ],
             );
           }
-        }));
+        }),
+    );
   }
 
   Object? _rowValue(Map<String, dynamic> row, String key) {
@@ -232,8 +233,9 @@ class SqlServerMetadataRepository {
   }
 
   List<Map<String, dynamic>> _decodeJsonList(dynamic value) {
-    if (value == null || value.toString().isEmpty)
+    if (value == null || value.toString().isEmpty) {
       return <Map<String, dynamic>>[];
+    }
     try {
       final decoded = jsonDecode(value.toString());
       if (decoded is! List) return <Map<String, dynamic>>[];
