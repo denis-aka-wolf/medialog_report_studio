@@ -1152,6 +1152,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (pageIndex != null) _dataPageIndex = pageIndex;
       if (filter != null) _dataFilter = filter;
     },);
+    _notifyPropertiesChanged();
     try {
       final result = await widget.service.getObjectDataPage(
         schema: schema,
@@ -1171,9 +1172,11 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _dataTotalRows = result['total'] as int? ?? 0;
         _dataPageLoading = false;
       },);
+      _notifyPropertiesChanged();
     } catch (error) {
       if (mounted && _schema == schema && _object == objectName) {
         setState(() => _dataPageLoading = false);
+        _notifyPropertiesChanged();
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Не удалось загрузить данные: $error')),);
       }
