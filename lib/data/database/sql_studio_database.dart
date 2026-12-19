@@ -20,6 +20,7 @@ class SqlStudioDatabase extends GeneratedDatabase {
 
   static const String _dataDirectoryKey = 'app_data_directory';
   static const String _pendingDataDirectoryKey = 'app_data_directory_pending';
+  static const String _migrationSourceDirectoryKey = 'app_data_directory_source';
 
   static Future<String> defaultDataDirectory() async {
     final support = await getApplicationSupportDirectory();
@@ -40,6 +41,12 @@ class SqlStudioDatabase extends GeneratedDatabase {
     final normalized = p.normalize(directory.trim());
     if (normalized.isEmpty) throw ArgumentError('Путь к папке не указан.');
     final preferences = await SharedPreferences.getInstance();
+    final current = preferences.getString(_dataDirectoryKey)?.trim();
+    final currentDirectory = current == null || current.isEmpty
+        ? await defaultDataDirectory()
+        : current;
+    if (p.equals(p.normalize(currentDirectory), normalized)) return;
+    await preferences.setString(_migrationSourceDirectoryKey, currentDirectory);
     await preferences.setString(_dataDirectoryKey, normalized);
     await preferences.setBool(_pendingDataDirectoryKey, true);
   }
@@ -63,7 +70,10 @@ class SqlStudioDatabase extends GeneratedDatabase {
 
       if (preferences.getBool(_pendingDataDirectoryKey) == true) {
         await directory.create(recursive: true);
-        final source = File(p.join(defaultDirectory.path, 'sql_studio.sqlite'));
+        final sourceDirectoryPath =
+            preferences.getString(_migrationSourceDirectoryKey) ??
+                defaultDirectory.path;
+        final source = File(p.join(sourceDirectoryPath, 'sql_studio.sqlite'));
         final destination = File(p.join(directory.path, 'sql_studio.sqlite'));
         if (!await destination.exists() && await source.exists()) {
           await source.copy(destination.path);
@@ -75,6 +85,7 @@ class SqlStudioDatabase extends GeneratedDatabase {
           }
         }
         await preferences.setBool(_pendingDataDirectoryKey, false);
+        await preferences.remove(_migrationSourceDirectoryKey);
       }
 
       await directory.create(recursive: true);
