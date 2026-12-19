@@ -44,13 +44,13 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   String _objectSearch = '';
   final TextEditingController _objectSearchController =
       TextEditingController();
-  String _detailSearch = '';
+  final String _detailSearch = '';
   List<Map<String, dynamic>> _databases = [];
   List<Map<String, dynamic>> _objects = [];
   Map<String, Map<String, List<Map<String, dynamic>>>>
       _objectCategoriesBySchema = {};
   List<Map<String, dynamic>> _columns = [];
-  Map<String, List<Map<String, dynamic>>> _catalogColumnsByObject = {};
+  final Map<String, List<Map<String, dynamic>>> _catalogColumnsByObject = {};
   final Set<String> _expandedTabularObjects = {};
   final Set<String> _catalogColumnLoading = {};
   Map<String, dynamic>? _selectedColumn;
@@ -247,7 +247,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 Tab(text: 'Использование'),
               ],
               onTap: (index) {
-                if (index == 1) unawaited(_loadColumnUsage());
+                if (index == 1) {\n                  unawaited(_loadColumnUsage());\n                }
               },
             ),
           ),
@@ -518,6 +518,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final tableDescription = _medialogTableDescriptions[name];
     if (tableDescription != null) return tableDescription;
     if (_objectType == 'SQL_TRIGGER' || _objectType == 'CLR_TRIGGER') {
+      if (name == 'TUD_KRN_SYS_TRACE' ||
+          name == 'TUD_KRN_SYS_TRACE_LOG') {
+        return 'Системный триггер. Журнал защиты аудита: запрещает UPDATE и DELETE и выполняет ROLLBACK.';
+      }
       if (name.startsWith('TI_')) {
         return 'Системный триггер DBKernel. Обрабатывает INSERT для таблицы ${name.substring(3)}.';
       }
@@ -526,10 +530,6 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       }
       if (name.startsWith('TD_')) {
         return 'Системный триггер DBKernel. Обрабатывает DELETE для таблицы ${name.substring(3)}.';
-      }
-      if (name.startsWith('TUD_') &&
-          (name == 'TUD_KRN_SYS_TRACE' || name == 'TUD_KRN_SYS_TRACE_LOG')) {
-        return 'Системный триггер защиты аудита. Запрещает UPDATE и DELETE и выполняет ROLLBACK.';
       }
     }
     return null;
