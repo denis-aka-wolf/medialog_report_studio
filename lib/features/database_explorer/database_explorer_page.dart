@@ -824,6 +824,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         'Идентификатор': _str(row,'user_type_id'),
         'Категория': isTable ? 'Пользовательский табличный тип' : 'Пользовательский скалярный тип',
         'Базовый тип': _str(row,'base_type'),
+        'Допускает NULL': _str(row,'is_nullable'),
         'Максимальная длина': _str(row,'max_length'),
         'Точность': _str(row,'precision'),
         'Scale': _str(row,'scale'),
