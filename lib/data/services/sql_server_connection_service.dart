@@ -104,7 +104,7 @@ class SqlServerConnectionService {
         }
         rethrow;
       }
-    },);
+    });
   }
 
   Future<List<Map<String, dynamic>>> execute(
@@ -768,7 +768,7 @@ class SqlServerConnectionService {
         return <String, dynamic>{
           'rows': <Map<String, dynamic>>[],
           'total': 0,
-          'columns': columns
+          'columns': columns,
         };
       }
       final selectedSort =
@@ -816,7 +816,7 @@ class SqlServerConnectionService {
       return <String, dynamic>{
         'rows': rows,
         'total': total,
-        'columns': columns
+        'columns': columns,
       };
     },);
   }
