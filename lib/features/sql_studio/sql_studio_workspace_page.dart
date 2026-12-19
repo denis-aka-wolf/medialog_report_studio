@@ -504,7 +504,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     for (final entry in _floatingWindowControllers.entries) {
       unawaited(
         _sendFloatingPanelSnapshot(
-            entry.value, _floatingSnapshotFor(entry.key)),
+          entry.value,
+          _floatingSnapshotFor(entry.key),
+        ),
       );
     }
   }
@@ -640,7 +642,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         int activeDocumentId
       })?;
       final byId = {
-        for (final document in storedDocuments) document.id: document
+        for (final document in storedDocuments) document.id: document,
       };
 
       var restored = <SqlStudioDocument>[];
@@ -903,7 +905,8 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     final index = _documents.indexWhere((item) => item.id == id);
     if (index >= 0 && mounted) {
       setState(
-          () => _documents[index] = _documents[index].copyWith(title: title));
+        () => _documents[index] = _documents[index].copyWith(title: title),
+      );
       await _flushDocument(id);
     }
   }
@@ -1219,8 +1222,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
               if (effectiveLayout.panelIds.contains(floatingId)) {
                 final root = _removeDockPanel(effectiveLayout.root, floatingId);
                 if (root != null) {
-                  effectiveLayout = DockLayout(root,
-                      autoHiddenPanels: effectiveLayout.autoHiddenPanels);
+                  effectiveLayout = DockLayout(
+                    root,
+                    autoHiddenPanels: effectiveLayout.autoHiddenPanels,
+                  );
                 }
               }
             }
@@ -1366,7 +1371,8 @@ class _StudioSectionNavigation extends StatelessWidget {
                   tabsOnRight
                       ? Icons.align_horizontal_left
                       : Icons.align_horizontal_right,
-                  size: 15),
+                  size: 15,
+                  ),
             ),
           ),
           Tooltip(
@@ -1619,7 +1625,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         success: _historyView == 'errors' ? false : null,
         since: _historyView == 'today'
             ? DateTime(DateTime.now().year, DateTime.now().month,
-                    DateTime.now().day)
+                    DateTime.now().day,
+                  )
                 .millisecondsSinceEpoch
             : null,
       );
@@ -1705,8 +1712,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     return null;
   }
 
-  Future<String?> _askText(String title, String label,
-      {String initial = ''}) async {
+  Future<String?> _askText(
+    String title,
+    String label, {
+    String initial = '',
+  }) async {
     final controller = TextEditingController(text: initial);
     final value = await showDialog<String>(
       context: context,
@@ -1836,7 +1846,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
           fontWeight: FontWeight.w800,
           color: matchColor,
         ),
-      ));
+      ),
+      );
       offset = matchIndex + query.length;
     }
 
@@ -1890,7 +1901,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   }
 
   Widget _filterTile(
-      String title, IconData icon, bool selected, VoidCallback onTap) {
+    String title,
+    IconData icon,
+    bool selected,
+    VoidCallback onTap,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surface,
@@ -1925,8 +1940,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             child: ListTile(
               dense: true,
               leading: const Icon(Icons.code, size: 17),
-              title: Text(document.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text(
+                document.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ),
@@ -1982,7 +2000,9 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             },
             itemBuilder: (context) => [
               const PopupMenuItem(
-                  value: 'rename', child: Text('Переименовать')),
+                value: 'rename',
+                child: Text('Переименовать'),
+              ),
               PopupMenuItem(
                 value: 'favorite',
                 child: Text(
@@ -1993,7 +2013,9 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
               ),
               const PopupMenuDivider(),
               const PopupMenuItem(
-                  value: 'unfiled', child: Text('Переместить в корень')),
+                value: 'unfiled',
+                child: Text('Переместить в корень'),
+              ),
               for (final folder in _folders)
                 PopupMenuItem(
                   value: 'move:${_intValue(folder, 'id')}',
@@ -2077,9 +2099,12 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                   padding: EdgeInsets.zero,
                   iconSize: 16,
                   onSelected: (action) async {
-                    if (action == 'new_child')
+                    if (action == 'new_child') {
                       await _createFolder(parentId: id);
-                    if (action == 'rename') await _renameFolder(folder);
+                    }
+                    if (action == 'rename') {
+                      await _renameFolder(folder);
+                    }
                   },
                   itemBuilder: (context) => const [
                     PopupMenuItem(
@@ -2087,7 +2112,9 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                       child: Text('Создать подпапку'),
                     ),
                     PopupMenuItem(
-                        value: 'rename', child: Text('Переименовать')),
+                      value: 'rename',
+                      child: Text('Переименовать'),
+                    ),
                   ],
                 ),
               ],
@@ -2137,7 +2164,8 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             for (final document in rootDocuments) _documentTile(document),
             if (rootFolders.isEmpty && rootDocuments.isEmpty)
               _emptyState(
-                  'Нет запросов в корне. Перетащите запрос сюда или создайте папку.'),
+                'Нет запросов в корне. Перетащите запрос сюда или создайте папку.',
+              ),
           ],
         ),
       ),
