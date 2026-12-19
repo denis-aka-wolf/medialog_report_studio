@@ -75,6 +75,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   bool _catalogPrincipalsLoaded = false;
   bool _catalogTypesLoaded = false;
   bool _catalogExtrasLoading = false;
+  bool _catalogPrincipalsLoading = false;
+  bool _catalogTypesLoading = false;
   Map<String, dynamic>? _selectedPrincipal;
   Map<String, dynamic>? _selectedUserType;
   List<Map<String, dynamic>> _principalPermissions = [];
@@ -96,7 +98,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Future<void> _initializeMetadata() async {
     await _loadMetadataSettings();
-    if (mounted && widget.isConnected && widget.isActive) _reload();
+    if (mounted && widget.isConnected && widget.isActive) {
+      unawaited(_loadCatalogExtras(principals: true));
+      unawaited(Future<void>.delayed(const Duration(milliseconds: 350), () {
+        if (mounted && widget.isConnected && widget.isActive) {
+          return _loadCatalogExtras(principals: false);
+        }
+      }));
+      _reload();
+    }
   }
 
   void _onMetadataSettingsChanged() {
@@ -326,6 +336,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _catalogPrincipalsLoaded = false;
       _catalogTypesLoaded = false;
       _catalogExtrasLoading = false;
+      _catalogPrincipalsLoading = false;
+      _catalogTypesLoading = false;
     });
     try {
       final active = await widget.service.switchDatabase(name);
@@ -731,8 +743,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _loadCatalogExtras({required bool principals}) async {
-    if (_catalogExtrasLoading) return;
-    if (principals ? _catalogPrincipalsLoaded : _catalogTypesLoaded) return;
+    if (principals ? (_catalogPrincipalsLoaded || _catalogPrincipalsLoading) : (_catalogTypesLoaded || _catalogTypesLoading)) return;
     final databaseName = widget.service.activeDatabaseName;
     final serverName = widget.service.serverName;
     if (_metadataMode != 'direct' && serverName.isNotEmpty && databaseName.isNotEmpty) {
@@ -774,9 +785,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     required String serverName,
     required String databaseName,
   }) async {
-    if (_catalogExtrasLoading) return;
+    if (principals ? _catalogPrincipalsLoading : _catalogTypesLoading) return;
     if (!mounted || !widget.isConnected || databaseName.isEmpty) return;
-    setState(() => _catalogExtrasLoading = true);
+    setState(() {
+      _catalogExtrasLoading = true;
+      if (principals) _catalogPrincipalsLoading = true;
+      else _catalogTypesLoading = true;
+    });
     try {
       final rows = principals
           ? await widget.service.getDatabasePrincipals()
@@ -811,7 +826,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _catalogExtrasLoading = false);
+      if (mounted) setState(() {
+        if (principals) _catalogPrincipalsLoading = false;
+        else _catalogTypesLoading = false;
+        _catalogExtrasLoading = _catalogPrincipalsLoading || _catalogTypesLoading;
+      });
     }
   }
 
