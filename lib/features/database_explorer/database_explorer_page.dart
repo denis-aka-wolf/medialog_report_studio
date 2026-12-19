@@ -3693,7 +3693,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             onChanged: (value) => setState(() => _objectSearch = value),
             decoration: InputDecoration(
               hintText: 'Поиск объектов...',
-              prefixIcon: Icon(Icons.search, size: 17),
+              prefixIcon: const Icon(Icons.search, size: 17),
               suffixIcon: _objectSearch.isNotEmpty
                   ? IconButton(
                       tooltip: 'Очистить поиск',
