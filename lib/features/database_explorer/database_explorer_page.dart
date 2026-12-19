@@ -2196,7 +2196,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             : allRows
                 .where((row) =>
                     _str(row, 'object_name').toLowerCase().contains(query) ||
-                    _str(row, 'object_type_desc').toLowerCase().contains(query),)
+                    _str(row, 'object_type_desc').toLowerCase().contains(query) ||
+                    (_isTabularType(_str(row, 'object_type_desc')) &&
+                        (_catalogColumnsByObject['${schema.toLowerCase()}::${_str(row, 'object_name').toLowerCase()}'] ?? const <Map<String, dynamic>>[])
+                            .any((column) => _str(column, 'COLUMN_NAME').toLowerCase().contains(query))),)
                 .toList();
         if (filteredRows.isEmpty) continue;
         schemaObjectCount += filteredRows.length;
@@ -2251,14 +2254,39 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           }
         } else {
           for (final item in category.objects) {
+            final objectName = _str(item, 'object_name');
+            final objectType = _str(item, 'object_type_desc');
+            final objectKey = '${schema.toLowerCase()}::${objectName.toLowerCase()}';
             rows.add((
               kind: 'object',
-              title: _str(item, 'object_name'),
+              title: objectName,
               count: 0,
               schema: schema,
               category: category.name,
               data: item
             ),);
+            if (_isTabularType(objectType) &&
+                _expandedTabularObjects.contains(objectKey)) {
+              if (_catalogColumnLoading.contains(objectKey)) {
+                rows.add((kind: 'columnLoading', title: 'Загрузка столбцов…', count: 0, schema: schema, category: category.name, data: null),);
+              }
+              final columns = _catalogColumnsByObject[objectKey] ?? const <Map<String, dynamic>>[];
+              for (final column in columns) {
+                final columnName = _str(column, 'COLUMN_NAME');
+                if (query.isNotEmpty &&
+                    !columnName.toLowerCase().contains(query) &&
+                    !objectName.toLowerCase().contains(query) &&
+                    !schema.toLowerCase().contains(query)) continue;
+                rows.add((
+                  kind: 'column',
+                  title: columnName,
+                  count: 0,
+                  schema: schema,
+                  category: category.name,
+                  data: {...column, '__parent_object': item}
+                ),);
+              }
+            }
           }
         }
       }
@@ -2398,6 +2426,16 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             return Padding(
                 padding: const EdgeInsets.only(left: 30),
                 child: _objectTile(row.data!, theme),);
+          case 'column':
+            return Padding(
+              padding: const EdgeInsets.only(left: 48),
+              child: _columnTile(row.data!, theme),
+            );
+          case 'columnLoading':
+            return const Padding(
+              padding: EdgeInsets.fromLTRB(68, 6, 12, 6),
+              child: LinearProgressIndicator(minHeight: 2),
+            );
           case 'userType':
             return Padding(
                 padding: const EdgeInsets.only(left: 30),
@@ -2745,7 +2783,18 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 9),
         ),
-        trailing: PopupMenuButton<String>(
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_isTabularType(type))
+              IconButton(
+                tooltip: _expandedTabularObjects.contains('${schema.toLowerCase()}::${name.toLowerCase()}') ? 'Свернуть столбцы' : 'Развернуть столбцы',
+                visualDensity: VisualDensity.compact,
+                iconSize: 17,
+                onPressed: () => _toggleObjectColumns(row),
+                icon: Icon(_expandedTabularObjects.contains('${schema.toLowerCase()}::${name.toLowerCase()}') ? Icons.expand_less : Icons.expand_more),
+              ),
+            PopupMenuButton<String>(
           tooltip: 'Действия',
           onSelected: (action) {
             if (action == 'select') {
@@ -2797,8 +2846,37 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
               const PopupMenuItem(
                   value: 'definition', child: Text('Открыть SQL-код'),),
           ],
+            ),
+          ],
         ),
         onTap: () => _selectObject(row),
+      ),
+    );
+  }
+
+  Widget _columnTile(Map<String, dynamic> column, ThemeData theme) {
+    final parent = Map<String, dynamic>.from(column['__parent_object'] as Map);
+    final name = _str(column, 'COLUMN_NAME');
+    final type = _str(column, 'DATA_TYPE');
+    final nullable = _str(column, 'IS_NULLABLE').toUpperCase() == 'YES' ||
+        _str(column, 'is_nullable') == '1' ||
+        _str(column, 'is_nullable').toLowerCase() == 'true';
+    final selected = _object == _str(parent, 'object_name') &&
+        _schema == _str(parent, 'schema_name') &&
+        _str(_selectedColumn ?? const {}, 'COLUMN_NAME') == name;
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        minLeadingWidth: 22,
+        selected: selected,
+        selectedTileColor: theme.colorScheme.primaryContainer,
+        leading: Icon(Icons.view_column_outlined, size: 15, color: theme.colorScheme.onSurfaceVariant),
+        title: _catalogMatchText(name, theme: theme, fontSize: 10, maxLines: 1),
+        subtitle: Text('$type${nullable ? ' · NULL' : ' · NOT NULL'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9)),
+        onTap: () => _selectCatalogColumn(parent, column),
       ),
     );
   }
