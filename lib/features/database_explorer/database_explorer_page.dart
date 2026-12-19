@@ -1021,7 +1021,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     required bool principals,
     required String serverName,
     required String databaseName,
-  ,}) async {
+  }) async {
     if (principals ? _catalogPrincipalsLoading : _catalogTypesLoading) return;
     if (!mounted || !widget.isConnected || databaseName.isEmpty) return;
     setState(() {
@@ -2245,7 +2245,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     required bool expanded,
     required int depth,
     required VoidCallback onTap,
-  ,}) {
+  }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
