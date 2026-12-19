@@ -122,8 +122,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   void _onMetadataSettingsChanged() {
     _loadMetadataSettings().then((_) {
-      if (mounted && widget.isConnected && widget.isActive)
+      if (mounted && widget.isConnected && widget.isActive) {
         _reload(force: true);
+      }
     });
   }
 
@@ -1020,10 +1021,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (!mounted || !widget.isConnected || databaseName.isEmpty) return;
     setState(() {
       _catalogExtrasLoading = true;
-      if (principals)
+      if (principals) {
         _catalogPrincipalsLoading = true;
-      else
+      } else {
         _catalogTypesLoading = true;
+      }
     });
     try {
       final rows = principals
@@ -1059,15 +1061,17 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         );
       }
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
-          if (principals)
+          if (principals) {
             _catalogPrincipalsLoading = false;
-          else
+          } else {
             _catalogTypesLoading = false;
+          }
           _catalogExtrasLoading =
               _catalogPrincipalsLoading || _catalogTypesLoading;
         });
+      }
     }
   }
 
@@ -2639,9 +2643,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         if (updatedRows.isNotEmpty) await _selectObject(updatedRows.first);
       }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Не удалось добавить столбец: $error')));
+          SnackBar(content: Text('Не удалось добавить столбец: $error')),
+        );
+      }
     }
   }
 
@@ -2686,9 +2692,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         if (updatedRows.isNotEmpty) await _selectObject(updatedRows.first);
       }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Не удалось удалить столбец: $error')));
+          SnackBar(content: Text('Не удалось удалить столбец: $error')),
+        );
+      }
     }
   }
 
@@ -2711,10 +2719,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           .toSet()
           .toList();
       if (primaryKeys.isEmpty) {
-        if (mounted)
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content:
-                  Text('Редактирование и удаление требуют первичного ключа.')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Редактирование и удаление требуют первичного ключа.',
+              ),
+            ),
+          );
+        }
         return;
       }
     }
@@ -2793,12 +2806,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             keyValues: keyValues,
             values: values);
       }
-      if (mounted && _schema == selectedSchema && _object == selectedObject)
+      if (mounted && _schema == selectedSchema && _object == selectedObject) {
         await _reloadDataPage();
+      }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Не удалось сохранить строку: $error')));
+          SnackBar(content: Text('Не удалось сохранить строку: $error')),
+        );
+      }
     } finally {
       for (final controller in controllers.values) {
         controller.dispose();
@@ -2812,8 +2828,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     final selectedSchema = _schema!;
     final selectedObject = _object!;
     await _loadExtendedDetails();
-    if (!mounted || _schema != selectedSchema || _object != selectedObject)
+    if (!mounted || _schema != selectedSchema || _object != selectedObject) {
       return;
+    }
     final keyColumns = _indexes
         .where((item) =>
             item['is_primary_key'] == true ||
@@ -2823,9 +2840,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         .where((name) => name.isNotEmpty)
         .toSet();
     if (keyColumns.isEmpty) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Удаление требует первичного ключа.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Удаление требует первичного ключа.')),
+        );
+      }
       return;
     }
     final keyValues = <String, dynamic>{
@@ -2861,9 +2880,11 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (mounted && _schema == selectedSchema && _object == selectedObject)
         await _reloadDataPage();
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Не удалось удалить строку: $error')));
+          SnackBar(content: Text('Не удалось удалить строку: $error')),
+        );
+      }
     }
   }
 
@@ -3095,13 +3116,16 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       if (!mounted) return;
       _clearSelection();
       await _reload(force: true);
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Объект удалён.')));
+      }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Не удалось удалить объект: $error')));
+          SnackBar(content: Text('Не удалось удалить объект: $error')),
+        );
+      }
     }
   }
 
