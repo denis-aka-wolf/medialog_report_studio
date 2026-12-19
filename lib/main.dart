@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -1595,11 +1596,13 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
 
   Future<void> _pickDataDirectory() async {
     try {
+      final currentDirectory = _directoryController.text.trim();
+      final initialDirectory = currentDirectory.isEmpty
+          ? null
+          : Directory(currentDirectory).parent.path;
       final selectedDirectory = await FilePicker.platform.getDirectoryPath(
         dialogTitle: 'Выберите каталог данных',
-        initialDirectory: _directoryController.text.trim().isEmpty
-            ? null
-            : _directoryController.text.trim(),
+        initialDirectory: initialDirectory,
       );
       if (selectedDirectory == null || !mounted) return;
       setState(() {
@@ -1624,11 +1627,24 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       );
       return;
     }
+    final currentDirectory = await SqlStudioDatabase.configuredDataDirectory();
+    if (p.equals(p.normalize(currentDirectory), p.normalize(directory))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Каталог назначения совпадает с текущим: $currentDirectory',
+          ),
+        ),
+      );
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Перенести хранилище данных?'),
-        content: const Text(
+        content: Text(
+          'Текущий каталог:\n$currentDirectory\n\n'
+          'Новый каталог:\n$directory\n\n'
           'Будут перенесены база SQL Studio, JSON-файлы профилей, '
           'настройки приложения и остальные файлы пользовательского '
           'хранилища. Пароли останутся в защищённом хранилище Windows: '
