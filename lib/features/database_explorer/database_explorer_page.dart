@@ -72,6 +72,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   Timer? _metadataRefreshTimer;
   Timer? _descriptionCheckTimer;
   bool _descriptionCheckRunning = false;
+  bool _manualDescriptionCheckPending = false;
   bool _descriptionSettingsLoaded = false;
   bool _descriptionCheckEnabled = true;
   int _descriptionCheckIntervalHours = 168;
@@ -732,8 +733,16 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     },);
   }
 
-  Future<void> _onManualDescriptionCheckRequested() async {
-    if (!mounted || !widget.isConnected || _descriptionCheckRunning) return;
+  void _onManualDescriptionCheckRequested() {
+    if (!mounted || !widget.isConnected) return;
+    if (_descriptionCheckRunning) {
+      _manualDescriptionCheckPending = true;
+      return;
+    }
+    unawaited(_runManualDescriptionCheck());
+  }
+
+  Future<void> _runManualDescriptionCheck() async {
     try {
       final repository = SqlServerMetadataRepository(
         await SqlStudioDatabase.instance,
@@ -1130,6 +1139,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       }
     } finally {
       _descriptionCheckRunning = false;
+      if (_manualDescriptionCheckPending && mounted && widget.isConnected) {
+        _manualDescriptionCheckPending = false;
+        _onManualDescriptionCheckRequested();
+      }
     }
   }
 
