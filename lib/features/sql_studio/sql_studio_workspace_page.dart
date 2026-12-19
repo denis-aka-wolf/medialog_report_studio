@@ -11,6 +11,7 @@ import '../../data/database/sql_studio_database.dart';
 import '../../data/models/sql_studio_document.dart';
 import '../../data/repositories/sql_studio_repository.dart';
 import '../../data/services/sql_server_connection_service.dart';
+import '../../theme/app_theme_extensions.dart';
 import 'sql_studio_page.dart';
 import 'sql_views_catalog.dart';
 import 'docking/dock_layout.dart';
@@ -1791,6 +1792,60 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     await _reload();
   }
 
+  Widget _searchMatchText(
+    String value, {
+    required double fontSize,
+    int? maxLines,
+  }) {
+    final query = _search.trim();
+    final theme = Theme.of(context);
+    final baseStyle = TextStyle(
+      fontSize: fontSize,
+      color: theme.colorScheme.onSurface,
+    );
+    if (query.isEmpty) {
+      return Text(
+        value,
+        style: baseStyle,
+        maxLines: maxLines,
+        overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
+      );
+    }
+
+    final lowerValue = value.toLowerCase();
+    final lowerQuery = query.toLowerCase();
+    final matchColor = theme.extension<AppThemeColors>()?.catalogSearchMatch ??
+        theme.colorScheme.primary;
+    final spans = <TextSpan>[];
+    var offset = 0;
+    while (offset < value.length) {
+      final matchIndex = lowerValue.indexOf(lowerQuery, offset);
+      if (matchIndex < 0) {
+        spans.add(TextSpan(text: value.substring(offset)));
+        break;
+      }
+      if (matchIndex > offset) {
+        spans.add(TextSpan(text: value.substring(offset, matchIndex)));
+      }
+      spans.add(TextSpan(
+        text: value.substring(matchIndex, matchIndex + query.length),
+        style: TextStyle(
+          fontSize: fontSize + 1.5,
+          fontWeight: FontWeight.w800,
+          color: matchColor,
+        ),
+      ));
+      offset = matchIndex + query.length;
+    }
+
+    return Text.rich(
+      TextSpan(children: spans),
+      style: baseStyle,
+      maxLines: maxLines,
+      overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
+    );
+  }
+
   Widget _searchField() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
@@ -1870,17 +1925,15 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
       dense: true,
       visualDensity: const VisualDensity(vertical: -2),
       leading: const Icon(Icons.code, size: 17),
-      title: Text(
+      title: _searchMatchText(
         document.title,
-        style: const TextStyle(fontSize: 12),
+        fontSize: 12,
         maxLines: 1,
-        overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Text(
+      subtitle: _searchMatchText(
         document.sqlText.replaceAll(RegExp(r'\s+'), ' '),
-        style: const TextStyle(fontSize: 10),
+        fontSize: 10,
         maxLines: 1,
-        overflow: TextOverflow.ellipsis,
       ),
       onTap: () => widget.onOpenDocument(document),
       trailing: Row(
@@ -2080,18 +2133,16 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
           ListTile(
             dense: true,
             leading: const Icon(Icons.star, size: 17),
-            title: Text(
+            title: _searchMatchText(
               _stringValue(favorite, 'title'),
-              style: const TextStyle(fontSize: 12),
+              fontSize: 12,
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
-            subtitle: Text(
+            subtitle: _searchMatchText(
               _stringValue(favorite, 'sql_text')
                   .replaceAll(RegExp(r'\s+'), ' '),
-              style: const TextStyle(fontSize: 10),
+              fontSize: 10,
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
             onTap: () => widget.onOpenSql(
               _stringValue(favorite, 'sql_text'),
