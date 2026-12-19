@@ -957,9 +957,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                 child: ListView(
                   shrinkWrap: true,
                   children: [
-                    const Text(
-                      'В текущей базе найдены известные объекты Medialog, '
-                      'у которых отсутствует MS_Description. Заполнить автоматически?',
+                    Text(
+                      'База данных: $databaseName\\n'
+                      'Найдены известные объекты Medialog без MS_Description. '
+                      'Заполнить отсутствующие описания автоматически?',
                     ),
                     const SizedBox(height: 12),
                     for (final entry in groups.entries)
