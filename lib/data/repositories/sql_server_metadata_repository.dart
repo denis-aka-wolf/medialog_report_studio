@@ -170,31 +170,31 @@ class SqlServerMetadataRepository {
     final now = DateTime.now().millisecondsSinceEpoch;
     await _write(() => database.transaction(() async {
       for (final row in rows) {
-        final schema = row['schema_name']?.toString() ?? '';
-        final objectName = row['object_name']?.toString() ?? '';
+        final schema = _rowValue(row, 'schema_name')?.toString() ?? '';
+        final objectName = _rowValue(row, 'object_name')?.toString() ?? '';
         if (schema.isEmpty || objectName.isEmpty) continue;
         final details = <String, dynamic>{
-          'columns': _decodeJsonList(row['columns_json']),
-          'indexes': _decodeJsonList(row['indexes_json']),
-          'constraints': _decodeJsonList(row['constraints_json']),
-          'foreignKeys': _decodeJsonList(row['foreign_keys_json']),
-          'permissions': _decodeJsonList(row['permissions_json']),
-          'parameters': _decodeJsonList(row['parameters_json']),
-          'triggers': _decodeJsonList(row['triggers_json']),
-          'dependencies': _decodeJsonList(row['dependencies_json']),
-          'events': _decodeJsonList(row['events_json']),
-          'properties': _decodeJsonMap(row['properties_json']) == null
+          'columns': _decodeJsonList(_rowValue(row, 'columns_json')),
+          'indexes': _decodeJsonList(_rowValue(row, 'indexes_json')),
+          'constraints': _decodeJsonList(_rowValue(row, 'constraints_json')),
+          'foreignKeys': _decodeJsonList(_rowValue(row, 'foreign_keys_json')),
+          'permissions': _decodeJsonList(_rowValue(row, 'permissions_json')),
+          'parameters': _decodeJsonList(_rowValue(row, 'parameters_json')),
+          'triggers': _decodeJsonList(_rowValue(row, 'triggers_json')),
+          'dependencies': _decodeJsonList(_rowValue(row, 'dependencies_json')),
+          'events': _decodeJsonList(_rowValue(row, 'events_json')),
+          'properties': _decodeJsonMap(_rowValue(row, 'properties_json')) == null
               ? <Map<String, dynamic>>[]
-              : [_decodeJsonMap(row['properties_json'])!],
+              : [_decodeJsonMap(_rowValue(row, 'properties_json'))!],
         };
-        final sql = _decodeJsonMap(row['sql_json']);
+        final sql = _decodeJsonMap(_rowValue(row, 'sql_json'));
         if (sql != null && sql['definition'] != null) {
           details['definition'] = sql['definition'];
           details['sql'] = [sql];
         }
-        final synonym = _decodeJsonMap(row['synonym_json']);
+        final synonym = _decodeJsonMap(_rowValue(row, 'synonym_json'));
         if (synonym != null) details['synonym'] = [synonym];
-        final sequence = _decodeJsonMap(row['sequence_json']);
+        final sequence = _decodeJsonMap(_rowValue(row, 'sequence_json'));
         if (sequence != null) details['sequence'] = [sequence];
         await database.customStatement(
           'INSERT INTO sql_metadata_object_details '
@@ -213,6 +213,13 @@ class SqlServerMetadataRepository {
         );
       }
     }));
+  }
+
+  Object? _rowValue(Map<String, dynamic> row, String key) {
+    for (final entry in row.entries) {
+      if (entry.key.toLowerCase() == key.toLowerCase()) return entry.value;
+    }
+    return null;
   }
 
   List<Map<String, dynamic>> _decodeJsonList(dynamic value) {
