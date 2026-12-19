@@ -1347,8 +1347,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       ));
     }
 
-    final users = _databasePrincipals.where((row) => _str(row,'type_desc') != 'DATABASE_ROLE').toList();
-    final roles = _databasePrincipals.where((row) => _str(row,'type_desc') == 'DATABASE_ROLE').toList();
+    final principalById = <String, Map<String, dynamic>>{};
+    for (final row in _databasePrincipals) {
+      principalById.putIfAbsent(_str(row, 'principal_id'), () => row);
+    }
+    final uniquePrincipals = principalById.values.toList();
+    final users = uniquePrincipals.where((row) => _str(row,'type_desc') != 'DATABASE_ROLE').toList();
+    final roles = uniquePrincipals.where((row) => _str(row,'type_desc') == 'DATABASE_ROLE').toList();
     final securityChildren = <Widget>[
       _catalogGroup(
         title: 'Пользователи',
@@ -2110,9 +2115,13 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                     Expanded(
                       flex: 3,
                       child: _ExplorerPanel(
-                        title: _object == null
-                            ? 'Рабочая область объекта'
-                            : '$_schema.$_object',
+                        title: _selectedPrincipal != null
+                            ? _str(_selectedPrincipal!, 'name')
+                            : _selectedUserType != null
+                                ? '${_str(_selectedUserType!, 'schema_name')}.${_str(_selectedUserType!, 'type_name')}'
+                                : _object == null
+                                    ? 'Рабочая область объекта'
+                                    : '$_schema.$_object',
                         count: _columns.length +
                             _indexes.length +
                             _constraints.length +
@@ -2226,6 +2235,15 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   )
                 else
                   _buildSchemaTree(objects, theme, embedded: true),
+                if (_selectedPrincipal != null || _selectedUserType != null) ...[
+                  const Divider(height: 1),
+                  SizedBox(
+                    height: 480,
+                    child: _selectedPrincipal != null
+                        ? _buildPrincipalWorkspace()
+                        : _buildUserTypeWorkspace(),
+                  ),
+                ],
                 if (_object != null) ...[
                   const Divider(height: 1),
                   Padding(
