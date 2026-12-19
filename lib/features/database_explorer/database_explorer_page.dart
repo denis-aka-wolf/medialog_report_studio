@@ -751,6 +751,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           await repository.loadSetting('description_check_ignore_forever_manual') ==
               'true';
       if (!mounted || !widget.isConnected) return;
+      if (_descriptionCheckRunning) {
+        _manualDescriptionCheckPending = true;
+        return;
+      }
       await _checkKnownDescriptions(
         force: true,
         ignoreForever: ignoreForever,
