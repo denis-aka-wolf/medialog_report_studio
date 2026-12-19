@@ -61,6 +61,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   int _metadataIntervalSeconds = 300;
   DateTime? _lastMetadataSync;
   bool _metadataRefreshing = false;
+  bool _metadataHydrationRunning = false;
+  DateTime? _metadataHydrationPauseUntil;
   double _catalogWidth = 320;
   bool _catalogVisible = true;
   int _dataPageIndex = 0;
@@ -244,7 +246,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       // A cache read failure must not prevent a direct SQL Server refresh.
     }
 
-    final cacheIsFresh = cached != null &&
+    final cacheHasObjectIds = cached == null || cached.objects.isEmpty ||
+        cached.objects.every((row) => _str(row, 'object_id').isNotEmpty);
+    final cacheIsFresh = cached != null && cacheHasObjectIds &&
         DateTime.now().difference(cached.syncedAt).inSeconds < _metadataIntervalSeconds;
     if (cached != null && _metadataMode != 'direct') {
       if (mounted) {
@@ -257,6 +261,9 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           _error = null;
           _loading = false;
         });
+      }
+      if (cacheHasObjectIds && _metadataMode != 'direct') {
+        unawaited(_hydrateMissingObjectMetadata());
       }
       if (!force && (!_autoMetadataRefresh || cacheIsFresh)) return;
     }
@@ -295,6 +302,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _lastMetadataSync = snapshot.syncedAt;
         _clearSelection();
       });
+      if (_metadataMode != 'direct') unawaited(_hydrateMissingObjectMetadata());
     } catch (error) {
       if (repository != null && server.isNotEmpty && databaseName.isNotEmpty) {
         try {
@@ -361,7 +369,56 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     }
   }
 
+  Future<void> _hydrateMissingObjectMetadata() async {
+    if (_metadataHydrationRunning || _metadataMode == 'direct' ||
+        !widget.isConnected || !widget.isActive || _objects.isEmpty) return;
+    final serverName = widget.service.serverName;
+    final databaseName = widget.service.activeDatabaseName;
+    if (serverName.isEmpty || databaseName.isEmpty) return;
+    _metadataHydrationRunning = true;
+    try {
+      final db = await SqlStudioDatabase.instance;
+      final repository = SqlServerMetadataRepository(db);
+      final cachedKeys = await repository.loadCachedObjectKeys(
+        serverName: serverName,
+        databaseName: databaseName,
+      );
+      final missingIds = <int>[];
+      for (final row in _objects) {
+        final id = int.tryParse(_str(row, 'object_id'));
+        final schema = _str(row, 'schema_name').toLowerCase();
+        final name = _str(row, 'object_name').toLowerCase();
+        if (id != null && !cachedKeys.contains('$schema::$name')) {
+          missingIds.add(id);
+        }
+      }
+      for (var offset = 0; offset < missingIds.length; offset += 30) {
+        if (!mounted || !widget.isConnected || !widget.isActive ||
+            widget.service.activeDatabaseName != databaseName) return;
+        while (_metadataHydrationPauseUntil != null &&
+            DateTime.now().isBefore(_metadataHydrationPauseUntil!)) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          if (!mounted || widget.service.activeDatabaseName != databaseName) return;
+        }
+        final batch = missingIds.skip(offset).take(30).toList();
+        final metadataRows = await widget.service.getObjectMetadataBatch(objectIds: batch);
+        await repository.saveObjectDetailsBatch(
+          serverName: serverName,
+          databaseName: databaseName,
+          rows: metadataRows,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+      }
+    } catch (_) {
+      // Hydration is resumable: successful batches stay in SQLite and the
+      // next activation/reconnect continues with only missing objects.
+    } finally {
+      _metadataHydrationRunning = false;
+    }
+  }
+
   Future<void> _selectObject(Map<String, dynamic> row) async {
+    _metadataHydrationPauseUntil = DateTime.now().add(const Duration(seconds: 5));
     final schema = _str(row, 'schema_name');
     final name = _str(row, 'object_name');
     final type = _str(row, 'object_type_desc');
@@ -1733,6 +1790,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   Future<void> _selectPrincipal(Map<String, dynamic> row) async {
+    _metadataHydrationPauseUntil = DateTime.now().add(const Duration(seconds: 5));
     final id = int.tryParse(_str(row, 'principal_id'));
     setState(() {
       _clearSelection();
