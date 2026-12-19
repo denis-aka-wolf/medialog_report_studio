@@ -188,10 +188,12 @@ class AppBackupService {
     }
 
     final storage = await AppStorage.directory;
-    final staging = Directory(p.join(
-      storage.path,
-      '.restore_pending_${DateTime.now().millisecondsSinceEpoch}',
-    ));
+    final staging = Directory(
+      p.join(
+        storage.path,
+        '.restore_pending_${DateTime.now().millisecondsSinceEpoch}',
+      ),
+    );
     await staging.create(recursive: true);
     try {
       var databaseFound = false;
