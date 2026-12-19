@@ -61,7 +61,7 @@ class SqlStudioDatabase extends GeneratedDatabase {
   }
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   /// Reads through the single Drift database instance. This avoids creating
   /// additional GeneratedDatabase instances for the same SQLite file.
@@ -243,6 +243,20 @@ class SqlStudioDatabase extends GeneratedDatabase {
           await customStatement(
               'CREATE INDEX idx_sql_metadata_object_details_fresh ON sql_metadata_object_details(server_name, database_name, metadata_complete, synced_at)',
           );
+          await customStatement('''
+            CREATE TABLE sql_description_check_state (
+              state_key TEXT PRIMARY KEY,
+              server_name TEXT NOT NULL,
+              database_name TEXT NOT NULL,
+              schema_name TEXT NOT NULL,
+              object_name TEXT NOT NULL,
+              checked_at INTEGER NOT NULL,
+              ignore_forever INTEGER NOT NULL DEFAULT 0
+            )
+          ''');
+          await customStatement(
+            'CREATE INDEX idx_sql_description_check_database ON sql_description_check_state(server_name, database_name)',
+          );
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -325,6 +339,22 @@ class SqlStudioDatabase extends GeneratedDatabase {
             );
             await customStatement(
               'CREATE INDEX idx_sql_metadata_object_details_fresh ON sql_metadata_object_details(server_name, database_name, metadata_complete, synced_at)',
+            );
+          }
+          if (from < 6) {
+            await customStatement('''
+              CREATE TABLE sql_description_check_state (
+                state_key TEXT PRIMARY KEY,
+                server_name TEXT NOT NULL,
+                database_name TEXT NOT NULL,
+                schema_name TEXT NOT NULL,
+                object_name TEXT NOT NULL,
+                checked_at INTEGER NOT NULL,
+                ignore_forever INTEGER NOT NULL DEFAULT 0
+              )
+            ''');
+            await customStatement(
+              'CREATE INDEX idx_sql_description_check_database ON sql_description_check_state(server_name, database_name)',
             );
           }
         },
