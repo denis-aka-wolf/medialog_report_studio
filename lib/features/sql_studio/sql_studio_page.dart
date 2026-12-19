@@ -208,7 +208,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       _error = null;
       _result = null;
       _selectedResultRowIndex = null;
-    _selectedResultSetIndex = 0;
       _selectedResultSetIndex = 0;
     });
 
