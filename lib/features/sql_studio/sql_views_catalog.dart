@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/models/sql_query_result.dart';
 import '../../data/repositories/sql_studio_repository.dart';
 import '../../data/services/sql_server_connection_service.dart';
 
@@ -626,10 +627,14 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
         ),
       );
     }
-    final numeric = rows
-        .map((row) => double.tryParse('${row[yKey]}'))
-        .whereType<double>()
-        .toList();
+    final chartRows = <Map<String, dynamic>>[];
+    final numeric = <double>[];
+    for (final row in rows) {
+      final value = double.tryParse('${row[yKey]}');
+      if (value == null) continue;
+      chartRows.add(row);
+      numeric.add(value);
+    }
     if (numeric.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(12),
@@ -657,7 +662,7 @@ class _SqlViewsCatalogState extends State<SqlViewsCatalog> {
           for (var index = 0; index < numeric.length && index < 30; index++)
             Expanded(
               child: Tooltip(
-                message: '${rows[index][xKey]}: ${numeric[index]}',
+                message: '${chartRows[index][xKey]}: ${numeric[index]}',
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Container(
