@@ -82,9 +82,18 @@ class AppStorage {
     if (p.equals(currentPath, normalized)) {
       throw ArgumentError('Выбран текущий каталог данных.');
     }
-    if (p.isWithin(currentPath, normalized)) {
+    final supportPath = (await getApplicationSupportDirectory()).path;
+    if (p.isWithin(currentPath, normalized) ||
+        p.isWithin(supportPath, normalized)) {
       throw ArgumentError(
-        'Нельзя переносить хранилище во вложенный каталог текущего хранилища.',
+        'Нельзя переносить хранилище во вложенный каталог исходных данных.',
+      );
+    }
+
+    final preferences = await SharedPreferences.getInstance();
+    if (preferences.getBool(_pendingKey) == true) {
+      throw ArgumentError(
+        'Перенос уже запланирован. Перезапустите приложение перед новым переносом.',
       );
     }
 
@@ -103,7 +112,6 @@ class AppStorage {
       }
     }
 
-    final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_sourceKey, currentPath);
     await preferences.setString(_directoryKey, normalized);
     await preferences.setBool(_pendingKey, true);
@@ -146,11 +154,14 @@ class AppStorage {
       final targetDatabase =
           File(p.join(destination.path, 'sql_studio.sqlite'));
       if (!await targetDatabase.exists()) {
-        await sourceDatabase.copy(targetDatabase.path);
+        await _copyFileIfMissing(sourceDatabase, targetDatabase);
         for (final suffix in ['-wal', '-shm']) {
           final sidecar = File('${sourceDatabase.path}$suffix');
           if (await sidecar.exists()) {
-            await sidecar.copy('${targetDatabase.path}$suffix');
+            await _copyFileIfMissing(
+              sidecar,
+              File('${targetDatabase.path}$suffix'),
+            );
           }
         }
       }
@@ -158,6 +169,27 @@ class AppStorage {
 
     await preferences.setBool(_pendingKey, false);
     await preferences.remove(_sourceKey);
+  }
+
+  static Future<void> _copyFileIfMissing(
+    File source,
+    File destination,
+  ) async {
+    if (await destination.exists()) return;
+    await destination.parent.create(recursive: true);
+    final temporary = File('${destination.path}.migration.tmp');
+    if (await temporary.exists()) await temporary.delete();
+    await source.copy(temporary.path);
+    final sourceLength = await source.length();
+    final copiedLength = await temporary.length();
+    if (sourceLength != copiedLength) {
+      await temporary.delete();
+      throw FileSystemException(
+        'Не удалось проверить скопированный файл.',
+        source.path,
+      );
+    }
+    await temporary.rename(destination.path);
   }
 
   static Future<void> _copyDirectoryContents(
@@ -185,8 +217,7 @@ class AppStorage {
       } else if (entity is File) {
         final target = File(targetPath);
         if (!await target.exists()) {
-          await target.parent.create(recursive: true);
-          await entity.copy(target.path);
+          await _copyFileIfMissing(entity, target);
         }
       }
     }
