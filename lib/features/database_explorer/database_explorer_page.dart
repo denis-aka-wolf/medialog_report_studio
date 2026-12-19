@@ -222,6 +222,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         _clearSelection();
         _database = '';
       },);
+      _notifyPropertiesChanged();
     }
   }
 
