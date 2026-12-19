@@ -339,7 +339,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
       _queueQueryRequest(widget.queryRequestId, widget.initialQuery!);
     }
     widget.service.busyListenable.addListener(_handleServiceBusyChanged);
-    _isBusy = widget.service.isBusy;
+    // SQL Studio's busy state tracks query execution only. Database Explorer
+    // shares the ODBC service, but its metadata reads must not disable Execute.
+    _isBusy = _documents.any((document) => document.isExecuting);
     if (widget.isActive) _startWorkspaceRestore();
     unawaited(_registerFloatingWindowHandler());
   }
@@ -548,15 +550,14 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   void _handleServiceBusyChanged() {
     if (!mounted) return;
-    if (!widget.service.isBusy) {
-      for (var index = 0; index < _documents.length; index++) {
-        _documents[index] = _documents[index].copyWith(isExecuting: false);
-      }
-    }
-    _isBusy = widget.service.isBusy ||
-        _documents.any((document) => document.isExecuting);
+    // The connection service is shared with Database Explorer and reports
+    // every serialized ODBC operation. Only editor execution callbacks may
+    // change SQL Studio's execution lock.
+    _isBusy = _documents.any((document) => document.isExecuting);
     _refreshFloatingPanelSnapshot();
-    if (!_isBusy) unawaited(_processPendingQueryRequests());
+    if (!widget.service.isBusy && !_isBusy) {
+      unawaited(_processPendingQueryRequests());
+    }
   }
 
   Future<void> _restoreWorkspace() async {
@@ -814,8 +815,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         _documents.indexWhere((document) => document.id == documentId);
     if (index < 0 || !mounted) return;
     _documents[index] = _documents[index].copyWith(isExecuting: busy);
-    _isBusy = widget.service.isBusy ||
-        _documents.any((document) => document.isExecuting);
+    _isBusy = _documents.any((document) => document.isExecuting);
     _refreshFloatingPanelSnapshot();
   }
 
