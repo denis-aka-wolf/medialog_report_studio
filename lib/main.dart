@@ -1729,9 +1729,11 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(isFull
-              ? 'Восстановить полный бэкап?'
-              : 'Восстановить запросы?'),
+          title: Text(
+            isFull
+                ? 'Восстановить полный бэкап?'
+                : 'Восстановить запросы?',
+          ),
           content: Text(
             isFull
                 ? 'Архив распознан как полный бэкап. При следующем запуске '
@@ -1808,9 +1810,9 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         allowedExtensions: ['zip'],
       );
       if (filePath == null || !mounted) return;
-      final output = File(filePath.toLowerCase().endsWith('.zip')
-          ? filePath
-          : '$filePath.zip');
+      final output = File(
+        filePath.toLowerCase().endsWith('.zip') ? filePath : '$filePath.zip',
+      );
       await output.writeAsBytes(bytes, flush: true);
       if (!mounted) return;
       messenger.showSnackBar(
