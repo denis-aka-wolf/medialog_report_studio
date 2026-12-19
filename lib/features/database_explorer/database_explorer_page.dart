@@ -453,6 +453,27 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     'USERROLE': 'Системная. Назначение ролей.',
     'REC_VERSION': 'Системная. Версионирование и отслеживание изменений.',
     '_KRN_SYS_FLAGS': 'Системная. Системные флаги.',
+    'KRN_SYS_TRACE': 'Системная. Аудит.',
+    'KRN_SYS_TRACE_LOG': 'Системная. Расширенный аудит.',
+    'RM_DATABASES': 'Системная. Репликация.',
+    'RM_SCHEMES': 'Системная. Репликация.',
+    'RM_TABLES': 'Системная. Репликация.',
+    'RM_COMMANDS': 'Системная. Репликация.',
+    'RM_LINKS': 'Системная. Репликация.',
+    'RM_QUERIES': 'Системная. Репликация.',
+    'RM_KEYS': 'Системная. Репликация.',
+    'RM_FIELDS': 'Системная. Репликация.',
+    'RM_CMD_STARTUP': 'Системная. Репликация.',
+    'RM_QUERY_PARAMS': 'Системная. Репликация.',
+    'RM_QUERIES_TEMPLATES': 'Системная. Репликация.',
+    'RM_SEARCH_KEYS': 'Системная. Репликация.',
+    'RM_TRANSPORTS': 'Системная. Репликация.',
+    'RM_QUERIES_PARAMS': 'Системная. Репликация.',
+    'RM_FILTER_PARAMS': 'Системная. Репликация.',
+    'RM_QUERIES_TEMPLATES_GROUPS': 'Системная. Репликация.',
+    'LIC_DATA': 'Системная. Лицензирование.',
+    'LIC_SESSIONS': 'Системная. Лицензирование.',
+    'LIC_SERVICES': 'Системная. Лицензирование.',
   };
 
   static const Map<String, String> _medialogColumnDescriptions = {
@@ -505,6 +526,10 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       }
       if (name.startsWith('TD_')) {
         return 'Системный триггер DBKernel. Обрабатывает DELETE для таблицы ${name.substring(3)}.';
+      }
+      if (name.startsWith('TUD_') &&
+          (name == 'TUD_KRN_SYS_TRACE' || name == 'TUD_KRN_SYS_TRACE_LOG')) {
+        return 'Системный триггер защиты аудита. Запрещает UPDATE и DELETE и выполняет ROLLBACK.';
       }
     }
     return null;
