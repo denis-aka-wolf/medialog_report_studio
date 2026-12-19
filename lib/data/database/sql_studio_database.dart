@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'sqlite_operation_scheduler.dart';
 
@@ -17,6 +18,32 @@ class SqlStudioDatabase extends GeneratedDatabase {
 
   static Future<SqlStudioDatabase>? _instanceFuture;
 
+  static const String _dataDirectoryKey = 'app_data_directory';
+  static const String _pendingDataDirectoryKey = 'app_data_directory_pending';
+
+  static Future<String> defaultDataDirectory() async {
+    final support = await getApplicationSupportDirectory();
+    return p.join(support.path, 'data');
+  }
+
+  static Future<String> configuredDataDirectory() async {
+    final preferences = await SharedPreferences.getInstance();
+    final configured = preferences.getString(_dataDirectoryKey)?.trim();
+    return configured == null || configured.isEmpty
+        ? defaultDataDirectory()
+        : configured;
+  }
+
+  /// Queues a storage move for the next application start. The active database
+  /// remains untouched until all windows have closed.
+  static Future<void> requestDataDirectoryChange(String directory) async {
+    final normalized = p.normalize(directory.trim());
+    if (normalized.isEmpty) throw ArgumentError('Путь к папке не указан.');
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_dataDirectoryKey, normalized);
+    await preferences.setBool(_pendingDataDirectoryKey, true);
+  }
+
   /// Shares the in-flight initialization as well as the opened database.
   /// This prevents concurrent callers (dashboard, SQL Studio and explorer)
   /// from opening multiple Drift instances while the database path is resolved.
@@ -26,8 +53,30 @@ class SqlStudioDatabase extends GeneratedDatabase {
 
   static Future<SqlStudioDatabase> _createInstance() async {
     try {
+      final preferences = await SharedPreferences.getInstance();
       final supportDirectory = await getApplicationSupportDirectory();
-      final directory = Directory(p.join(supportDirectory.path, 'data'));
+      final defaultDirectory = Directory(p.join(supportDirectory.path, 'data'));
+      final configuredPath = preferences.getString(_dataDirectoryKey)?.trim();
+      final directory = configuredPath == null || configuredPath.isEmpty
+          ? defaultDirectory
+          : Directory(configuredPath);
+
+      if (preferences.getBool(_pendingDataDirectoryKey) == true) {
+        await directory.create(recursive: true);
+        final source = File(p.join(defaultDirectory.path, 'sql_studio.sqlite'));
+        final destination = File(p.join(directory.path, 'sql_studio.sqlite'));
+        if (!await destination.exists() && await source.exists()) {
+          await source.copy(destination.path);
+          for (final suffix in ['-wal', '-shm']) {
+            final sidecar = File('${source.path}$suffix');
+            if (await sidecar.exists()) {
+              await sidecar.copy('${destination.path}$suffix');
+            }
+          }
+        }
+        await preferences.setBool(_pendingDataDirectoryKey, false);
+      }
+
       await directory.create(recursive: true);
       SqliteWriteCoordinator.instance.configureProcessLockFile(
         File(p.join(directory.path, 'sql_studio.sqlite.write.lock')),
