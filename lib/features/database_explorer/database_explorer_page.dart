@@ -114,6 +114,8 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     super.initState();
     SqlServerMetadataRepository.settingsVersion
         .addListener(_onMetadataSettingsChanged);
+    SqlServerMetadataRepository.descriptionCheckRequest
+        .addListener(_onManualDescriptionCheckRequested);
     _initializeMetadata();
   }
 
@@ -121,6 +123,8 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   void dispose() {
     SqlServerMetadataRepository.settingsVersion
         .removeListener(_onMetadataSettingsChanged);
+    SqlServerMetadataRepository.descriptionCheckRequest
+        .removeListener(_onManualDescriptionCheckRequested);
     _metadataRefreshTimer?.cancel();
     _descriptionCheckTimer?.cancel();
     _objectSearchController.dispose();
@@ -728,6 +732,29 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     },);
   }
 
+  Future<void> _onManualDescriptionCheckRequested() async {
+    if (!mounted || !widget.isConnected || _descriptionCheckRunning) return;
+    try {
+      final repository = SqlServerMetadataRepository(
+        await SqlStudioDatabase.instance,
+      );
+      final ignoreForever =
+          await repository.loadSetting('description_check_ignore_forever_manual') ==
+              'true';
+      if (!mounted || !widget.isConnected) return;
+      await _checkKnownDescriptions(
+        force: true,
+        ignoreForever: ignoreForever,
+        showNoMissingMessage: true,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось проверить описания: $error')),
+      );
+    }
+  }
+
   Future<void> _loadMetadataSettings() async {
     try {
       final db = await SqlStudioDatabase.instance;
@@ -806,6 +833,8 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
 
   Future<void> _checkKnownDescriptions({
     bool force = false,
+    bool ignoreForever = false,
+    bool showNoMissingMessage = false,
     List<Map<String, dynamic>>? catalog,
   }) async {
     if (_descriptionCheckRunning ||
@@ -887,7 +916,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             '${databaseName.trim().toLowerCase()}::'
             '${schema.trim().toLowerCase()}::${ownerName.trim().toLowerCase()}';
         final state = states[stateKey];
-        if (state?.ignoreForever == true) continue;
+        if (!ignoreForever && state?.ignoreForever == true) continue;
         if (!force &&
             state != null &&
             now.difference(state.checkedAt) < interval) {
@@ -965,7 +994,19 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         }
       }
 
-      if (groups.isEmpty || !isCurrentDatabase()) return;
+      if (!isCurrentDatabase()) return;
+      if (groups.isEmpty) {
+        if (showNoMissingMessage && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Проверка завершена. Предложений для заполнения нет.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
       final ignoreByTable = <String, bool>{
         for (final key in groups.keys) key: false,
       };
