@@ -369,6 +369,46 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     replacement.dispose();
   }
 
+  Future<void> _showSqlCompletion() async {
+    const suggestions = [
+      'SELECT', 'SELECT TOP (100)', 'FROM', 'WHERE', 'AND', 'OR',
+      'INNER JOIN', 'LEFT JOIN', 'ON', 'GROUP BY', 'HAVING', 'ORDER BY',
+      'INSERT INTO', 'UPDATE', 'DELETE FROM', 'MERGE', 'CREATE TABLE',
+      'CREATE OR ALTER PROCEDURE', 'CREATE OR ALTER VIEW', 'BEGIN TRY',
+      'BEGIN TRANSACTION', 'COMMIT TRANSACTION', 'ROLLBACK TRANSACTION',
+      'COUNT(*)', 'SUM()', 'AVG()', 'MIN()', 'MAX()', 'COALESCE()',
+      'ISNULL()', 'ROW_NUMBER() OVER ()', 'GETDATE()', 'SYSUTCDATETIME()',
+    ];
+    final current = _sqlController.selection;
+    final selected = await showMenu<String>(
+      context: context,
+      position: const RelativeRect.fromLTRB(120, 80, 120, 80),
+      items: [
+        for (final suggestion in suggestions)
+          PopupMenuItem(value: suggestion, child: Text(suggestion)),
+      ],
+    );
+    if (selected == null) return;
+
+    final source = _sqlController.text;
+    final cursor = current.baseOffset.clamp(0, source.length).toInt();
+    var start = cursor;
+    var end = cursor;
+    while (start > 0 &&
+        RegExp(r'[A-Za-z0-9_]').hasMatch(source[start - 1])) {
+      start--;
+    }
+    while (end < source.length &&
+        RegExp(r'[A-Za-z0-9_]').hasMatch(source[end])) {
+      end++;
+    }
+    final updated = source.replaceRange(start, end, selected);
+    _sqlController.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: start + selected.length),
+    );
+  }
+
   Future<void> _insertSnippet() async {
     const snippets = <String, String>{
       'SELECT TOP 100': 'SELECT TOP (100) *\nFROM dbo.TableName;\n',
@@ -476,6 +516,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             _showFindReplace(replace: true);
             return KeyEventResult.handled;
           }
+          if (event.logicalKey == LogicalKeyboardKey.space) {
+            _showSqlCompletion();
+            return KeyEventResult.handled;
+          }
         }
         return KeyEventResult.ignored;
       },
@@ -573,6 +617,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                               if (action == 'find') _showFindReplace(replace: false);
                               if (action == 'replace') _showFindReplace(replace: true);
                               if (action == 'snippet') _insertSnippet();
+                              if (action == 'completion') _showSqlCompletion();
                             },
                             itemBuilder: (context) => const [
                               PopupMenuItem(
@@ -590,6 +635,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                               PopupMenuItem(
                                 value: 'snippet',
                                 child: Text('Вставить шаблон SQL'),
+                              ),
+                              PopupMenuItem(
+                                value: 'completion',
+                                child: Text('Подсказки SQL (Ctrl+Space)'),
                               ),
                             ],
                           ),
