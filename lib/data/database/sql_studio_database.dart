@@ -169,9 +169,11 @@ class SqlStudioDatabase extends GeneratedDatabase {
             )
           ''');
           await customStatement(
-              'CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)');
+              'CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)',
+          );
           await customStatement(
-              'CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)');
+              'CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)',
+          );
           await customStatement(
             'CREATE INDEX idx_sql_documents_folder ON sql_documents(folder_id)',
           );
@@ -204,7 +206,8 @@ class SqlStudioDatabase extends GeneratedDatabase {
             )
           ''');
           await customStatement(
-              'CREATE INDEX idx_sql_metadata_snapshots_server ON sql_metadata_snapshots(server_name, database_name)');
+              'CREATE INDEX idx_sql_metadata_snapshots_server ON sql_metadata_snapshots(server_name, database_name)',
+          );
           await customStatement('''
             CREATE TABLE sql_metadata_settings (
               key TEXT PRIMARY KEY,
@@ -225,9 +228,11 @@ class SqlStudioDatabase extends GeneratedDatabase {
             )
           ''');
           await customStatement(
-              'CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)');
+              'CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)',
+          );
           await customStatement(
-              'CREATE INDEX idx_sql_metadata_object_details_fresh ON sql_metadata_object_details(server_name, database_name, metadata_complete, synced_at)');
+              'CREATE INDEX idx_sql_metadata_object_details_fresh ON sql_metadata_object_details(server_name, database_name, metadata_complete, synced_at)',
+          );
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
