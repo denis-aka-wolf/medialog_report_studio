@@ -262,7 +262,7 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           _loading = false;
         });
       }
-      if (!force && (!_autoMetadataRefresh || cacheIsFresh)) {
+      if (!force && cacheHasObjectIds && (!_autoMetadataRefresh || cacheIsFresh)) {
         if (cacheHasObjectIds && _metadataMode != 'direct') {
           unawaited(_hydrateMissingObjectMetadata());
         }
