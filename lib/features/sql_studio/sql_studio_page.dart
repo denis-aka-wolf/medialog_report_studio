@@ -1290,7 +1290,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     final rows = set.rows.length;
     final rowLabel = set.columns.isEmpty
         ? '${set.affectedRows ?? 0} изм.'
-        : '${rows}${set.truncated ? '+' : ''} строк';
+        : '$rows${set.truncated ? '+' : ''} строк';
     return 'Пакет ${set.batchNumber} · набор ${set.resultNumber} · $rowLabel';
   }
 
