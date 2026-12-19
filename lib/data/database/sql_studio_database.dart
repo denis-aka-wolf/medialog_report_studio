@@ -263,10 +263,10 @@ class SqlStudioDatabase extends GeneratedDatabase {
             )
           ''');
             await customStatement(
-                'CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)'',
+                'CREATE INDEX idx_sql_studio_views_category ON sql_studio_views(category, title)',
               );
             await customStatement(
-                'CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)'',
+                'CREATE INDEX idx_sql_studio_visual_views_category ON sql_studio_visual_views(category, title)',
               );
           }
           if (from < 3) {
@@ -283,7 +283,7 @@ class SqlStudioDatabase extends GeneratedDatabase {
               )
             ''');
             await customStatement(
-                'CREATE INDEX idx_sql_metadata_snapshots_server ON sql_metadata_snapshots(server_name, database_name)'',
+                'CREATE INDEX idx_sql_metadata_snapshots_server ON sql_metadata_snapshots(server_name, database_name)',
               );
             await customStatement('''
               CREATE TABLE sql_metadata_settings (
@@ -306,7 +306,7 @@ class SqlStudioDatabase extends GeneratedDatabase {
               )
             ''');
             await customStatement(
-                'CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)'',
+                'CREATE INDEX idx_sql_metadata_object_details_database ON sql_metadata_object_details(server_name, database_name)',
               );
           }
           if (from < 5) {
