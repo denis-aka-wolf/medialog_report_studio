@@ -469,6 +469,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                       _SettingsPage(
                         themeMode: widget.themeMode,
                         onThemeModeChanged: widget.onThemeModeChanged,
+                        isConnected: _isConnected,
                         connectionSettings: SqlServerConnectionPage(
                           key: _connectionPageKey,
                           service: _connectionService,
@@ -946,11 +947,13 @@ class _SettingsPage extends StatefulWidget {
     required this.themeMode,
     required this.onThemeModeChanged,
     required this.connectionSettings,
+    required this.isConnected,
   });
 
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
   final Widget connectionSettings;
+  final bool isConnected;
 
   @override
   State<_SettingsPage> createState() => _SettingsPageState();
@@ -1033,7 +1036,10 @@ class _SettingsPageState extends State<_SettingsPage>
                               setState(() => _draftThemeMode = mode);
                             },
                           ),
-                          _MetadataCacheSettings(key: _metadataKey),
+                          _MetadataCacheSettings(
+                            key: _metadataKey,
+                            isConnected: widget.isConnected,
+                          ),
                         ],
                       ),
                     ),
@@ -1536,7 +1542,12 @@ class _DashboardActionCard extends StatelessWidget {
 }
 
 class _MetadataCacheSettings extends StatefulWidget {
-  const _MetadataCacheSettings({super.key});
+  const _MetadataCacheSettings({
+    required this.isConnected,
+    super.key,
+  });
+
+  final bool isConnected;
 
   @override
   State<_MetadataCacheSettings> createState() => _MetadataCacheSettingsState();
@@ -1550,6 +1561,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       TextEditingController(text: '7');
   bool _directoryChangeQueued = false;
   bool _descriptionCheckEnabled = true;
+  bool _descriptionIgnoreForeverManual = false;
   String _descriptionUnit = 'days';
   bool _enabled = true;
   String _unit = 'minutes';
@@ -1585,6 +1597,9 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       final mode = await repository.loadSetting('cache_mode') ?? 'ram';
       final descriptionEnabled =
           await repository.loadSetting('description_check_enabled');
+      final ignoreForeverManual = await repository.loadSetting(
+        'description_check_ignore_forever_manual',
+      );
       final descriptionHours = int.tryParse(
             await repository.loadSetting('description_check_interval_hours') ?? '',
           ) ??
@@ -1595,6 +1610,7 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
         _enabled = enabled != 'false';
         _mode = mode;
         _descriptionCheckEnabled = descriptionEnabled != 'false';
+        _descriptionIgnoreForeverManual = ignoreForeverManual == 'true';
         if (descriptionHours % 24 == 0) {
           _descriptionUnit = 'days';
           _descriptionIntervalController.text =
@@ -1849,6 +1865,24 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
     }
   }
 
+  Future<void> _requestManualDescriptionCheck() async {
+    if (!widget.isConnected || _loading) return;
+    try {
+      final repository = await _repository();
+      await repository.saveSetting(
+        'description_check_ignore_forever_manual',
+        _descriptionIgnoreForeverManual.toString(),
+      );
+      if (!mounted) return;
+      SqlServerMetadataRepository.descriptionCheckRequest.value++;
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось запустить проверку: $error')),
+      );
+    }
+  }
+
   Future<bool> _save() async {
     if (_loading) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1893,6 +1927,10 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
       await repository.saveSetting(
         'description_check_interval_hours',
         descriptionHours.toString(),
+      );
+      await repository.saveSetting(
+        'description_check_ignore_forever_manual',
+        _descriptionIgnoreForeverManual.toString(),
       );
       return true;
     } catch (error) {
@@ -2101,6 +2139,44 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                       ],
                     ),
                     const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: widget.isConnected && !_loading
+                              ? _requestManualDescriptionCheck
+                              : null,
+                          icon: const Icon(Icons.manage_search, size: 18),
+                          label: const Text('Проверить описания объектов'),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Ищет пустые описания у известных таблиц Medialog, '
+                            'их столбцов и системных триггеров в текущей базе.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: _descriptionIgnoreForeverManual,
+                      title: const Text(
+                        'При ручной проверке игнорировать отметку «Больше не спрашивать»',
+                      ),
+                      subtitle: const Text(
+                        'Проверять также таблицы, для которых ранее отключили предложения. '
+                        'Сами сохранённые отметки не удаляются.',
+                      ),
+                      onChanged: (value) => setState(
+                        () => _descriptionIgnoreForeverManual = value ?? false,
+                      ),
+                    ),
                     const Divider(height: 28),
                     const Text(
                       'Хранилище данных',
