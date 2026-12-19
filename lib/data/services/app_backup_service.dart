@@ -203,7 +203,7 @@ class AppBackupService {
             normalized == '..' ||
             p.posix.isAbsolute(normalized) ||
             segments.any((part) =>
-                part == '.' || part == '..' || part.contains(':'))) {
+                part == '.' || part == '..' || part.contains(':')),) {
           throw const FormatException('В архиве обнаружен небезопасный путь.');
         }
         if (normalized != 'sql_studio.sqlite' &&
@@ -215,9 +215,6 @@ class AppBackupService {
         );
         await destination.parent.create(recursive: true);
         final content = entry.content;
-        if (content is! List<int>) {
-          throw FormatException('Не удалось прочитать файл ${entry.name}.');
-        }
         await destination.writeAsBytes(content, flush: true);
         if (normalized == 'sql_studio.sqlite') {
           databaseFound = content.length >= 16 &&
@@ -349,8 +346,9 @@ class AppBackupService {
               throw FormatException('Некорректная запись в таблице $table.');
             }
             final columns = rawRow.keys.toList();
-            if (columns.any((column) =>
-                !allowedColumns[table]!.contains(column))) {
+            if (columns.any(
+              (column) => !allowedColumns[table]!.contains(column),
+            )) {
               throw FormatException(
                 'В таблице $table обнаружены неизвестные столбцы.',
               );
