@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
 import '../database/sql_studio_database.dart';
@@ -58,6 +59,11 @@ class AppBackupService {
 
       _addText(
         archive,
+        'backup_manifest.json',
+        jsonEncode({'format': 'medialog-backup', 'version': 1, 'type': 'full'}),
+      );
+      _addText(
+        archive,
         'BACKUP_INFO.txt',
         'Medialog Report Studio full backup\n'
         'Created: ${DateTime.now().toIso8601String()}\n'
@@ -96,6 +102,11 @@ class AppBackupService {
     );
     _addText(
       archive,
+      'backup_manifest.json',
+      jsonEncode({'format': 'medialog-backup', 'version': 1, 'type': 'queries'}),
+    );
+    _addText(
+      archive,
       'BACKUP_INFO.txt',
       'Medialog Report Studio SQL queries backup\n'
       'Created: ${DateTime.now().toIso8601String()}\n'
@@ -105,6 +116,166 @@ class AppBackupService {
       'or passwords.\n',
     );
     return Uint8List.fromList(ZipEncoder().encode(archive));
+  }
+
+
+  /// Detects the backup type from its contents, including archives created
+  /// before the explicit manifest was introduced.
+  static String detectBackupType(Uint8List bytes) {
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final files = archive.files.where((file) => file.isFile).toList();
+    final manifestFile = files.where(
+      (file) => file.name == 'backup_manifest.json',
+    );
+    if (manifestFile.isNotEmpty) {
+      final decoded = jsonDecode(utf8.decode(
+        manifestFile.first.content as List<int>,
+      ));
+      if (decoded is Map<String, dynamic> &&
+          decoded['format'] == 'medialog-backup' &&
+          (decoded['type'] == 'full' || decoded['type'] == 'queries')) {
+        return decoded['type'] as String;
+      }
+      throw const FormatException('Файл манифеста резервной копии повреждён.');
+    }
+    final hasDatabase = files.any((file) => file.name == 'sql_studio.sqlite');
+    final hasQueries = files.any((file) => file.name == 'queries.json');
+    if (hasDatabase) return 'full';
+    if (hasQueries) return 'queries';
+    throw const FormatException(
+      'Архив не распознан: в нём нет базы SQL Studio или файла queries.json.',
+    );
+  }
+
+  /// Restores query data immediately, or stages a full restore for the next
+  /// application launch so the currently opened SQLite file is never replaced.
+  static Future<String> restoreBackup(
+    Uint8List bytes,
+    SqlStudioDatabase database,
+  ) async {
+    final type = detectBackupType(bytes);
+    final archive = ZipDecoder().decodeBytes(bytes);
+    if (type == 'queries') {
+      final entry = archive.files.where(
+        (file) => file.isFile && file.name == 'queries.json',
+      );
+      if (entry.isEmpty) {
+        throw const FormatException('В архиве отсутствует queries.json.');
+      }
+      final payload = jsonDecode(utf8.decode(entry.first.content as List<int>));
+      if (payload is! Map<String, dynamic>) {
+        throw const FormatException('Файл запросов имеет неверный формат.');
+      }
+      await _restoreQueries(payload, database);
+      return type;
+    }
+
+    final storage = await AppStorage.directory;
+    final staging = Directory(p.join(
+      storage.path,
+      '.restore_pending_${DateTime.now().millisecondsSinceEpoch}',
+    ));
+    await staging.create(recursive: true);
+    try {
+      var databaseFound = false;
+      for (final entry in archive.files.where((file) => file.isFile)) {
+        final normalized = p.posix.normalize(entry.name.replaceAll('\\\\', '/'));
+        if (normalized.startsWith('../') ||
+            normalized == '..' ||
+            p.posix.isAbsolute(normalized)) {
+          throw const FormatException('В архиве обнаружен небезопасный путь.');
+        }
+        if (normalized != 'sql_studio.sqlite' &&
+            !normalized.startsWith('application_data/')) {
+          continue;
+        }
+        final destination = File(
+          p.join(staging.path, ...normalized.split('/')),
+        );
+        await destination.parent.create(recursive: true);
+        final content = entry.content;
+        if (content is! List<int>) {
+          throw FormatException('Не удалось прочитать файл ${entry.name}.');
+        }
+        await destination.writeAsBytes(content, flush: true);
+        if (normalized == 'sql_studio.sqlite') {
+          databaseFound = content.isNotEmpty;
+        }
+      }
+      if (!databaseFound) {
+        throw const FormatException('В полном бэкапе нет файла SQLite.');
+      }
+      await AppStorage.scheduleFullBackupRestore(staging);
+      return type;
+    } catch (_) {
+      if (await staging.exists()) await staging.delete(recursive: true);
+      rethrow;
+    }
+  }
+
+  static Future<void> _restoreQueries(
+    Map<String, dynamic> payload,
+    SqlStudioDatabase database,
+  ) async {
+    const tableOrder = [
+      'sql_folders',
+      'sql_documents',
+      'sql_document_versions',
+      'sql_favorites',
+      'sql_query_history',
+    ];
+    for (final table in tableOrder) {
+      if (payload[table] is! List) {
+        throw FormatException('В резервной копии отсутствует таблица $table.');
+      }
+    }
+
+    await SqliteWriteCoordinator.instance.run<void>(
+      action: () => database.transaction(() async {
+        await database.customStatement('DELETE FROM sql_query_history');
+        await database.customStatement('DELETE FROM sql_favorites');
+        await database.customStatement('DELETE FROM sql_document_versions');
+        await database.customStatement('DELETE FROM sql_documents');
+        await database.customStatement('DELETE FROM sql_folders');
+
+        for (final table in tableOrder) {
+          final rows = payload[table] as List<dynamic>;
+          for (final rawRow in rows) {
+            if (rawRow is! Map<String, dynamic> || rawRow.isEmpty) {
+              throw FormatException('Некорректная запись в таблице $table.');
+            }
+            final columns = rawRow.keys.toList();
+            if (columns.any((column) =>
+                !RegExp(r'^[A-Za-z_][A-Za-z0-9_]*
+    final bytes = file.readAsBytesSync();
+    archive.addFile(
+      ArchiveFile(
+        archivePath.split(Platform.pathSeparator).join('/'),
+        bytes.length,
+        bytes,
+      ),
+    );
+  }
+
+  static void _addText(Archive archive, String name, String value) {
+    final bytes = utf8.encode(value);
+    archive.addFile(ArchiveFile(name, bytes.length, bytes));
+  }
+}
+).hasMatch(column))) {
+              throw FormatException('Некорректное имя столбца в $table.');
+            }
+            final placeholders = List.filled(columns.length, '?').join(', ');
+            final quotedColumns = columns.map((column) => '"$column"').join(', ');
+            await database.customStatement(
+              'INSERT INTO "$table" ($quotedColumns) VALUES ($placeholders)',
+              columns.map((column) => rawRow[column]).toList(),
+            );
+          }
+        }
+      }),
+      priority: SqliteOperationPriority.critical,
+    );
   }
 
   static void _addFile(Archive archive, File file, String archivePath) {
