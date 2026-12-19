@@ -14,6 +14,7 @@ import '../../shared/widgets/copyable_error_panel.dart';
 
 import '../../data/models/sql_query_result.dart';
 import '../../data/services/sql_server_connection_service.dart';
+import 'sql_formatter.dart';
 
 class SqlDocumentEdit {
   const SqlDocumentEdit({
@@ -272,6 +273,122 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     super.dispose();
   }
 
+  void _formatSql() {
+    final original = _sqlController.text;
+    final selection = _sqlController.selection;
+    final formatted = SqlFormatter.format(original);
+    _sqlController.value = TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(
+        offset: selection.baseOffset.clamp(0, formatted.length).toInt(),
+      ),
+    );
+  }
+
+  Future<void> _showFindReplace({required bool replace}) async {
+    final find = TextEditingController(
+      text: _sqlController.selection.text,
+    );
+    final replacement = TextEditingController();
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(replace ? 'Найти и заменить' : 'Найти в SQL'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: find,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Найти'),
+                onSubmitted: (_) => Navigator.pop(dialogContext, 'next'),
+              ),
+              if (replace)
+                TextField(
+                  controller: replacement,
+                  decoration: const InputDecoration(labelText: 'Заменить на'),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'next'),
+            child: const Text('Найти далее'),
+          ),
+          if (replace)
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, 'all'),
+              child: const Text('Заменить всё'),
+            ),
+        ],
+      ),
+    );
+    final query = find.text;
+    if (action != null && query.isNotEmpty) {
+      final source = _sqlController.text;
+      if (action == 'all' && replace) {
+        final updated = source.replaceAll(query, replacement.text);
+        _sqlController.value = TextEditingValue(
+          text: updated,
+          selection: TextSelection.collapsed(
+            offset: updated.length,
+          ),
+        );
+      } else {
+        final start = _sqlController.selection.baseOffset
+            .clamp(0, source.length)
+            .toInt();
+        var index = source.indexOf(query, start);
+        if (index < 0) index = source.indexOf(query);
+        if (index >= 0) {
+          _sqlController.selection = TextSelection(
+            baseOffset: index,
+            extentOffset: index + query.length,
+          );
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Совпадений не найдено.')),
+          );
+        }
+      }
+    }
+    find.dispose();
+    replacement.dispose();
+  }
+
+  Future<void> _insertSnippet() async {
+    const snippets = <String, String>{
+      'SELECT TOP 100': 'SELECT TOP (100) *\\nFROM dbo.TableName;\\n',
+      'JOIN': 'SELECT\\n    a.*,\\n    b.*\\nFROM dbo.TableA AS a\\nINNER JOIN dbo.TableB AS b ON b.Id = a.Id;\\n',
+      'Транзакция': 'SET XACT_ABORT ON;\\nBEGIN TRY\\n    BEGIN TRANSACTION;\\n\\n    -- SQL operations\\n\\n    COMMIT TRANSACTION;\\nEND TRY\\nBEGIN CATCH\\n    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;\\n    THROW;\\nEND CATCH;\\n',
+      'Процедура': 'CREATE OR ALTER PROCEDURE dbo.ProcedureName\\nAS\\nBEGIN\\n    SET NOCOUNT ON;\\n\\nEND;\\n',
+    };
+    final selected = await showMenu<String>(
+      context: context,
+      position: const RelativeRect.fromLTRB(120, 80, 120, 80),
+      items: [
+        for (final entry in snippets.entries)
+          PopupMenuItem(value: entry.value, child: Text(entry.key)),
+      ],
+    );
+    if (selected == null) return;
+    final selection = _sqlController.selection;
+    final start = selection.start.clamp(0, _sqlController.text.length).toInt();
+    final end = selection.end.clamp(0, _sqlController.text.length).toInt();
+    final updated = _sqlController.text.replaceRange(start, end, selected);
+    _sqlController.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: start + selected.length),
+    );
+  }
+
   Future<void> _execute() async {
     if (!widget.isConnected || _isExecuting) return;
 
@@ -291,6 +408,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       _error = null;
       _result = null;
       _selectedResultRowIndex = null;
+      _selectedResultSetIndex = 0;
     });
 
     try {
@@ -339,10 +457,19 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Focus(
       onKeyEvent: (node, event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.f5) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.f5) {
           _execute();
           return KeyEventResult.handled;
+        }
+        if (event is KeyDownEvent && HardwareKeyboard.instance.isControlPressed) {
+          if (event.logicalKey == LogicalKeyboardKey.keyF) {
+            _showFindReplace(replace: false);
+            return KeyEventResult.handled;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.keyH) {
+            _showFindReplace(replace: true);
+            return KeyEventResult.handled;
+          }
         }
         return KeyEventResult.ignored;
       },
@@ -432,6 +559,34 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                                 ),
                               ),
                             ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Инструменты редактора',
+                            icon: const Icon(Icons.edit_note, size: 19),
+                            onSelected: (action) {
+                              if (action == 'format') _formatSql();
+                              if (action == 'find') _showFindReplace(replace: false);
+                              if (action == 'replace') _showFindReplace(replace: true);
+                              if (action == 'snippet') _insertSnippet();
+                            },
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(
+                                value: 'format',
+                                child: Text('Форматировать SQL'),
+                              ),
+                              PopupMenuItem(
+                                value: 'find',
+                                child: Text('Найти (Ctrl+F)'),
+                              ),
+                              PopupMenuItem(
+                                value: 'replace',
+                                child: Text('Найти и заменить (Ctrl+H)'),
+                              ),
+                              PopupMenuItem(
+                                value: 'snippet',
+                                child: Text('Вставить шаблон SQL'),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -812,7 +967,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             value: _selectedResultSetIndex.clamp(
               0,
               _result!.allResultSets.length - 1,
-            ),
+            ).toInt(),
             underline: const SizedBox.shrink(),
             isDense: true,
             items: [
@@ -1022,7 +1177,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     final result = _result;
     if (result == null || result.allResultSets.isEmpty) return null;
     return result.allResultSets[
-      _selectedResultSetIndex.clamp(0, result.allResultSets.length - 1)
+      _selectedResultSetIndex.clamp(0, result.allResultSets.length - 1).toInt()
     ];
   }
 
@@ -1070,7 +1225,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       );
     }
 
-    final active = sets[_selectedResultSetIndex.clamp(0, sets.length - 1)];
+    final active = sets[_selectedResultSetIndex.clamp(0, sets.length - 1).toInt()];
     if (active.columns.isEmpty) {
       return _ResultMessage(
         icon: Icons.check_circle_outline,
