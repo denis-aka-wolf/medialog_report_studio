@@ -284,12 +284,8 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         await repository.saveSnapshot(snapshot);
         if (_metadataMode == 'ram') _ramMetadata[snapshot.cacheKey] = snapshot;
       }
-      if (force && repository != null && _metadataMode != 'direct') {
-        await repository.clearObjectDetails(
-          serverName: currentServer,
-          databaseName: currentDatabase,
-        );
-      }
+      // A catalog refresh must not discard object-detail caches. Existing
+      // details remain immediately usable and are refreshed independently.
       if (!mounted) return;
       setState(() {
         _server = currentServer;
@@ -550,6 +546,18 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         } catch (_) {
           // A single unsupported metadata query must not abort the warm-up.
         }
+      }
+      if (_isModuleType(type) && !details.containsKey('sql')) {
+        try {
+          final definition = await widget.service.getObjectDefinition(
+            schema: schema, objectName: name,
+          );
+          if (definition != null) {
+            details['definition'] = definition;
+            details['sql'] = [{'definition': definition}];
+            changed = true;
+          }
+        } catch (_) {}
       }
       if (changed) {
         await repository.saveObjectDetails(
