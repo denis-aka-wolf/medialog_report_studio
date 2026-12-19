@@ -1625,10 +1625,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
         limit: 200,
         success: _historyView == 'errors' ? false : null,
         since: _historyView == 'today'
-            ? DateTime(DateTime.now().year, DateTime.now().month,
-                    DateTime.now().day,
-                  ),
-                .millisecondsSinceEpoch
+            ? DateTime(
+                DateTime.now().year,
+                DateTime.now().month,
+                DateTime.now().day,
+              ).millisecondsSinceEpoch
             : null,
       );
       if (!mounted || widget.section != _StudioSidebarSection.history) return;
