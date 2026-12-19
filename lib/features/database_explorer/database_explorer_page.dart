@@ -3861,8 +3861,8 @@ class _ExplorerPanel extends StatelessWidget {
     required this.count,
     required this.searchHint,
     required this.searchText,
-    required this.searchController,
-    required this.onClearSearch,
+    this.searchController,
+    this.onClearSearch,
     required this.onSearchChanged,
     required this.child,
   });
@@ -3871,8 +3871,8 @@ class _ExplorerPanel extends StatelessWidget {
   final int count;
   final String searchHint;
   final String searchText;
-  final TextEditingController searchController;
-  final VoidCallback onClearSearch;
+  final TextEditingController? searchController;
+  final VoidCallback? onClearSearch;
   final ValueChanged<String> onSearchChanged;
   final Widget child;
 
@@ -3912,31 +3912,48 @@ class _ExplorerPanel extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: TextField(
-              controller: searchController,
-              onChanged: onSearchChanged,
-              style: const TextStyle(fontSize: 11),
-              decoration: InputDecoration(
-                hintText: searchHint,
-                isDense: true,
-                prefixIcon: const Icon(Icons.search, size: 16),
-                suffixIcon: searchText.isNotEmpty
-                    ? IconButton(
-                        tooltip: 'Очистить поиск',
-                        visualDensity: VisualDensity.compact,
-                        iconSize: 15,
-                        padding: EdgeInsets.zero,
-                        onPressed: onClearSearch,
-                        icon: const Icon(Icons.close),
-                      )
-                    : null,
-                border: const OutlineInputBorder(),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 8,
-                ),
-              ),
-            ),
+            child: searchController == null
+                ? TextFormField(
+                    key: ValueKey(searchHint),
+                    initialValue: searchText,
+                    onChanged: onSearchChanged,
+                    style: const TextStyle(fontSize: 11),
+                    decoration: InputDecoration(
+                      hintText: searchHint,
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.search, size: 16),
+                      border: const OutlineInputBorder(),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
+                    ),
+                  )
+                : TextField(
+                    controller: searchController,
+                    onChanged: onSearchChanged,
+                    style: const TextStyle(fontSize: 11),
+                    decoration: InputDecoration(
+                      hintText: searchHint,
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.search, size: 16),
+                      suffixIcon: searchText.isNotEmpty && onClearSearch != null
+                          ? IconButton(
+                              tooltip: 'Очистить поиск',
+                              visualDensity: VisualDensity.compact,
+                              iconSize: 15,
+                              padding: EdgeInsets.zero,
+                              onPressed: onClearSearch,
+                              icon: const Icon(Icons.close),
+                            )
+                          : null,
+                      border: const OutlineInputBorder(),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
+                    ),
+                  ),
           ),
           const Divider(height: 1),
           Expanded(child: child),
