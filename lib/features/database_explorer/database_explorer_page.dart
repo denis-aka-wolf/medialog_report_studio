@@ -1241,6 +1241,10 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   }
 
   final Set<String> _expandedSchemas = <String>{};
+  final Set<String> _expandedCatalogCategories = <String>{};
+  bool _securityCatalogExpanded = false;
+  bool _securityUsersExpanded = false;
+  bool _securityRolesExpanded = false;
 
   String _catalogCategory(Map<String, dynamic> row) {
     final type = _str(row, 'object_type_desc');
@@ -1296,108 +1300,215 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     if (_userDefinedTypes.isNotEmpty) {
       schemas.addAll(_userDefinedTypes.map((row) => _str(row, 'schema_name')));
     }
-    final sortedSchemas = schemas.where((s) => s.isNotEmpty).toList()..sort();
     final query = _objectSearch.trim().toLowerCase();
-    final schemaTiles = <Widget>[];
+    final sortedSchemas = schemas.where((value) => value.isNotEmpty).toList()..sort();
 
+    // Build lightweight row descriptors only. Widgets for thousands of
+    // children are created lazily by ListView.builder when they enter viewport.
+    final rows = <({String kind, String title, int count, String schema, String category, Map<String, dynamic>? data})>[];
     for (final schema in sortedSchemas) {
-      final schemaObjects = (groups[schema] ?? [])
-          .where((row) => query.isEmpty ||
-              _str(row, 'object_name').toLowerCase().contains(query) ||
-              schema.toLowerCase().contains(query) ||
-              _str(row, 'object_type_desc').toLowerCase().contains(query))
-          .toList();
-      final byCategory = <String, List<Map<String, dynamic>>>{};
-      for (final row in schemaObjects) {
-        (byCategory[_catalogCategory(row)] ??= []).add(row);
-      }
+      final allSchemaObjects = groups[schema] ?? const <Map<String, dynamic>>[];
+      final schemaObjects = allSchemaObjects.where((row) =>
+        query.isEmpty ||
+        schema.toLowerCase().contains(query) ||
+        _str(row, 'object_name').toLowerCase().contains(query) ||
+        _str(row, 'object_type_desc').toLowerCase().contains(query)
+      ).toList();
       final typeRows = _userDefinedTypes.where((row) =>
         _str(row, 'schema_name') == schema &&
-        (query.isEmpty || _str(row, 'type_name').toLowerCase().contains(query) || schema.toLowerCase().contains(query))
-      ).toList()..sort((a,b) => _str(a,'type_name').compareTo(_str(b,'type_name')));
-      final categoryOrder = ['Таблицы','Представления','Хранимые процедуры','Функции','Триггеры','Синонимы','Последовательности','Ограничения и ключи','Другие объекты'];
-      final categoryTiles = <Widget>[];
-      for (final category in categoryOrder) {
-        final rows = byCategory[category];
-        if (rows == null || rows.isEmpty) continue;
-        rows.sort((a,b) => _str(a,'object_name').toLowerCase().compareTo(_str(b,'object_name').toLowerCase()));
-        categoryTiles.add(_catalogGroup(
-          title: category,
-          icon: _categoryIcon(category),
-          count: rows.length,
-          children: [for (final row in rows) _objectTile(row, theme)],
-        ));
+        (query.isEmpty || schema.toLowerCase().contains(query) || _str(row, 'type_name').toLowerCase().contains(query))
+      ).toList();
+      final byCategory = <String, List<Map<String, dynamic>>>{};
+      for (final row in schemaObjects) {
+        (byCategory[_catalogCategory(row)] ??= <Map<String, dynamic>>[]).add(row);
       }
-      if (typeRows.isNotEmpty || (!_catalogTypesLoaded && _catalogExtrasLoading)) {
-        categoryTiles.add(_catalogGroup(
-          title: 'Пользовательские типы данных',
-          icon: Icons.data_object_outlined,
-          count: typeRows.length,
-          onExpand: () => _loadCatalogExtras(principals: false),
-          children: [
-            if (_catalogExtrasLoading && !_catalogTypesLoaded) const LinearProgressIndicator(minHeight: 2),
-            for (final row in typeRows) _userTypeTile(row),
-          ],
-        ));
+      final categoryOrder = <String>[
+        'Таблицы', 'Представления', 'Хранимые процедуры', 'Функции',
+        'Триггеры', 'Синонимы', 'Последовательности',
+        'Ограничения и ключи', 'Другие объекты',
+      ];
+      final categories = <({String name, int count})>[
+        for (final category in categoryOrder)
+          if ((byCategory[category]?.isNotEmpty ?? false))
+            (name: category, count: byCategory[category]!.length),
+        if (typeRows.isNotEmpty || (!_catalogTypesLoaded && _catalogExtrasLoading))
+          (name: 'Пользовательские типы данных', count: typeRows.length),
+      ];
+      if (categories.isEmpty && query.isNotEmpty) continue;
+      rows.add((kind: 'schema', title: schema, count: schemaObjects.length + typeRows.length, schema: schema, category: '', data: null));
+      if (!_expandedSchemas.contains(schema)) continue;
+      for (final category in categories) {
+        rows.add((kind: 'category', title: category.name, count: category.count, schema: schema, category: category.name, data: null));
+        final categoryKey = '$schema::${category.name}';
+        if (!_expandedCatalogCategories.contains(categoryKey)) continue;
+        if (category.name == 'Пользовательские типы данных') {
+          typeRows.sort((a, b) => _str(a, 'type_name').toLowerCase().compareTo(_str(b, 'type_name').toLowerCase()));
+          for (final item in typeRows) {
+            rows.add((kind: 'userType', title: _str(item, 'type_name'), count: 0, schema: schema, category: category.name, data: item));
+          }
+        } else {
+          final categoryObjects = byCategory[category.name] ?? const <Map<String, dynamic>>[];
+          categoryObjects.sort((a, b) => _str(a, 'object_name').toLowerCase().compareTo(_str(b, 'object_name').toLowerCase()));
+          for (final item in categoryObjects) {
+            rows.add((kind: 'object', title: _str(item, 'object_name'), count: 0, schema: schema, category: category.name, data: item));
+          }
+        }
       }
-      if (categoryTiles.isEmpty && _catalogTypesLoaded) continue;
-      schemaTiles.add(_catalogGroup(
-        title: schema,
-        icon: Icons.folder_outlined,
-        count: schemaObjects.length + typeRows.length,
-        onExpand: () {
-          if (!_catalogTypesLoaded) _loadCatalogExtras(principals: false);
-        },
-        children: categoryTiles,
-      ));
     }
 
     final principalById = <String, Map<String, dynamic>>{};
-    for (final row in _databasePrincipals) {
-      principalById.putIfAbsent(_str(row, 'principal_id'), () => row);
+    for (final principal in _databasePrincipals) {
+      principalById.putIfAbsent(_str(principal, 'principal_id'), () => principal);
     }
-    final uniquePrincipals = principalById.values.toList();
-    final users = uniquePrincipals.where((row) =>
-      _str(row,'type_desc') != 'DATABASE_ROLE' &&
-      (query.isEmpty || _str(row,'name').toLowerCase().contains(query))
-    ).toList();
-    final roles = uniquePrincipals.where((row) =>
-      _str(row,'type_desc') == 'DATABASE_ROLE' &&
-      (query.isEmpty || _str(row,'name').toLowerCase().contains(query))
-    ).toList();
-    final securityChildren = <Widget>[
-      _catalogGroup(
-        title: 'Пользователи',
-        icon: Icons.person_outline,
-        count: users.map((r) => _str(r,'principal_id')).toSet().length,
-        children: [
-          if (_catalogExtrasLoading && !_catalogPrincipalsLoaded) const LinearProgressIndicator(minHeight: 2),
-          for (final row in users) _principalTile(row, isRole: false),
-        ],
-      ),
-      _catalogGroup(
-        title: 'Роли',
-        icon: Icons.admin_panel_settings_outlined,
-        count: roles.length,
-        children: [
-          if (_catalogExtrasLoading && !_catalogPrincipalsLoaded) const LinearProgressIndicator(minHeight: 2),
-          for (final row in roles) _principalTile(row, isRole: true),
-        ],
-      ),
-    ];
-    final treeChildren = <Widget>[
-        ...schemaTiles,
-        _catalogGroup(
-          title: 'Безопасность',
-          icon: Icons.security_outlined,
-          count: users.map((r) => _str(r,'principal_id')).toSet().length + roles.length,
-          onExpand: () => _loadCatalogExtras(principals: true),
-          children: securityChildren,
+    final principals = principalById.values;
+    final users = principals.where((row) =>
+      _str(row, 'type_desc') != 'DATABASE_ROLE' &&
+      (query.isEmpty || _str(row, 'name').toLowerCase().contains(query))
+    ).toList()..sort((a,b) => _str(a,'name').compareTo(_str(b,'name')));
+    final roles = principals.where((row) =>
+      _str(row, 'type_desc') == 'DATABASE_ROLE' &&
+      (query.isEmpty || _str(row, 'name').toLowerCase().contains(query))
+    ).toList()..sort((a,b) => _str(a,'name').compareTo(_str(b,'name')));
+    rows.add((kind: 'security', title: 'Безопасность', count: users.length + roles.length, schema: '', category: '', data: null));
+    if (_securityCatalogExpanded) {
+      rows.add((kind: 'securityGroup', title: 'Пользователи', count: users.length, schema: '', category: 'users', data: null));
+      if (_securityUsersExpanded) {
+        if (!_catalogPrincipalsLoaded && _catalogExtrasLoading) {
+          rows.add((kind: 'loading', title: 'Загрузка пользователей…', count: 0, schema: '', category: '', data: null));
+        }
+        for (final item in users) {
+          rows.add((kind: 'principal', title: _str(item, 'name'), count: 0, schema: '', category: 'user', data: item));
+        }
+      }
+      rows.add((kind: 'securityGroup', title: 'Роли', count: roles.length, schema: '', category: 'roles', data: null));
+      if (_securityRolesExpanded) {
+        if (!_catalogPrincipalsLoaded && _catalogExtrasLoading) {
+          rows.add((kind: 'loading', title: 'Загрузка ролей…', count: 0, schema: '', category: '', data: null));
+        }
+        for (final item in roles) {
+          rows.add((kind: 'principal', title: _str(item, 'name'), count: 0, schema: '', category: 'role', data: item));
+        }
+      }
+    }
+
+    return ListView.builder(
+      itemCount: rows.length,
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        switch (row.kind) {
+          case 'schema':
+            return _catalogTreeHeader(
+              title: row.title,
+              count: row.count,
+              icon: Icons.folder_outlined,
+              expanded: _expandedSchemas.contains(row.schema),
+              depth: 0,
+              onTap: () {
+                setState(() {
+                  if (!_expandedSchemas.add(row.schema)) _expandedSchemas.remove(row.schema);
+                });
+                if (!_catalogTypesLoaded) _loadCatalogExtras(principals: false);
+              },
+            );
+          case 'category':
+            final key = '${row.schema}::${row.category}';
+            return _catalogTreeHeader(
+              title: row.title,
+              count: row.count,
+              icon: _categoryIcon(row.title),
+              expanded: _expandedCatalogCategories.contains(key),
+              depth: 1,
+              onTap: () {
+                setState(() {
+                  if (!_expandedCatalogCategories.add(key)) _expandedCatalogCategories.remove(key);
+                });
+                if (row.title == 'Пользовательские типы данных' && !_catalogTypesLoaded) {
+                  _loadCatalogExtras(principals: false);
+                }
+              },
+            );
+          case 'object':
+            return Padding(
+              padding: const EdgeInsets.only(left: 30),
+              child: _objectTile(row.data!, theme),
+            );
+          case 'userType':
+            return Padding(
+              padding: const EdgeInsets.only(left: 30),
+              child: _userTypeTile(row.data!),
+            );
+          case 'security':
+            return _catalogTreeHeader(
+              title: row.title,
+              count: row.count,
+              icon: Icons.security_outlined,
+              expanded: _securityCatalogExpanded,
+              depth: 0,
+              onTap: () {
+                setState(() => _securityCatalogExpanded = !_securityCatalogExpanded);
+                if (!_catalogPrincipalsLoaded) _loadCatalogExtras(principals: true);
+              },
+            );
+          case 'securityGroup':
+            final expanded = row.category == 'users' ? _securityUsersExpanded : _securityRolesExpanded;
+            return _catalogTreeHeader(
+              title: row.title,
+              count: row.count,
+              icon: row.category == 'users' ? Icons.person_outline : Icons.admin_panel_settings_outlined,
+              expanded: expanded,
+              depth: 1,
+              onTap: () => setState(() {
+                if (row.category == 'users') {
+                  _securityUsersExpanded = !_securityUsersExpanded;
+                } else {
+                  _securityRolesExpanded = !_securityRolesExpanded;
+                }
+              }),
+            );
+          case 'principal':
+            return Padding(
+              padding: const EdgeInsets.only(left: 30),
+              child: _principalTile(row.data!, isRole: row.category == 'role'),
+            );
+          default:
+            return const Padding(
+              padding: EdgeInsets.fromLTRB(44, 8, 8, 8),
+              child: LinearProgressIndicator(minHeight: 2),
+            );
+        }
+      },
+    );
+  }
+
+  Widget _catalogTreeHeader({
+    required String title,
+    required int count,
+    required IconData icon,
+    required bool expanded,
+    required int depth,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 38,
+          child: Padding(
+            padding: EdgeInsets.only(left: 8.0 + depth * 16.0, right: 8),
+            child: Row(children: [
+              Icon(icon, size: 17),
+              const SizedBox(width: 8),
+              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, fontWeight: depth == 0 ? FontWeight.w600 : FontWeight.w500))),
+              Text('$count', style: Theme.of(context).textTheme.labelSmall),
+              const SizedBox(width: 5),
+              Icon(expanded ? Icons.expand_less : Icons.expand_more, size: 17),
+            ]),
+          ),
         ),
-      ];
-    return embedded
-        ? Column(mainAxisSize: MainAxisSize.min, children: treeChildren)
-        : ListView(children: treeChildren);
+      ),
+    );
   }
 
   Widget _userTypeTile(Map<String, dynamic> row) {
