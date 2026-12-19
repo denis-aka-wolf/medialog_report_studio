@@ -732,17 +732,19 @@ class _DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
           break;
         case 'SQL':
           if (objectType == 'SYNONYM') {
-            final details = await widget.service.getSynonymDetails(
-              schema: schema, objectName: objectName,
-            );
+            final details = _objectAuxiliary['Назначение'] ??
+                await widget.service.getSynonymDetails(
+                  schema: schema, objectName: objectName,
+                );
             final base = details.isEmpty ? '' : _str(details.first, 'base_object_name');
             final target = '[${schema.replaceAll(']', ']]')}].[${objectName.replaceAll(']', ']]')}]';
             final definition = base.isEmpty ? null : 'CREATE SYNONYM $target FOR $base;';
             rows = definition == null ? [] : [{'definition': definition}];
           } else if (objectType == 'SEQUENCE_OBJECT') {
-            final details = await widget.service.getSequenceDetails(
-              schema: schema, objectName: objectName,
-            );
+            final details = _objectAuxiliary['Параметры последовательности'] ??
+                await widget.service.getSequenceDetails(
+                  schema: schema, objectName: objectName,
+                );
             if (details.isEmpty) {
               rows = [];
             } else {
