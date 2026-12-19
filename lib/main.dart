@@ -6,6 +6,8 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
+import 'data/services/app_backup_service.dart';
+import 'package:path/path.dart' as p;
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -1701,6 +1703,49 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
     }
   }
 
+  Future<void> _createBackup({required bool queriesOnly}) async {
+    if (_loading) return;
+    try {
+      final database = await SqlStudioDatabase.instance;
+      final bytes = queriesOnly
+          ? await AppBackupService.createQueriesBackup(database)
+          : await AppBackupService.createFullBackup(database);
+      if (!mounted) return;
+      final now = DateTime.now();
+      final stamp = '${now.year.toString().padLeft(4, '0')}-'
+          '${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}_'
+          '${now.hour.toString().padLeft(2, '0')}-'
+          '${now.minute.toString().padLeft(2, '0')}-'
+          '${now.second.toString().padLeft(2, '0')}';
+      final filePath = await FilePicker.platform.saveFile(
+        dialogTitle: 'Сохранить резервную копию',
+        fileName: queriesOnly
+            ? 'Medialog_Queries_$stamp.zip'
+            : 'Medialog_Full_Backup_$stamp.zip',
+        type: FileType.custom,
+        allowedExtensions: ['zip'],
+      );
+      if (filePath == null || !mounted) return;
+      final output = File(filePath.toLowerCase().endsWith('.zip')
+          ? filePath
+          : '$filePath.zip');
+      await output.writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Резервная копия создана: ${output.path}'),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось создать резервную копию: $error')),
+      );
+    }
+  }
+
   Future<bool> _save() async {
     if (_loading) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1910,6 +1955,23 @@ class _MetadataCacheSettingsState extends State<_MetadataCacheSettings> {
                             icon: const Icon(Icons.drive_file_move_outline),
                             label: const Text('Перенести в другой каталог'),
                           ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => _createBackup(queriesOnly: false),
+                          icon: const Icon(Icons.archive_outlined),
+                          label: const Text('Сделать полный бэкап'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => _createBackup(queriesOnly: true),
+                          icon: const Icon(Icons.code),
+                          label: const Text('Бэкап только запросов'),
                         ),
                       ],
                     ),
