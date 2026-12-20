@@ -553,6 +553,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                               ),
                             ),
                           ),
+                      ),
                     ],
                   ),
                 ),
@@ -561,8 +562,10 @@ class _StudioHomePageState extends State<StudioHomePage> {
                   child: IndexedStack(
                     index: StudioSection.values.indexOf(_section),
                     children: [
-                      _DashboardPage(
-                        onNewQuery: () {
+                      _LazySectionPage(
+                        active: _section == StudioSection.home,
+                        builder: (context) => _DashboardPage(
+                        onNewQuery:  () {
                           setState(() {
                             _sqlStudioInitialQuery = '';
                             _sqlStudioQueryRequestId++;
@@ -583,7 +586,10 @@ class _StudioHomePageState extends State<StudioHomePage> {
                           });
                         },
                       ),
-                      DatabaseExplorerPage(
+                      ),
+                      _LazySectionPage(
+                        active: _section == StudioSection.database,
+                        builder: (context) => DatabaseExplorerPage(
                         service: _connectionService,
                         isConnected: _isConnected,
                         isActive: _section == StudioSection.database,
@@ -596,7 +602,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         },
                         databaseChangeRequestId: _databaseChangeRequestId,
                       ),
-                      SqlStudioWorkspacePage(
+                      _LazySectionPage(
+                        active: _section == StudioSection.query,
+                        builder: (context) => SqlStudioWorkspacePage(
                         service: _connectionService,
                         isConnected: _isConnected,
                         wrapResultText: _wrapSqlResultText,
@@ -608,21 +616,27 @@ class _StudioHomePageState extends State<StudioHomePage> {
                           setState(() => _databaseChangeRequestId++);
                         },
                       ),
-                      const _PlaceholderPage(
+                      _LazySectionPage(
+                        active: _section == StudioSection.reports,
+                        builder: (context) => const _PlaceholderPage(
                         icon: Icons.description_outlined,
                         title: 'Конструктор отчётов',
                         description:
                             'Макеты, полосы отчёта, элементы, группировки, предпросмотр и экспорт.',
                         stage: 'Этап 4 · Отчётный движок',
                       ),
-                      const _PlaceholderPage(
+                      _LazySectionPage(
+                        active: _section == StudioSection.library,
+                        builder: (context) => const _PlaceholderPage(
                         icon: Icons.library_books_outlined,
                         title: 'Библиотека',
                         description:
                             'Сохранённые SQL-запросы, источники данных и шаблоны отчётов.',
                         stage: 'Этап 5 · Повторное использование',
                       ),
-                      _SettingsPage(
+                      _LazySectionPage(
+                        active: _section == StudioSection.settings,
+                        builder: (context) => _SettingsPage(
                         themeMode: widget.themeMode,
                         onThemeModeChanged: widget.onThemeModeChanged,
                         wrapSqlResultText: _wrapSqlResultText,
@@ -659,6 +673,36 @@ class _StudioHomePageState extends State<StudioHomePage> {
         ],
       ),
     );
+  }
+}
+
+class _LazySectionPage extends StatefulWidget {
+  const _LazySectionPage({
+    required this.active,
+    required this.builder,
+  });
+
+  final bool active;
+  final WidgetBuilder builder;
+
+  @override
+  State<_LazySectionPage> createState() => _LazySectionPageState();
+}
+
+class _LazySectionPageState extends State<_LazySectionPage> {
+  Widget? _cachedChild;
+  bool? _lastActive;
+
+  @override
+  Widget build(BuildContext context) {
+    // Rebuild a section when it becomes active or inactive so its activity
+    // flags are updated. While it remains inactive, keep the existing child
+    // instance and avoid rebuilding its potentially large widget tree.
+    if (_cachedChild == null || widget.active || _lastActive != widget.active) {
+      _cachedChild = widget.builder(context);
+    }
+    _lastActive = widget.active;
+    return _cachedChild!;
   }
 }
 
