@@ -65,6 +65,7 @@ class SqlStudioPage extends StatefulWidget {
     required this.onDatabaseChanged,
     this.resultsPlacement = SqlResultsPlacement.bottom,
     this.onResultsPlacementChanged,
+    this.wrapResultText = true,
     this.showResults = true,
     this.isActive = true,
     this.databaseChangeRequestId = 0,
@@ -88,6 +89,7 @@ class SqlStudioPage extends StatefulWidget {
   final ValueChanged<String> onDatabaseChanged;
   final SqlResultsPlacement resultsPlacement;
   final ValueChanged<SqlResultsPlacement>? onResultsPlacementChanged;
+  final bool wrapResultText;
   final bool showResults;
   final bool isActive;
   final int databaseChangeRequestId;
@@ -1391,6 +1393,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         Expanded(
           child: _ResultGrid(
             result: active,
+            wrapText: widget.wrapResultText,
             selectedRowIndex: _selectedResultRowIndex,
             onRowSelected: (index) =>
                 setState(() => _selectedResultRowIndex = index),
@@ -1404,11 +1407,13 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 class _ResultGrid extends StatefulWidget {
   const _ResultGrid({
     required this.result,
+    required this.wrapText,
     required this.selectedRowIndex,
     required this.onRowSelected,
   });
 
   final SqlResultSet result;
+  final bool wrapText;
   final int? selectedRowIndex;
   final ValueChanged<int> onRowSelected;
 
