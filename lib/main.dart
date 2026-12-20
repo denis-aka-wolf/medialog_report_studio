@@ -586,7 +586,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         },
                       ),
                       ),
-                       ),
                       _LazySectionPage(
                         active: _section == StudioSection.database,
                         builder: (context) => DatabaseExplorerPage(
