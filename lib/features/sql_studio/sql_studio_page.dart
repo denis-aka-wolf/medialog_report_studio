@@ -1551,10 +1551,6 @@ class _ResultGridState extends State<_ResultGrid> {
                           alignment: Alignment.topLeft,
                           child: SingleChildScrollView(
                             child: DataTable(
-                              sortColumnIndex: _sortColumn == null
-                                  ? null
-                                  : _columnOrder.indexOf(_sortColumn!),
-                              sortAscending: _sortAscending,
                               headingRowColor: WidgetStateProperty.all(
                                 scheme.surfaceContainerHigh,
                               ),
@@ -1568,14 +1564,6 @@ class _ResultGridState extends State<_ResultGrid> {
                                 for (final columnIndex in _columnOrder)
                                   DataColumn(
                                     label: _buildHeader(context, columnIndex),
-                                    onSort: (_, ascending) => setState(() {
-                                      if (_sortColumn == columnIndex) {
-                                        _sortAscending = !_sortAscending;
-                                      } else {
-                                        _sortColumn = columnIndex;
-                                        _sortAscending = true;
-                                      }
-                                    }),
                                   ),
                               ],
                               rows: [
@@ -1669,7 +1657,32 @@ class _ResultGridState extends State<_ResultGrid> {
                 opacity: 0.35,
                 child: _headerTitle(columnIndex),
               ),
-              child: _headerTitle(columnIndex),
+              child: InkWell(
+                onTap: () => setState(() {
+                  if (_sortColumn == columnIndex) {
+                    _sortAscending = !_sortAscending;
+                  } else {
+                    _sortColumn = columnIndex;
+                    _sortAscending = true;
+                  }
+                }),
+                child: Row(
+                  children: [
+                    Expanded(child: _headerTitle(columnIndex)),
+                    if (_sortColumn == columnIndex)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: Icon(
+                          _sortAscending
+                              ? Icons.arrow_upward
+                              : Icons.arrow_downward,
+                          size: 15,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
           Tooltip(
