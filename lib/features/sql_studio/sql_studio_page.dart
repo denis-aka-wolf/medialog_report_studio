@@ -352,10 +352,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         );
       } else {
         final currentSelection = _sqlController.selection;
-        final searchStart = currentSelection.isValid &&
-                !currentSelection.isCollapsed
-            ? currentSelection.end
-            : currentSelection.baseOffset;
+        final searchStart =
+            currentSelection.isValid && !currentSelection.isCollapsed
+                ? currentSelection.end
+                : currentSelection.baseOffset;
         final start = searchStart.clamp(0, source.length).toInt();
         var index = source.indexOf(query, start);
         if (index < 0) index = source.indexOf(query);
@@ -377,13 +377,39 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
 
   Future<void> _showSqlCompletion() async {
     const suggestions = [
-      'SELECT', 'SELECT TOP (100)', 'FROM', 'WHERE', 'AND', 'OR',
-      'INNER JOIN', 'LEFT JOIN', 'ON', 'GROUP BY', 'HAVING', 'ORDER BY',
-      'INSERT INTO', 'UPDATE', 'DELETE FROM', 'MERGE', 'CREATE TABLE',
-      'CREATE OR ALTER PROCEDURE', 'CREATE OR ALTER VIEW', 'BEGIN TRY',
-      'BEGIN TRANSACTION', 'COMMIT TRANSACTION', 'ROLLBACK TRANSACTION',
-      'COUNT(*)', 'SUM()', 'AVG()', 'MIN()', 'MAX()', 'COALESCE()',
-      'ISNULL()', 'ROW_NUMBER() OVER ()', 'GETDATE()', 'SYSUTCDATETIME()',
+      'SELECT',
+      'SELECT TOP (100)',
+      'FROM',
+      'WHERE',
+      'AND',
+      'OR',
+      'INNER JOIN',
+      'LEFT JOIN',
+      'ON',
+      'GROUP BY',
+      'HAVING',
+      'ORDER BY',
+      'INSERT INTO',
+      'UPDATE',
+      'DELETE FROM',
+      'MERGE',
+      'CREATE TABLE',
+      'CREATE OR ALTER PROCEDURE',
+      'CREATE OR ALTER VIEW',
+      'BEGIN TRY',
+      'BEGIN TRANSACTION',
+      'COMMIT TRANSACTION',
+      'ROLLBACK TRANSACTION',
+      'COUNT(*)',
+      'SUM()',
+      'AVG()',
+      'MIN()',
+      'MAX()',
+      'COALESCE()',
+      'ISNULL()',
+      'ROW_NUMBER() OVER ()',
+      'GETDATE()',
+      'SYSUTCDATETIME()',
     ];
     final current = _sqlController.selection;
     final selected = await showMenu<String>(
@@ -400,12 +426,11 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     final cursor = current.baseOffset.clamp(0, source.length).toInt();
     var start = cursor;
     var end = cursor;
-    while (start > 0 &&
-        RegExp(r'[A-Za-z0-9_]').hasMatch(source[start - 1])) {
+    while (start > 0 && RegExp(r'[A-Za-z0-9_]').hasMatch(source[start - 1])) {
       start--;
     }
-    while (end < source.length &&
-        RegExp(r'[A-Za-z0-9_]').hasMatch(source[end])) {
+    while (
+        end < source.length && RegExp(r'[A-Za-z0-9_]').hasMatch(source[end])) {
       end++;
     }
     final updated = source.replaceRange(start, end, selected);
@@ -418,9 +443,12 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   Future<void> _insertSnippet() async {
     const snippets = <String, String>{
       'SELECT TOP 100': 'SELECT TOP (100) *\nFROM dbo.TableName;\n',
-      'JOIN': 'SELECT\n    a.*,\n    b.*\nFROM dbo.TableA AS a\nINNER JOIN dbo.TableB AS b ON b.Id = a.Id;\n',
-      'Транзакция': 'SET XACT_ABORT ON;\nBEGIN TRY\n    BEGIN TRANSACTION;\n\n    -- SQL operations\n\n    COMMIT TRANSACTION;\nEND TRY\nBEGIN CATCH\n    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;\n    THROW;\nEND CATCH;\n',
-      'Процедура': 'CREATE OR ALTER PROCEDURE dbo.ProcedureName\nAS\nBEGIN\n    SET NOCOUNT ON;\n\nEND;\n',
+      'JOIN':
+          'SELECT\n    a.*,\n    b.*\nFROM dbo.TableA AS a\nINNER JOIN dbo.TableB AS b ON b.Id = a.Id;\n',
+      'Транзакция':
+          'SET XACT_ABORT ON;\nBEGIN TRY\n    BEGIN TRANSACTION;\n\n    -- SQL operations\n\n    COMMIT TRANSACTION;\nEND TRY\nBEGIN CATCH\n    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;\n    THROW;\nEND CATCH;\n',
+      'Процедура':
+          'CREATE OR ALTER PROCEDURE dbo.ProcedureName\nAS\nBEGIN\n    SET NOCOUNT ON;\n\nEND;\n',
     };
     final selected = await showMenu<String>(
       context: context,
@@ -509,11 +537,13 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Focus(
       onKeyEvent: (node, event) {
-        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.f5) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.f5) {
           _execute();
           return KeyEventResult.handled;
         }
-        if (event is KeyDownEvent && HardwareKeyboard.instance.isControlPressed) {
+        if (event is KeyDownEvent &&
+            HardwareKeyboard.instance.isControlPressed) {
           if (event.logicalKey == LogicalKeyboardKey.keyF) {
             _showFindReplace(replace: false);
             return KeyEventResult.handled;
@@ -620,8 +650,10 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                             icon: const Icon(Icons.edit_note, size: 19),
                             onSelected: (action) {
                               if (action == 'format') _formatSql();
-                              if (action == 'find') _showFindReplace(replace: false);
-                              if (action == 'replace') _showFindReplace(replace: true);
+                              if (action == 'find')
+                                _showFindReplace(replace: false);
+                              if (action == 'replace')
+                                _showFindReplace(replace: true);
                               if (action == 'snippet') _insertSnippet();
                               if (action == 'completion') _showSqlCompletion();
                             },
@@ -698,8 +730,7 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                     const SizedBox(width: 6),
                     if (showRunLabel)
                       FilledButton.icon(
-                        onPressed: !widget.isConnected ||
-                                _isExecuting
+                        onPressed: !widget.isConnected || _isExecuting
                             ? null
                             : _execute,
                         icon: _isExecuting
@@ -1025,14 +1056,18 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
         const Spacer(),
         if (_result != null && _result!.allResultSets.isNotEmpty) ...[
           DropdownButton<int>(
-            value: _selectedResultSetIndex.clamp(
-              0,
-              _result!.allResultSets.length - 1,
-            ).toInt(),
+            value: _selectedResultSetIndex
+                .clamp(
+                  0,
+                  _result!.allResultSets.length - 1,
+                )
+                .toInt(),
             underline: const SizedBox.shrink(),
             isDense: true,
             items: [
-              for (var index = 0; index < _result!.allResultSets.length; index++)
+              for (var index = 0;
+                  index < _result!.allResultSets.length;
+                  index++)
                 DropdownMenuItem(
                   value: index,
                   child: Text(
@@ -1127,7 +1162,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
     try {
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Экспорт результата в CSV',
-        fileName: 'sql_result_${DateTime.now().toIso8601String().replaceAll(':', '-')}.csv',
+        fileName:
+            'sql_result_${DateTime.now().toIso8601String().replaceAll(':', '-')}.csv',
         type: FileType.custom,
         allowedExtensions: ['csv'],
       );
@@ -1281,9 +1317,9 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
   SqlResultSet? get _activeResultSet {
     final result = _result;
     if (result == null || result.allResultSets.isEmpty) return null;
-    return result.allResultSets[
-      _selectedResultSetIndex.clamp(0, result.allResultSets.length - 1).toInt()
-    ];
+    return result.allResultSets[_selectedResultSetIndex
+        .clamp(0, result.allResultSets.length - 1)
+        .toInt()];
   }
 
   String _resultSetLabel(SqlResultSet set, int index) {
@@ -1330,7 +1366,8 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
       );
     }
 
-    final active = sets[_selectedResultSetIndex.clamp(0, sets.length - 1).toInt()];
+    final active =
+        sets[_selectedResultSetIndex.clamp(0, sets.length - 1).toInt()];
     if (active.columns.isEmpty) {
       return _ResultMessage(
         icon: Icons.check_circle_outline,
@@ -1439,14 +1476,14 @@ class _ResultGridState extends State<_ResultGrid> {
     final scheme = theme.colorScheme;
 
     final query = _filter.trim().toLowerCase();
-    final visibleRows = List<int>.generate(widget.result.rows.length, (i) => i)
-        .where((index) {
-          if (query.isEmpty) return true;
-          final row = widget.result.rows[index];
-          return widget.result.columns.any(
-            (column) => _displayValue(row[column]).toLowerCase().contains(query),
-          );
-        }).toList();
+    final visibleRows =
+        List<int>.generate(widget.result.rows.length, (i) => i).where((index) {
+      if (query.isEmpty) return true;
+      final row = widget.result.rows[index];
+      return widget.result.columns.any(
+        (column) => _displayValue(row[column]).toLowerCase().contains(query),
+      );
+    }).toList();
     if (_sortColumn != null) {
       final column = widget.result.columns[_sortColumn!];
       visibleRows.sort((left, right) {
@@ -1471,7 +1508,7 @@ class _ResultGridState extends State<_ResultGrid> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
             child: SizedBox(
               height: 34,
               child: TextField(
@@ -1488,77 +1525,96 @@ class _ResultGridState extends State<_ResultGrid> {
             ),
           ),
           Expanded(
-            child: Scrollbar(
-              controller: _horizontalScrollController,
-              thumbVisibility: true,
-              trackVisibility: true,
-              interactive: true,
-              child: SingleChildScrollView(
-                controller: _horizontalScrollController,
-                scrollDirection: Axis.horizontal,
-                child: SingleChildScrollView(
-                  child: DataTable(
-                    sortColumnIndex: _sortColumn == null
-                        ? null
-                        : _columnOrder.indexOf(_sortColumn!),
-                    sortAscending: _sortAscending,
-                    headingRowColor: WidgetStateProperty.all(
-                      scheme.surfaceContainerHigh,
-                    ),
-                    headingRowHeight: 40,
-                    dataRowMinHeight: 36,
-                    dataRowMaxHeight: 56,
-                    horizontalMargin: 8,
-                    columnSpacing: 0,
-                    showCheckboxColumn: false,
-                    columns: [
-                      for (final columnIndex in _columnOrder)
-                        DataColumn(
-                          label: _buildHeader(context, columnIndex),
-                          onSort: (_, ascending) => setState(() {
-                            if (_sortColumn == columnIndex) {
-                              _sortAscending = !_sortAscending;
-                            } else {
-                              _sortColumn = columnIndex;
-                              _sortAscending = true;
-                            }
-                          }),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return Scrollbar(
+                    controller: _horizontalScrollController,
+                    thumbVisibility: true,
+                    trackVisibility: true,
+                    interactive: true,
+                    child: SingleChildScrollView(
+                      controller: _horizontalScrollController,
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: constraints.maxWidth,
+                          minHeight: constraints.maxHeight,
                         ),
-                    ],
-                    rows: [
-                      for (final rowIndex in visibleRows)
-                        DataRow(
-                          selected: widget.selectedRowIndex == rowIndex,
-                          onSelectChanged: (_) => widget.onRowSelected(rowIndex),
-                          cells: [
-                            for (final columnIndex in _columnOrder)
-                              DataCell(
-                                SizedBox(
-                                  width: _columnWidths[columnIndex],
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: SelectableText(
-                                        _displayValue(
-                                          widget.result.rows[rowIndex]
-                                              [widget.result.columns[columnIndex]],
-                                        ),
-                                        maxLines: 2,
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          child: SingleChildScrollView(
+                            child: DataTable(
+                              sortColumnIndex: _sortColumn == null
+                                  ? null
+                                  : _columnOrder.indexOf(_sortColumn!),
+                              sortAscending: _sortAscending,
+                              headingRowColor: WidgetStateProperty.all(
+                                scheme.surfaceContainerHigh,
                               ),
-                          ],
+                              headingRowHeight: 40,
+                              dataRowMinHeight: 36,
+                              dataRowMaxHeight: 56,
+                              horizontalMargin: 8,
+                              columnSpacing: 0,
+                              showCheckboxColumn: false,
+                              columns: [
+                                for (final columnIndex in _columnOrder)
+                                  DataColumn(
+                                    label: _buildHeader(context, columnIndex),
+                                    onSort: (_, ascending) => setState(() {
+                                      if (_sortColumn == columnIndex) {
+                                        _sortAscending = !_sortAscending;
+                                      } else {
+                                        _sortColumn = columnIndex;
+                                        _sortAscending = true;
+                                      }
+                                    }),
+                                  ),
+                              ],
+                              rows: [
+                                for (final rowIndex in visibleRows)
+                                  DataRow(
+                                    selected: widget.selectedRowIndex == rowIndex,
+                                    onSelectChanged: (_) =>
+                                        widget.onRowSelected(rowIndex),
+                                    cells: [
+                                      for (final columnIndex in _columnOrder)
+                                        DataCell(
+                                          SizedBox(
+                                            width: _columnWidths[columnIndex],
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 4,
+                                              ),
+                                              child: Align(
+                                                alignment: Alignment.centerLeft,
+                                                child: SelectableText(
+                                                  _displayValue(
+                                                    widget.result.rows[rowIndex][
+                                                        widget.result
+                                                            .columns[columnIndex]],
+                                                  ),
+                                                  maxLines: 2,
+                                                  style:
+                                                      const TextStyle(fontSize: 12),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
-                    ],
-                  ),
-                ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
