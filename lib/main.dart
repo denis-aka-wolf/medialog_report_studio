@@ -553,7 +553,6 @@ class _StudioHomePageState extends State<StudioHomePage> {
                               ),
                             ),
                           ),
-                      ),
                     ],
                   ),
                 ),
@@ -587,6 +586,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         },
                       ),
                       ),
+                       ),
                       _LazySectionPage(
                         active: _section == StudioSection.database,
                         builder: (context) => DatabaseExplorerPage(
@@ -602,6 +602,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         },
                         databaseChangeRequestId: _databaseChangeRequestId,
                       ),
+                       ),
                       _LazySectionPage(
                         active: _section == StudioSection.query,
                         builder: (context) => SqlStudioWorkspacePage(
@@ -616,6 +617,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                           setState(() => _databaseChangeRequestId++);
                         },
                       ),
+                       ),
                       _LazySectionPage(
                         active: _section == StudioSection.reports,
                         builder: (context) => const _PlaceholderPage(
@@ -625,6 +627,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                             'Макеты, полосы отчёта, элементы, группировки, предпросмотр и экспорт.',
                         stage: 'Этап 4 · Отчётный движок',
                       ),
+                       ),
                       _LazySectionPage(
                         active: _section == StudioSection.library,
                         builder: (context) => const _PlaceholderPage(
@@ -634,6 +637,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                             'Сохранённые SQL-запросы, источники данных и шаблоны отчётов.',
                         stage: 'Этап 5 · Повторное использование',
                       ),
+                       ),
                       _LazySectionPage(
                         active: _section == StudioSection.settings,
                         builder: (context) => _SettingsPage(
@@ -664,6 +668,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                           },
                         ),
                       ),
+                       ),
                     ],
                   ),
                 ),
