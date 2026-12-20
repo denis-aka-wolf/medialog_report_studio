@@ -1602,7 +1602,7 @@ class _ResultGridState extends State<_ResultGrid> {
                                                         widget.result
                                                             .columns[columnIndex]],
                                                   ),
-                                                  maxLines: 2,
+                                                  maxLines: widget.wrapText ? 2 : 1,
                                                   style:
                                                       const TextStyle(fontSize: 12),
                                                 ),
