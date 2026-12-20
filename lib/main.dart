@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
@@ -119,22 +121,151 @@ Future<void> main(List<String> args) async {
     return;
   }
 
-  const windowOptions = WindowOptions(
-    size: Size(1440, 900),
-    minimumSize: Size(1100, 700),
-    center: true,
+  final savedWindowState = await _loadMainWindowState();
+  final restoredSize = Size(
+    (savedWindowState?['width'] as num?)?.toDouble() ?? 1440,
+    (savedWindowState?['height'] as num?)?.toDouble() ?? 900,
+  );
+  final windowOptions = WindowOptions(
+    size: restoredSize,
+    minimumSize: const Size(1100, 700),
+    center: savedWindowState == null ||
+        savedWindowState['left'] is! num ||
+        savedWindowState['top'] is! num,
     backgroundColor: Colors.transparent,
     titleBarStyle: TitleBarStyle.hidden,
     windowButtonVisibility: false,
     skipTaskbar: false,
   );
   windowManager.waitUntilReadyToShow(windowOptions, () async {
+    final left = savedWindowState?['left'];
+    final top = savedWindowState?['top'];
+    if (left is num && top is num) {
+      final position = await _resolveFloatingWindowPosition(
+        left: left.toDouble(),
+        top: top.toDouble(),
+        width: restoredSize.width,
+        height: restoredSize.height,
+      );
+      await windowManager.setPosition(position);
+    }
     await windowManager.show();
+    if (savedWindowState?['maximized'] == true) {
+      await windowManager.maximize();
+    }
     await windowManager.focus();
+    _mainWindowStatePersistence.attach();
   });
 
   final initialThemeMode = await _loadInitialThemeMode();
   runApp(ReportStudioApp(initialThemeMode: initialThemeMode));
+}
+
+const _mainWindowStateKey = 'window.main_bounds.v1';
+
+Future<Map<String, dynamic>?> _loadMainWindowState() async {
+  try {
+    final encoded = await AppStorage.readString(_mainWindowStateKey);
+    if (encoded == null || encoded.isEmpty) return null;
+    final decoded = jsonDecode(encoded);
+    if (decoded is! Map<String, dynamic>) return null;
+    final width = (decoded['width'] as num?)?.toDouble();
+    final height = (decoded['height'] as num?)?.toDouble();
+    if (width == null || height == null || width < 1100 || height < 700) {
+      return null;
+    }
+    return decoded;
+  } catch (_) {
+    return null;
+  }
+}
+
+final _mainWindowStatePersistence = _MainWindowStatePersistence();
+
+class _MainWindowStatePersistence extends WindowListener {
+  Timer? _saveTimer;
+  Future<void> _pendingSave = Future<void>.value();
+  bool _attached = false;
+  bool _maximized = false;
+
+  void attach() {
+    if (_attached) return;
+    _attached = true;
+    windowManager.addListener(this);
+    unawaited(_syncInitialState());
+  }
+
+  Future<void> _syncInitialState() async {
+    try {
+      _maximized = await windowManager.isMaximized();
+      if (!_maximized) _scheduleSave();
+    } catch (_) {
+      // The window state may be unavailable in widget tests.
+    }
+  }
+
+  @override
+  void onWindowMoved() => _scheduleSave();
+
+  @override
+  void onWindowResized() => _scheduleSave();
+
+  @override
+  void onWindowMaximize() {
+    _maximized = true;
+    _scheduleSave();
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    _maximized = false;
+    _scheduleSave();
+  }
+
+  @override
+  void onWindowClose() {
+    _saveTimer?.cancel();
+    unawaited(_saveNow());
+  }
+
+  void _scheduleSave() {
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 450), () {
+      unawaited(_saveNow());
+    });
+  }
+
+  Future<void> _saveNow() async {
+    _pendingSave = _pendingSave.then((_) async {
+      try {
+        final maximized = _maximized || await windowManager.isMaximized();
+        final previous = await _loadMainWindowState();
+        final position = maximized ? null : await windowManager.getPosition();
+        final size = maximized ? null : await windowManager.getSize();
+        final state = <String, dynamic>{
+          'maximized': maximized,
+          'left': position?.dx ??
+              (previous?['left'] as num?)?.toDouble() ??
+              80,
+          'top': position?.dy ??
+              (previous?['top'] as num?)?.toDouble() ??
+              80,
+          'width': size?.width ??
+              (previous?['width'] as num?)?.toDouble() ??
+              1440,
+          'height': size?.height ??
+              (previous?['height'] as num?)?.toDouble() ??
+              900,
+        };
+        await AppStorage.writeString(_mainWindowStateKey, jsonEncode(state));
+      } catch (error) {
+        if (kDebugMode) {
+          debugPrint('[Window] Could not save main window state: $error');
+        }
+      }
+    });
+    await _pendingSave;
+  }
 }
 
 Future<ThemeMode> _loadInitialThemeMode() async {
