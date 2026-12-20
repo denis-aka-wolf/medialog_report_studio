@@ -1055,7 +1055,6 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
             ),
           ],
         ),
-        const Spacer(),
         if (_result != null && _result!.allResultSets.isNotEmpty) ...[
           DropdownButton<int>(
             value: _selectedResultSetIndex
@@ -1090,13 +1089,21 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
           const SizedBox(width: 8),
         ],
         if (_result != null)
-          Text(
-            '${_result!.totalRowCount} строк · '
-            '${_result!.totalAffectedRows} затронуто · '
-            '${_result!.elapsed.inMilliseconds} мс',
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontSize: 12,
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '${_result!.totalRowCount} строк · '
+                '${_result!.totalAffectedRows} затронуто · '
+                '${_result!.elapsed.inMilliseconds} мс',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
+              ),
             ),
           ),
       ],
