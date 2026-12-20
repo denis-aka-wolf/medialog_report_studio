@@ -303,7 +303,10 @@ class StudioHomePage extends StatefulWidget {
 }
 
 class _StudioHomePageState extends State<StudioHomePage> {
+  static const _sqlResultTextWrappingKey = 'sql_studio.wrap_result_text';
+
   StudioSection _section = StudioSection.home;
+  bool _wrapSqlResultText = true;
   final SqlServerConnectionService _connectionService =
       SqlServerConnectionService();
   final GlobalKey<SqlServerConnectionPageState> _connectionPageKey =
@@ -315,6 +318,27 @@ class _StudioHomePageState extends State<StudioHomePage> {
   int _databaseChangeRequestId = 0;
   List<SqlServerConnectionProfile> _profiles = const [];
   String? _selectedProfileId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSqlResultTextWrapping();
+  }
+
+  Future<void> _loadSqlResultTextWrapping() async {
+    try {
+      final value = await AppStorage.readString(_sqlResultTextWrappingKey);
+      if (!mounted || value == null) return;
+      setState(() => _wrapSqlResultText = value == 'true');
+    } catch (_) {
+      // Keep the default wrapping behavior if the preference cannot be read.
+    }
+  }
+
+  Future<void> _setSqlResultTextWrapping(bool enabled) async {
+    setState(() => _wrapSqlResultText = enabled);
+    await AppStorage.writeString(_sqlResultTextWrappingKey, enabled.toString());
+  }
 
   void _openSettings() => setState(() => _section = StudioSection.settings);
 
@@ -444,6 +468,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                       SqlStudioWorkspacePage(
                         service: _connectionService,
                         isConnected: _isConnected,
+                        wrapResultText: _wrapSqlResultText,
                         isActive: _section == StudioSection.query,
                         databaseChangeRequestId: _databaseChangeRequestId,
                         initialQuery: _sqlStudioInitialQuery,
@@ -469,6 +494,8 @@ class _StudioHomePageState extends State<StudioHomePage> {
                       _SettingsPage(
                         themeMode: widget.themeMode,
                         onThemeModeChanged: widget.onThemeModeChanged,
+                        wrapSqlResultText: _wrapSqlResultText,
+                        onWrapSqlResultTextChanged: _setSqlResultTextWrapping,
                         isConnected: _isConnected,
                         connectionSettings: SqlServerConnectionPage(
                           key: _connectionPageKey,
@@ -946,12 +973,16 @@ class _SettingsPage extends StatefulWidget {
   const _SettingsPage({
     required this.themeMode,
     required this.onThemeModeChanged,
+    required this.wrapSqlResultText,
+    required this.onWrapSqlResultTextChanged,
     required this.connectionSettings,
     required this.isConnected,
   });
 
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
+  final bool wrapSqlResultText;
+  final Future<void> Function(bool) onWrapSqlResultTextChanged;
   final Widget connectionSettings;
   final bool isConnected;
 
@@ -965,6 +996,7 @@ class _SettingsPageState extends State<_SettingsPage>
       GlobalKey<_MetadataCacheSettingsState>();
   late final TabController _tabController;
   late ThemeMode _draftThemeMode = widget.themeMode;
+  late bool _draftWrapSqlResultText = widget.wrapSqlResultText;
   bool _saving = false;
 
   @override
@@ -978,6 +1010,9 @@ class _SettingsPageState extends State<_SettingsPage>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.themeMode != widget.themeMode) {
       _draftThemeMode = widget.themeMode;
+    }
+    if (oldWidget.wrapSqlResultText != widget.wrapSqlResultText) {
+      _draftWrapSqlResultText = widget.wrapSqlResultText;
     }
   }
 
@@ -994,6 +1029,7 @@ class _SettingsPageState extends State<_SettingsPage>
       final metadataSaved = await _metadataKey.currentState?._save() ?? false;
       if (!metadataSaved || !mounted) return;
       await widget.onThemeModeChanged(_draftThemeMode);
+      await widget.onWrapSqlResultTextChanged(_draftWrapSqlResultText);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Настройки сохранены.')),
@@ -1034,6 +1070,12 @@ class _SettingsPageState extends State<_SettingsPage>
                             themeMode: _draftThemeMode,
                             onChanged: (mode) {
                               setState(() => _draftThemeMode = mode);
+                            },
+                          ),
+                          _SqlStudioDisplaySettings(
+                            wrapResultText: _draftWrapSqlResultText,
+                            onChanged: (value) {
+                              setState(() => _draftWrapSqlResultText = value);
                             },
                           ),
                           _MetadataCacheSettings(
@@ -1535,6 +1577,38 @@ class _DashboardActionCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SqlStudioDisplaySettings extends StatelessWidget {
+  const _SqlStudioDisplaySettings({
+    required this.wrapResultText,
+    required this.onChanged,
+  });
+
+  final bool wrapResultText;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+      child: Card(
+        child: CheckboxListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 8,
+          ),
+          value: wrapResultText,
+          title: const Text('Переносить текст в ячейках результата SQL'),
+          subtitle: const Text(
+            'Если отключить, длинные значения будут отображаться в одну строку '
+            'и визуально обрезаться по ширине столбца. Полные данные сохраняются.',
+          ),
+          onChanged: (value) => onChanged(value ?? false),
         ),
       ),
     );
