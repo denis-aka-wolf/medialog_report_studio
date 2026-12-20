@@ -93,11 +93,13 @@ class SqlStudioWorkspacePage extends StatefulWidget {
     required this.initialQuery,
     required this.queryRequestId,
     required this.onDatabaseChanged,
+    this.wrapResultText = true,
     super.key,
   });
 
   final SqlServerConnectionService service;
   final bool isConnected;
+  final bool wrapResultText;
   final bool isActive;
   final int databaseChangeRequestId;
   final String? initialQuery;
@@ -1159,6 +1161,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                   key: ValueKey(document.id),
                   service: widget.service,
                   isConnected: widget.isConnected,
+                  wrapResultText: widget.wrapResultText,
                   initialQuery: document.initialQuery,
                   documentTitle: document.title,
                   queryRequestId: document.queryRequestId,
