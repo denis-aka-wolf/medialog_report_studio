@@ -2256,7 +2256,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                     ),
                     const PopupMenuItem(
                       value: 'new_child',
-                      child: Text('Создать подпапку'),
+                      child: Text('Создать каталог'),
                     ),
                     const PopupMenuItem(
                       value: 'rename',
