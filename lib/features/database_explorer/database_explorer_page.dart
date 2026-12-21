@@ -931,13 +931,19 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             : null;
         final triggerDescription = _triggerDescription(name, type);
         if (knownDescription == null && triggerDescription == null) continue;
-        final ownerName = triggerDescription == null
-            ? name
-            : (name.toUpperCase().startsWith('TUD_')
-                ? name.substring(4)
-                : name.substring(3));
+        final triggerParentName = _str(row, 'trigger_parent_name');
+        final triggerParentSchema = _str(row, 'trigger_parent_schema');
+        if (triggerDescription != null &&
+            (triggerParentName.isEmpty || triggerParentSchema.isEmpty)) {
+          // Database-level triggers have no table parent and must not be
+          // assigned a guessed table based on their names.
+          continue;
+        }
+        final ownerName = triggerDescription == null ? name : triggerParentName;
+        final ownerSchema =
+            triggerDescription == null ? schema : triggerParentSchema;
         final ownerKey =
-            '${schema.toLowerCase()}::${ownerName.toLowerCase()}';
+            '${ownerSchema.toLowerCase()}::${ownerName.toLowerCase()}';
         final stateKey = '${server.trim().toLowerCase()}::'
             '${databaseName.trim().toLowerCase()}::'
             '${schema.trim().toLowerCase()}::${ownerName.trim().toLowerCase()}';
@@ -951,7 +957,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
         final group = groups.putIfAbsent(
           ownerKey,
           () => {
-            'schema': schema,
+            'schema': ownerSchema,
             'table': ownerName,
             'items': <Map<String, String>>[],
           },
