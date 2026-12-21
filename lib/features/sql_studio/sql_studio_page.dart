@@ -1554,61 +1554,91 @@ class _ResultGridState extends State<_ResultGrid> {
                           minWidth: constraints.maxWidth,
                           minHeight: constraints.maxHeight,
                         ),
-                        child: Align(
-                          alignment: Alignment.topLeft,
-                          child: SingleChildScrollView(
-                            child: DataTable(
-                              headingRowColor: WidgetStateProperty.all(
-                                scheme.surfaceContainerHigh,
+                        child: SizedBox(
+                          width: _columnWidths.fold<double>(
+                            0,
+                            (total, width) => total + width,
+                          ).clamp(constraints.maxWidth, double.infinity),
+                          height: constraints.maxHeight,
+                          child: Column(
+                            children: [
+                              Container(
+                                height: 40,
+                                color: scheme.surfaceContainerHigh,
+                                child: Row(
+                                  children: [
+                                    for (final columnIndex in _columnOrder)
+                                      _buildHeader(context, columnIndex),
+                                  ],
+                                ),
                               ),
-                              headingRowHeight: 40,
-                              dataRowMinHeight: 36,
-                              dataRowMaxHeight: 56,
-                              horizontalMargin: 8,
-                              columnSpacing: 0,
-                              showCheckboxColumn: false,
-                              columns: [
-                                for (final columnIndex in _columnOrder)
-                                  DataColumn(
-                                    label: _buildHeader(context, columnIndex),
+                              Expanded(
+                                child: ListView.separated(
+                                  itemCount: visibleRows.length,
+                                  separatorBuilder: (context, index) =>
+                                      Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: scheme.outlineVariant,
                                   ),
-                              ],
-                              rows: [
-                                for (final rowIndex in visibleRows)
-                                  DataRow(
-                                    selected: widget.selectedRowIndex == rowIndex,
-                                    onSelectChanged: (_) =>
-                                        widget.onRowSelected(rowIndex),
-                                    cells: [
-                                      for (final columnIndex in _columnOrder)
-                                        DataCell(
-                                          SizedBox(
-                                            width: _columnWidths[columnIndex],
-                                            child: Padding(
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 4,
-                                              ),
-                                              child: Align(
-                                                alignment: Alignment.centerLeft,
-                                                child: SelectableText(
-                                                  _displayValue(
-                                                    widget.result.rows[rowIndex][
-                                                        widget.result
-                                                            .columns[columnIndex]],
+                                  itemBuilder: (context, visibleIndex) {
+                                    final rowIndex = visibleRows[visibleIndex];
+                                    final selected =
+                                        widget.selectedRowIndex == rowIndex;
+                                    return Material(
+                                      color: selected
+                                          ? scheme.primaryContainer
+                                              .withValues(alpha: 0.35)
+                                          : scheme.surface,
+                                      child: InkWell(
+                                        onTap: () =>
+                                            widget.onRowSelected(rowIndex),
+                                        child: SizedBox(
+                                          height: widget.wrapText ? 48 : 36,
+                                          child: Row(
+                                            children: [
+                                              for (final columnIndex
+                                                  in _columnOrder)
+                                                SizedBox(
+                                                  width: _columnWidths[
+                                                      columnIndex],
+                                                  child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4,
+                                                    ),
+                                                    child: Align(
+                                                      alignment:
+                                                          Alignment.centerLeft,
+                                                      child: SelectableText(
+                                                        _displayValue(
+                                                          widget.result
+                                                                  .rows[rowIndex][
+                                                              widget.result
+                                                                  .columns[
+                                                                      columnIndex]],
+                                                        ),
+                                                        maxLines:
+                                                            widget.wrapText
+                                                                ? 2
+                                                                : 1,
+                                                        style: const TextStyle(
+                                                          fontSize: 12,
+                                                        ),
+                                                      ),
+                                                    ),
                                                   ),
-                                                  maxLines: widget.wrapText ? 2 : 1,
-                                                  style:
-                                                      const TextStyle(fontSize: 12),
                                                 ),
-                                              ),
-                                            ),
+                                            ],
                                           ),
                                         ),
-                                    ],
-                                  ),
-                              ],
-                            ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
