@@ -1558,7 +1558,10 @@ class _ResultGridState extends State<_ResultGrid> {
                           width: _columnWidths.fold<double>(
                             0,
                             (total, width) => total + width,
-                          ).clamp(constraints.maxWidth, double.infinity).toDouble(),
+                          ).clamp(
+                            constraints.maxWidth,
+                            double.infinity,
+                          ).toDouble(),
                           height: constraints.maxHeight,
                           child: Column(
                             children: [
@@ -1574,6 +1577,7 @@ class _ResultGridState extends State<_ResultGrid> {
                               ),
                               Expanded(
                                 child: ListView.separated(
+                                  primary: false,
                                   itemCount: visibleRows.length,
                                   separatorBuilder: (context, index) =>
                                       Divider(
