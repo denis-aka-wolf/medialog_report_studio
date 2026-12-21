@@ -1558,7 +1558,7 @@ class _ResultGridState extends State<_ResultGrid> {
                           width: _columnWidths.fold<double>(
                             0,
                             (total, width) => total + width,
-                          ).clamp(constraints.maxWidth, double.infinity),
+                          ).clamp(constraints.maxWidth, double.infinity).toDouble(),
                           height: constraints.maxHeight,
                           child: Column(
                             children: [
