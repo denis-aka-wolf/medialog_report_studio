@@ -1301,28 +1301,22 @@ class _BrandMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primary,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(
-            Icons.insert_chart_outlined_rounded,
-            color: Colors.white,
-            size: 25,
-          ),
+        Image.asset(
+          'assets/images/app_logo.png',
+          width: 64,
+          height: 64,
+          fit: BoxFit.contain,
+          semanticLabel: 'Medialog Report Studio',
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         const Text(
-          'REPORT\nSTUDIO',
+          'MEDIALOG\nREPORT STUDIO',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 9,
+            fontSize: 8,
             height: 1.2,
             fontWeight: FontWeight.w800,
-            letterSpacing: 1.1,
+            letterSpacing: 0.7,
           ),
         ),
       ],

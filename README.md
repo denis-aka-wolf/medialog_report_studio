@@ -1,4 +1,4 @@
-# Medialog Report Studio
+# ![Medialog Report Studio](assets/images/app_logo.png) Medialog Report Studio
 
 Windows-приложение на Flutter для работы с MS SQL Server, подготовки SQL-запросов и создания отчётов.
 
