@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:path_provider/path_provider.dart';
+import '../storage/app_storage.dart';
 
 import '../models/sql_server_connection_profile.dart';
 
@@ -10,7 +10,7 @@ class SqlServerConnectionProfileRepository {
   static const _fileName = 'connection_profiles.json';
 
   Future<File> _profileFile() async {
-    final directory = await getApplicationSupportDirectory();
+    final directory = await AppStorage.directory;
     await directory.create(recursive: true);
     return File('${directory.path}${Platform.pathSeparator}$_fileName');
   }

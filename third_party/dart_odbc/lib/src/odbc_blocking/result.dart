@@ -34,6 +34,13 @@ class _OdbcCursorImpl implements OdbcCursor {
   _OdbcCursorImpl({required this.odbc, required this.hStmt})
       : sql = odbc._sql,
         tryOdbc = odbc._tryOdbc {
+    _readResultSetInfo();
+  }
+
+  void _readResultSetInfo() {
+    columnNames.clear();
+    columnTypes.clear();
+    pColumnCount.value = 0;
     tryOdbc(
       sql.SQLNumResultCols(hStmt, pColumnCount),
       handle: hStmt,
@@ -42,48 +49,78 @@ class _OdbcCursorImpl implements OdbcCursor {
     );
 
     final columnNameCharSize = defaultBufferSize ~/ sizeOf<Uint16>();
-    // allocating memory for column names
-    // outside the loop to reduce overhead in memory allocation
     final pColumnNameLength = calloc<SQLSMALLINT>();
     final pColumnName = calloc<Uint16>(columnNameCharSize);
     final pDataType = calloc<SQLSMALLINT>();
-
-    for (var i = 1; i <= pColumnCount.value; i++) {
-      tryOdbc(
-        sql.SQLDescribeColW(
-          hStmt,
-          i,
-          pColumnName.cast(),
-          columnNameCharSize,
-          pColumnNameLength,
-          pDataType,
-          nullptr,
-          nullptr,
-          nullptr,
-        ),
-        handle: hStmt,
-        onException: FetchException(),
-        beforeThrow: () {
-          calloc
-            ..free(pColumnName)
-            ..free(pColumnNameLength)
-            ..free(pDataType);
-
-          _close();
-        },
-      );
-      final columnName = pColumnName
-          .cast<Utf16>()
-          .toDartString(length: pColumnNameLength.value);
-      columnNames.add(columnName);
-      columnTypes[columnName] = pDataType.value;
+    try {
+      for (var i = 1; i <= pColumnCount.value; i++) {
+        tryOdbc(
+          sql.SQLDescribeColW(
+            hStmt,
+            i,
+            pColumnName.cast(),
+            columnNameCharSize,
+            pColumnNameLength,
+            pDataType,
+            nullptr,
+            nullptr,
+            nullptr,
+          ),
+          handle: hStmt,
+          onException: FetchException(),
+          beforeThrow: _close,
+        );
+        final columnName = pColumnName
+            .cast<Utf16>()
+            .toDartString(length: pColumnNameLength.value);
+        columnNames.add(columnName);
+        columnTypes[columnName] = pDataType.value;
+      }
+    } finally {
+      calloc
+        ..free(pColumnName)
+        ..free(pColumnNameLength)
+        ..free(pDataType);
     }
 
-    // free memory
-    calloc
-      ..free(pColumnName)
-      ..free(pDataType)
-      ..free(pColumnNameLength);
+    final pRowCount = calloc<SQLLEN>();
+    try {
+      tryOdbc(
+        sql.SQLRowCount(hStmt, pRowCount),
+        handle: hStmt,
+        onException: FetchException(),
+        beforeThrow: _close,
+      );
+      _resultSetInfo = OdbcResultSetInfo(
+        columns: List<String>.unmodifiable(columnNames),
+        affectedRows: pRowCount.value < 0 ? null : pRowCount.value,
+      );
+    } finally {
+      calloc.free(pRowCount);
+    }
+  }
+
+  OdbcResultSetInfo _resultSetInfo = const OdbcResultSetInfo(columns: []);
+
+  @override
+  OdbcResultSetInfo get resultSetInfo => _resultSetInfo;
+
+  @override
+  Future<OdbcResultSetInfo?> nextResult() async {
+    if (!_isOpen()) return null;
+    final status = sql.SQLMoreResults(hStmt);
+    if (status == SQL_NO_DATA) {
+      _close();
+      return null;
+    }
+    tryOdbc(
+      status,
+      handle: hStmt,
+      onException: FetchException(),
+      beforeThrow: _close,
+    );
+    _readResultSetInfo();
+    return _resultSetInfo;
   }
 
   final DartOdbcBlockingClient odbc;
@@ -155,16 +192,18 @@ class _OdbcCursorImpl implements OdbcCursor {
 
   @override
   Future<CursorResult> next() async {
-    if (!_isOpen()) {
+    if (!_isOpen() || pColumnCount.value == 0) {
       return const CursorDone();
     }
 
     final rc = sql.SQLFetch(hStmt);
-    if (rc < 0 || rc == SQL_NO_DATA) {
-      // implicit close on done or error
-      _close();
-      return const CursorDone();
-    }
+    if (rc == SQL_NO_DATA) return const CursorDone();
+    tryOdbc(
+      rc,
+      handle: hStmt,
+      onException: FetchException(),
+      beforeThrow: _close,
+    );
 
     final row = <String, dynamic>{};
     for (var i = 1; i <= pColumnCount.value; i++) {
