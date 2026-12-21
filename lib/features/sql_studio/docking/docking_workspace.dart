@@ -575,6 +575,15 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         onPressed: () => widget.onFloatPanel!(selected),
                         icon: const Icon(Icons.open_in_new, size: 15),
                       ),
+                    if (widget.onNewSql != null && selected == 'queryLibrary')
+                      IconButton(
+                        tooltip: 'Создать новый запрос',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(width: 28, height: 30),
+                        padding: EdgeInsets.zero,
+                        onPressed: widget.onNewSql,
+                        icon: const Icon(Icons.note_add_outlined, size: 16),
+                      ),
                     PopupMenuButton<String>(
                       tooltip: 'Панель',
                       padding: EdgeInsets.zero,
