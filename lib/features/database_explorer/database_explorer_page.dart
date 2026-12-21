@@ -97,6 +97,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
   String _dataFilter = '';
   String? _dataSortColumn;
   bool _dataSortDescending = false;
+  final Map<String, double> _dataColumnWidths = {};
   bool _dataPageLoading = false;
   List<Map<String, dynamic>> _databasePrincipals = [];
   List<Map<String, dynamic>> _userDefinedTypes = [];
@@ -1237,6 +1238,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     _dataFilter = '';
     _dataSortColumn = null;
     _dataSortDescending = false;
+    _dataColumnWidths.clear();
     _extendedDetailsLoading = false;
     _extendedDetailsLoaded = false;
   }
@@ -2757,74 +2759,188 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
                   ? const Center(
                       child: Text('Нет строк, соответствующих фильтру.'),)
                   : Scrollbar(
-                      child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SingleChildScrollView(
-                          child: DataTable(
-                        sortColumnIndex: _dataSortColumn == null
-                            ? null
-                            : columns.indexOf(_dataSortColumn!),
-                        sortAscending: !_dataSortDescending,
-                        columnSpacing: 18,
-                        headingRowHeight: 36,
-                        dataRowMinHeight: 32,
-                        dataRowMaxHeight: 56,
-                        columns: [
-                          for (final column in columns)
-                            DataColumn(
-                              label: Text(column,
-                                  style: const TextStyle(fontSize: 11),),
-                              onSort: (_, ascending) {
-                                setState(() {
-                                  _dataSortColumn = column;
-                                  _dataSortDescending = !ascending;
-                                },);
-                                _reloadDataPage(pageIndex: 0);
-                              },
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minWidth: constraints.maxWidth,
+                              minHeight: constraints.maxHeight,
                             ),
-                          if (_objectType == 'USER_TABLE')
-                            const DataColumn(
-                                label: Text('Действия',
-                                    style: TextStyle(fontSize: 11),),),
-                        ],
-                        rows: [
-                          for (final row in rows)
-                            DataRow(
-                              cells: [
-                                for (final column in columns)
-                                  DataCell(ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(maxWidth: 240),
-                                    child: SelectableText(
-                                        row[column]?.toString() ?? 'NULL',
-                                        style: const TextStyle(fontSize: 10),
-                                        maxLines: 2,),
-                                  ),),
-                                if (_objectType == 'USER_TABLE')
-                                  DataCell(Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        tooltip: 'Изменить строку',
-                                        visualDensity: VisualDensity.compact,
-                                        onPressed: () => _editDataRow(row),
-                                        icon: const Icon(Icons.edit_outlined,
-                                            size: 16,),
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: SingleChildScrollView(
+                                child: DataTable(
+                                  headingRowColor: WidgetStateProperty.all(
+                                    Theme.of(context).colorScheme.surfaceContainerHigh,
+                                  ),
+                                  headingRowHeight: 36,
+                                  dataRowMinHeight: 32,
+                                  dataRowMaxHeight: 56,
+                                  horizontalMargin: 0,
+                                  columnSpacing: 0,
+                                  showCheckboxColumn: false,
+                                  columns: [
+                                    for (final column in columns)
+                                      DataColumn(
+                                        label: SizedBox(
+                                          width: _dataColumnWidths.putIfAbsent(
+                                            column,
+                                            () => 180,
+                                          ),
+                                          height: 36,
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: InkWell(
+                                                  onTap: () {
+                                                    setState(() {
+                                                      if (_dataSortColumn == column) {
+                                                        _dataSortDescending = !_dataSortDescending;
+                                                      } else {
+                                                        _dataSortColumn = column;
+                                                        _dataSortDescending = false;
+                                                      }
+                                                    });
+                                                    _reloadDataPage(pageIndex: 0);
+                                                  },
+                                                  child: Padding(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                                    child: Row(
+                                                      children: [
+                                                        Expanded(
+                                                          child: Align(
+                                                            alignment: Alignment.centerLeft,
+                                                            child: Text(
+                                                              column,
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: const TextStyle(
+                                                                fontSize: 11,
+                                                                fontWeight: FontWeight.w600,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        if (_dataSortColumn == column)
+                                                          Icon(
+                                                            _dataSortDescending
+                                                                ? Icons.arrow_downward
+                                                                : Icons.arrow_upward,
+                                                            size: 14,
+                                                          ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              Tooltip(
+                                                message: 'Изменить ширину',
+                                                child: GestureDetector(
+                                                  behavior: HitTestBehavior.translucent,
+                                                  onHorizontalDragUpdate: (details) {
+                                                    setState(() {
+                                                      _dataColumnWidths[column] =
+                                                          (_dataColumnWidths[column]! + details.delta.dx)
+                                                              .clamp(80.0, 600.0)
+                                                              .toDouble();
+                                                    });
+                                                  },
+                                                  child: MouseRegion(
+                                                    cursor: SystemMouseCursors.resizeColumn,
+                                                    child: SizedBox(
+                                                      width: 8,
+                                                      height: 30,
+                                                      child: Center(
+                                                        child: Container(
+                                                          width: 2,
+                                                          height: 20,
+                                                          decoration: BoxDecoration(
+                                                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.35),
+                                                            borderRadius: BorderRadius.circular(2),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
-                                      IconButton(
-                                        tooltip: 'Удалить строку',
-                                        visualDensity: VisualDensity.compact,
-                                        onPressed: () => _deleteDataRow(row),
-                                        icon: const Icon(Icons.delete_outline,
-                                            size: 16,),
+                                    if (_objectType == 'USER_TABLE')
+                                      const DataColumn(
+                                        label: SizedBox(
+                                          width: 88,
+                                          height: 36,
+                                          child: Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: Padding(
+                                              padding: EdgeInsets.only(left: 8),
+                                              child: Text('Действия', style: TextStyle(fontSize: 11)),
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                    ],
-                                  ),),
-                              ],
+                                  ],
+                                  rows: [
+                                    for (final row in rows)
+                                      DataRow(
+                                        cells: [
+                                          for (final column in columns)
+                                            DataCell(
+                                              SizedBox(
+                                                width: _dataColumnWidths[column] ?? 180,
+                                                child: Padding(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                  child: Align(
+                                                    alignment: Alignment.centerLeft,
+                                                    child: SelectableText(
+                                                      row[column]?.toString() ?? 'NULL',
+                                                      style: const TextStyle(fontSize: 10),
+                                                      maxLines: 2,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          if (_objectType == 'USER_TABLE')
+                                            DataCell(
+                                              SizedBox(
+                                                width: 88,
+                                                child: Align(
+                                                  alignment: Alignment.centerLeft,
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      IconButton(
+                                                        tooltip: 'Изменить строку',
+                                                        visualDensity: VisualDensity.compact,
+                                                        onPressed: () => _editDataRow(row),
+                                                        icon: const Icon(Icons.edit_outlined, size: 16),
+                                                      ),
+                                                      IconButton(
+                                                        tooltip: 'Удалить строку',
+                                                        visualDensity: VisualDensity.compact,
+                                                        onPressed: () => _deleteDataRow(row),
+                                                        icon: const Icon(Icons.delete_outline, size: 16),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
-                        ],
-                      ),),
-                    ),),
+                          ),
+                        ),
+                      ),
+                    ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
