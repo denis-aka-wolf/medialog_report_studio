@@ -6,6 +6,7 @@ import '../../data/models/sql_server_connection_profile.dart';
 import '../../data/services/sql_server_connection_profile_repository.dart';
 import '../../data/services/sql_server_password_vault.dart';
 import '../../data/services/sql_server_connection_service.dart';
+import '../../data/storage/app_storage.dart';
 
 class SqlServerConnectionPage extends StatefulWidget {
   const SqlServerConnectionPage({
@@ -30,6 +31,9 @@ class SqlServerConnectionPage extends StatefulWidget {
 }
 
 class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
+  static const _lastSuccessfulProfileKey =
+      'connections.last_successful_profile_id';
+
   List<SqlServerConnectionProfile> get profiles => List.unmodifiable(_profiles);
   String? get selectedProfileId => _selectedProfileId;
 
@@ -98,6 +102,8 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
   Future<void> _loadProfiles() async {
     try {
       final profiles = await _profileRepository.loadAll();
+      final lastProfileId =
+          await AppStorage.readString(_lastSuccessfulProfileKey);
       if (!mounted) return;
       setState(() {
         _profiles = profiles;
@@ -106,7 +112,12 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
       });
       widget.onProfilesChanged(_profiles);
       if (profiles.isNotEmpty) {
-        await _selectProfile(profiles.first, updateState: true);
+        final lastProfile = profiles.where(
+          (profile) => profile.id == lastProfileId,
+        );
+        final profileToSelect =
+            lastProfile.isNotEmpty ? lastProfile.first : profiles.first;
+        await _selectProfile(profileToSelect, updateState: true);
         if (!mounted) return;
 
         // Windows Authentication needs no stored secret. For SQL Server
@@ -359,6 +370,22 @@ class SqlServerConnectionPageState extends State<SqlServerConnectionPage> {
           : null;
       final info = await widget.service.connect(profile, password: password);
       final selectedId = _selectedProfileId;
+      if (selectedId != null) {
+        try {
+          await AppStorage.writeString(
+            _lastSuccessfulProfileKey,
+            selectedId,
+          );
+        } catch (storageError) {
+          if (mounted) {
+            setState(() {
+              _storageError =
+                  'Подключение работает, но последний профиль не удалось сохранить: '
+                  '${_formatError(storageError)}';
+            });
+          }
+        }
+      }
       if (selectedId != null) {
         try {
           if (_authentication == SqlServerAuthentication.sqlServer &&
