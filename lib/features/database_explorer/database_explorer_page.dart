@@ -946,7 +946,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             '${ownerSchema.toLowerCase()}::${ownerName.toLowerCase()}';
         final stateKey = '${server.trim().toLowerCase()}::'
             '${databaseName.trim().toLowerCase()}::'
-            '${schema.trim().toLowerCase()}::${ownerName.trim().toLowerCase()}';
+            '${ownerSchema.trim().toLowerCase()}::${ownerName.trim().toLowerCase()}';
         final state = states[stateKey];
         if (!ignoreForever && state?.ignoreForever == true) continue;
         if (!force &&
