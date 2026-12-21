@@ -2020,7 +2020,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
       ],
     );
     if (!mounted || action == null) return;
-    if (action == 'new_query') await widget.onCreateQuery(id);
+    if (action == 'new_query') {
+      await widget.onCreateQuery(id);
+      _expandedFolders.add(id);
+      await _reload();
+    }
     if (action == 'new_child') await _createFolder(parentId: id);
     if (action == 'rename') await _renameFolder(folder);
     if (action == 'move_root') {
@@ -2225,6 +2229,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                     if (action == 'new_query') {
                       await widget.onCreateQuery(id);
                       _expandedFolders.add(id);
+                      await _reload();
                     }
                     if (action == 'new_child') {
                       await _createFolder(parentId: id);
