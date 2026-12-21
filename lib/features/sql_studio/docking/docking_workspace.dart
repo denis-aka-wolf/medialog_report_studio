@@ -46,6 +46,9 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
   final Map<String, bool> _tabHasOverflow = {};
   final Map<String, GlobalKey> _tabKeys = {};
   final Map<String, String> _ensuredSelectedTabs = {};
+  final Map<String, Widget> _panelWidgets = {};
+  Set<String> _lastSelectedPanels = {};
+  Set<String> _panelsToRebuild = {};
 
   void _ensureSelectedTabVisible(String pathKey, String selected) {
     if (_ensuredSelectedTabs[pathKey] == selected) return;
@@ -119,6 +122,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
         ..clear()
         ..addAll(widget.layout.autoHiddenPanels);
     }
+    _panelWidgets.removeWhere((id, _) => !widget.panels.containsKey(id));
   }
 
   void _commit(DockLayout value) {
@@ -227,8 +231,37 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     );
   }
 
+  Set<String> _selectedPanelIds(DockNode node) {
+    if (node is DockTabs) return {node.selectedPanel};
+    final split = node as DockSplit;
+    return {
+      ..._selectedPanelIds(split.first),
+      ..._selectedPanelIds(split.second),
+    };
+  }
+
+  Widget _panelChild(String panelId, BuildContext context) {
+    final builder = widget.panels[panelId];
+    if (builder == null) {
+      return Center(child: Text('Панель недоступна: $panelId'));
+    }
+    if (_panelsToRebuild.contains(panelId)) {
+      final child = builder(context);
+      _panelWidgets[panelId] = child;
+      return child;
+    }
+    // Keep inactive panels mounted with their previous widget configuration.
+    // Rebuilding every Offstage panel recreated every SQL editor and result
+    // grid whenever the workspace changed, even when those panels were hidden.
+    return _panelWidgets[panelId] ?? const SizedBox.shrink();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final selectedPanels = _selectedPanelIds(_layout.root);
+    _panelsToRebuild = {...selectedPanels, ..._lastSelectedPanels};
+    _lastSelectedPanels = selectedPanels;
+
     final activePanels = _layout.panelIds;
     final hidden = _autoHidden
         .where(
@@ -570,10 +603,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                             enabled: panelId == selected,
                             child: KeyedSubtree(
                               key: ValueKey(panelId),
-                              child: widget.panels[panelId]?.call(context) ??
-                                  Center(
-                                      child:
-                                          Text('Панель недоступна: $panelId'),),
+                              child: _panelChild(panelId, context),
                             ),
                           ),
                         ),
