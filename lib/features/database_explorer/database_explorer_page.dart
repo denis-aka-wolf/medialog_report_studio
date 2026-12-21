@@ -1589,6 +1589,7 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       _dataFilter = '';
       _dataSortColumn = null;
       _dataSortDescending = false;
+      _dataColumnWidths.clear();
       _extendedDetailsLoading = false;
       _extendedDetailsLoaded = false;
       _error = null;
