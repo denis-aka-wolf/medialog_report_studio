@@ -216,6 +216,15 @@ class SqlStudioRepository {
     return rows.map((row) => row.data).toList();
   }
 
+  Future<void> moveFolder(int id, int? parentId) {
+    return _write(
+      () => database.customStatement(
+        'UPDATE sql_folders SET parent_id = ?, updated_at = ? WHERE id = ?',
+        [parentId, DateTime.now().millisecondsSinceEpoch, id],
+      ),
+    );
+  }
+
   Future<void> renameFolder(int id, String name) {
     return _write(
       () => database.customStatement(
