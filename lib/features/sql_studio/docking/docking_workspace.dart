@@ -354,15 +354,6 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                     size: 17,
                   ),
                 ),
-              if (widget.onNewSql != null)
-                IconButton(
-                  tooltip: 'Новый SQL-запрос',
-                  visualDensity: VisualDensity.compact,
-                  constraints:
-                      const BoxConstraints.tightFor(width: 30, height: 28),
-                  onPressed: widget.onNewSql,
-                  icon: const Icon(Icons.add, size: 18),
-                ),
               PopupMenuButton<String>(
                 tooltip: 'Готовые раскладки',
                 icon: const Icon(Icons.dashboard_customize_outlined, size: 17),
@@ -575,7 +566,7 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
                         onPressed: () => widget.onFloatPanel!(selected),
                         icon: const Icon(Icons.open_in_new, size: 15),
                       ),
-                    if (widget.onNewSql != null && selected == 'queryLibrary')
+                    if (widget.onNewSql != null)
                       IconButton(
                         tooltip: 'Создать новый запрос',
                         visualDensity: VisualDensity.compact,
