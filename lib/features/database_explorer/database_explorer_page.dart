@@ -575,10 +575,12 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
     required String objectType,
     required String value,
     String? columnName,
+    String? triggerName,
   }) {
     final schemaLiteral = _sqlLiteral(schema);
     final objectLiteral = _sqlLiteral(objectName);
     final columnLiteral = columnName == null ? null : _sqlLiteral(columnName);
+    final triggerLiteral = triggerName == null ? null : _sqlLiteral(triggerName);
     final levelType = switch (objectType) {
       'USER_TABLE' || 'SYSTEM_TABLE' || 'INTERNAL_TABLE' => 'TABLE',
       'VIEW' || 'SYSTEM_VIEW' => 'VIEW',
@@ -591,20 +593,30 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
       'SEQUENCE_OBJECT' => 'SEQUENCE',
       _ => 'TABLE',
     };
-    final targetLevels = [
-      "@level0type=N'SCHEMA', @level0name=$schemaLiteral",
-      "@level1type=N'$levelType', @level1name=$objectLiteral",
-      if (columnName != null)
-        "@level2type=N'COLUMN', @level2name=$columnLiteral",
-    ].join(', ');
-    final exists = columnName == null
-        ? "ep.major_id = OBJECT_ID(QUOTENAME($schemaLiteral) + N'.' + QUOTENAME($objectLiteral)) AND ep.minor_id = 0"
-        : "ep.major_id = OBJECT_ID(QUOTENAME($schemaLiteral) + N'.' + QUOTENAME($objectLiteral)) AND ep.minor_id = COLUMNPROPERTY(OBJECT_ID(QUOTENAME($schemaLiteral) + N'.' + QUOTENAME($objectLiteral)), $columnLiteral, 'ColumnId')";
+    final targetLevels = triggerName != null
+        ? "@level0type=N'SCHEMA', @level0name=$schemaLiteral, "
+            "@level1type=N'TABLE', @level1name=$objectLiteral, "
+            "@level2type=N'TRIGGER', @level2name=$triggerLiteral"
+        : [
+            "@level0type=N'SCHEMA', @level0name=$schemaLiteral",
+            "@level1type=N'$levelType', @level1name=$objectLiteral",
+            if (columnName != null)
+              "@level2type=N'COLUMN', @level2name=$columnLiteral",
+          ].join(', ');
+    final objectId = "OBJECT_ID(QUOTENAME($schemaLiteral) + N'.' + QUOTENAME($objectLiteral))";
+    final exists = triggerName != null
+        ? "EXISTS (SELECT 1 FROM sys.fn_listextendedproperty(N'MS_Description', N'SCHEMA', $schemaLiteral, N'TABLE', $objectLiteral, N'TRIGGER', $triggerLiteral))"
+        : columnName == null
+            ? "ep.major_id = $objectId AND ep.minor_id = 0"
+            : "ep.major_id = $objectId AND ep.minor_id = COLUMNPROPERTY($objectId, $columnLiteral, 'ColumnId')";
     if (value.trim().isEmpty) {
       return "EXEC sys.sp_dropextendedproperty @name=N'MS_Description', $targetLevels;";
     }
     const procedure = 'sp_updateextendedproperty';
-    return "IF EXISTS (SELECT 1 FROM sys.extended_properties ep WHERE ep.class=1 AND ep.name=N'MS_Description' AND $exists)\n"
+    final existenceCheck = triggerName != null
+        ? exists
+        : "EXISTS (SELECT 1 FROM sys.extended_properties ep WHERE ep.class=1 AND ep.name=N'MS_Description' AND $exists)";
+    return "IF $existenceCheck\n"
         "  EXEC sys.$procedure @name=N'MS_Description', @value=${_sqlLiteral(value)}, $targetLevels;\n"
         "ELSE\n"
         "  EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=${_sqlLiteral(value)}, $targetLevels;";
@@ -1110,10 +1122,11 @@ class DatabaseExplorerPageState extends State<DatabaseExplorerPage> {
             if (!isCurrentDatabase()) return;
             final sql = _descriptionSql(
               schema: schema,
-              objectName: item['object']!,
+              objectName: item['kind'] == 'trigger' ? table : item['object']!,
               objectType: item['type']!,
               value: item['description']!,
               columnName: item['column'],
+              triggerName: item['kind'] == 'trigger' ? item['object'] : null,
             );
             await widget.service.executeDdl(sql);
           }
