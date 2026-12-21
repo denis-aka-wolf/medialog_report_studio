@@ -1175,6 +1175,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                   onQueryExecuted: (outcome) =>
                       _handleQueryExecuted(document.id, outcome),
                   onRenameDocument: () => _renameDocument(document),
+                  onNewDocument: () => _addDocument(),
                   onDuplicateDocument: () => _duplicateDocument(document),
                   isFavorite: document.isFavorite,
                   onFavorite: () => _favoriteDocument(document.id),
@@ -2481,12 +2482,6 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                   ),
                 ),
                 if (isQueries) ...[
-                  IconButton(
-                    tooltip: 'Создать новый запрос',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => widget.onCreateQuery(null),
-                    icon: const Icon(Icons.note_add_outlined, size: 17),
-                  ),
                   IconButton(
                     tooltip: 'Создать папку',
                     visualDensity: VisualDensity.compact,
