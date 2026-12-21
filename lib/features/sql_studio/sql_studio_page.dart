@@ -75,6 +75,7 @@ class SqlStudioPage extends StatefulWidget {
     this.onDocumentChanged,
     this.onQueryExecuted,
     this.onRenameDocument,
+    this.onNewDocument,
     this.onDuplicateDocument,
     this.onFavorite,
     this.isFavorite = false,
@@ -99,6 +100,7 @@ class SqlStudioPage extends StatefulWidget {
   final ValueChanged<SqlDocumentEdit>? onDocumentChanged;
   final Future<void> Function(SqlExecutionOutcome outcome)? onQueryExecuted;
   final VoidCallback? onRenameDocument;
+  final VoidCallback? onNewDocument;
   final VoidCallback? onDuplicateDocument;
   final Future<void> Function()? onFavorite;
   final bool isFavorite;
@@ -605,6 +607,21 @@ class _SqlStudioPageState extends State<SqlStudioPage> {
                                 padding: EdgeInsets.zero,
                                 onPressed: widget.onRenameDocument,
                                 icon: const Icon(Icons.edit_outlined, size: 18),
+                              ),
+                            ),
+                          if (widget.onNewDocument != null)
+                            SizedBox(
+                              width: actionButtonWidth,
+                              child: IconButton(
+                                tooltip: 'Создать новый запрос',
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 32,
+                                  height: 34,
+                                ),
+                                padding: EdgeInsets.zero,
+                                onPressed: widget.onNewDocument,
+                                icon: const Icon(Icons.note_add_outlined, size: 18),
                               ),
                             ),
                           if (widget.onDuplicateDocument != null)
