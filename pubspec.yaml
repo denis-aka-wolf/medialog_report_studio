@@ -1,8 +1,7 @@
 name: medialog_report_studio
 description: Windows report designer and SQL Studio for Microsoft SQL Server.
 publish_to: 'none'
-version: 0.1.1+1
-
+version: 0.1.1+2
 environment:
   sdk: '>=3.4.0 <4.0.0'
 
