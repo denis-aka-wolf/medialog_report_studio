@@ -855,7 +855,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     }
   }
 
-  Future<void> _addDocument({String? sql, String? title}) async {
+  Future<void> _addDocument({String? sql, String? title, int? folderId}) async {
     if (_isBusy || _repository == null) return;
     await _flushPendingSaves();
     final preferredEditorId = _preferredEditorForNewDocument();
@@ -863,6 +863,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     final stored = await _repository!.createDocument(
       title: nextTitle,
       sqlText: sql ?? '',
+      folderId: folderId,
     );
     if (!mounted) return;
     setState(() {
@@ -1135,6 +1136,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 onRenameDocument: _renameLibraryDocument,
                 onMoveDocument: _moveLibraryDocument,
                 onOpenSql: (sql, title) => _addDocument(sql: sql, title: title),
+                onCreateQuery: (folderId) => _addDocument(folderId: folderId),
                 onSectionChanged: (section) {
                   setState(() => _section = section);
                   _refreshFloatingPanelSnapshot();
@@ -1278,6 +1280,7 @@ class _StudioSectionPanel extends StatelessWidget {
     required this.onRenameDocument,
     required this.onMoveDocument,
     required this.onOpenSql,
+    required this.onCreateQuery,
     required this.onSectionChanged,
     required this.onTabsSideChanged,
     required this.onTextDirectionChanged,
@@ -1301,6 +1304,7 @@ class _StudioSectionPanel extends StatelessWidget {
   final Future<void> Function(int id, String title) onRenameDocument;
   final Future<void> Function(int id, int? folderId) onMoveDocument;
   final Future<void> Function(String sql, String title) onOpenSql;
+  final Future<void> Function(int? folderId) onCreateQuery;
   final ValueChanged<_StudioSidebarSection> onSectionChanged;
   final ValueChanged<bool> onTabsSideChanged;
   final ValueChanged<bool> onTextDirectionChanged;
@@ -1341,6 +1345,7 @@ class _StudioSectionPanel extends StatelessWidget {
               onRenameDocument: onRenameDocument,
               onMoveDocument: onMoveDocument,
               onOpenSql: onOpenSql,
+              onCreateQuery: onCreateQuery,
             ),
           ),
         if (tabsOnRight) navigation,
@@ -1562,6 +1567,7 @@ class _StudioObjectSidebar extends StatefulWidget {
     required this.onRenameDocument,
     required this.onMoveDocument,
     required this.onOpenSql,
+    required this.onCreateQuery,
     required this.databaseExplorerKey,
     required this.databaseExplorerPropertiesRevision,
     super.key,
@@ -1582,6 +1588,7 @@ class _StudioObjectSidebar extends StatefulWidget {
   final Future<void> Function(int id, String title) onRenameDocument;
   final Future<void> Function(int id, int? folderId) onMoveDocument;
   final Future<void> Function(String sql, String title) onOpenSql;
+  final Future<void> Function(int? folderId) onCreateQuery;
 
   @override
   State<_StudioObjectSidebar> createState() => _StudioObjectSidebarState();
@@ -1724,6 +1731,20 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     return _folders
         .where((folder) => _folderParent(folder) == parentId)
         .toList();
+  }
+
+  bool _isFolderDescendant(int candidateId, int ancestorId) {
+    var currentId = candidateId;
+    final visited = <int>{};
+    while (visited.add(currentId)) {
+      final matches = _folders.where((f) => _intValue(f, 'id') == currentId);
+      if (matches.isEmpty) return false;
+      final parentId = _folderParent(matches.first);
+      if (parentId == ancestorId) return true;
+      if (parentId == null) return false;
+      currentId = parentId;
+    }
+    return false;
   }
 
   List<SqlStudioDocument> _folderDocuments(int? folderId) {
@@ -1954,6 +1975,67 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
     );
   }
 
+  Future<void> _showDocumentContextMenu(SqlStudioDocument document, Offset position) async {
+    final action = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(position.dx, position.dy, position.dx, position.dy),
+      items: [
+        const PopupMenuItem(value: 'rename', child: Text('Переименовать запрос')),
+        const PopupMenuItem(value: 'duplicate', child: Text('Дублировать запрос')),
+        const PopupMenuDivider(),
+        const PopupMenuItem(value: 'move_root', child: Text('Переместить в корень')),
+        for (final folder in _folders)
+          PopupMenuItem(value: 'move:${_intValue(folder, 'id')}', child: Text('Переместить в: ${_stringValue(folder, 'name')}')),
+      ],
+    );
+    if (!mounted || action == null) return;
+    if (action == 'rename') await _renameDocument(document);
+    if (action == 'duplicate') {
+      final duplicate = await widget.repository.duplicateDocument(document.id);
+      if (duplicate != null) widget.onOpenDocument(duplicate);
+      await _reload();
+    }
+    if (action == 'move_root') await _moveDocument(document, null);
+    if (action.startsWith('move:')) {
+      final folderId = int.tryParse(action.substring(5));
+      if (folderId != null) await _moveDocument(document, folderId);
+    }
+  }
+
+  Future<void> _showFolderContextMenu(Map<String, dynamic> folder, Offset position) async {
+    final id = _intValue(folder, 'id');
+    if (id == null) return;
+    final action = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(position.dx, position.dy, position.dx, position.dy),
+      items: [
+        const PopupMenuItem(value: 'new_query', child: Text('Создать новый запрос')),
+        const PopupMenuItem(value: 'new_child', child: Text('Создать каталог')),
+        const PopupMenuItem(value: 'rename', child: Text('Переименовать каталог')),
+        const PopupMenuDivider(),
+        const PopupMenuItem(value: 'move_root', child: Text('Переместить в корень')),
+        for (final destination in _folders)
+          if (_intValue(destination, 'id') != id && !_isFolderDescendant(_intValue(destination, 'id')!, id))
+            PopupMenuItem(value: 'move_folder:${_intValue(destination, 'id')}', child: Text('Переместить в: ${_stringValue(destination, 'name')}')),
+      ],
+    );
+    if (!mounted || action == null) return;
+    if (action == 'new_query') await widget.onCreateQuery(id);
+    if (action == 'new_child') await _createFolder(parentId: id);
+    if (action == 'rename') await _renameFolder(folder);
+    if (action == 'move_root') {
+      await widget.repository.moveFolder(id, null);
+      await _reload();
+    }
+    if (action.startsWith('move_folder:')) {
+      final parentId = int.tryParse(action.substring(12));
+      if (parentId != null) {
+        await widget.repository.moveFolder(id, parentId);
+        await _reload();
+      }
+    }
+  }
+
   Widget _documentTile(SqlStudioDocument document, {int depth = 0}) {
     return Padding(
       padding: EdgeInsets.only(left: 14.0 + depth * 18.0),
@@ -1985,7 +2067,9 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
   }
 
   Widget _documentTileContent(SqlStudioDocument document) {
-    return ListTile(
+    return GestureDetector(
+      onSecondaryTapDown: (details) => _showDocumentContextMenu(document, details.globalPosition),
+      child: ListTile(
       dense: true,
       visualDensity: const VisualDensity(vertical: -2),
       leading: const Icon(Icons.code, size: 17),
@@ -2018,6 +2102,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             tooltip: 'Действия с запросом',
             onSelected: (action) async {
               if (action == 'rename') await _renameDocument(document);
+              if (action == 'duplicate') {
+                final duplicate = await widget.repository.duplicateDocument(document.id);
+                if (duplicate != null) widget.onOpenDocument(duplicate);
+                await _reload();
+              }
               if (action == 'favorite') await _favoriteDocument(document);
               if (action == 'unfiled') await _moveDocument(document, null);
               if (action.startsWith('move:')) {
@@ -2028,7 +2117,11 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: 'rename',
-                child: Text('Переименовать'),
+                child: Text('Переименовать запрос'),
+              ),
+              const PopupMenuItem(
+                value: 'duplicate',
+                child: Text('Дублировать запрос'),
               ),
               PopupMenuItem(
                 value: 'favorite',
@@ -2052,6 +2145,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -2070,7 +2164,9 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
             final document = _findDocument(details.data);
             if (document != null) _moveDocument(document, id);
           },
-          builder: (context, candidates, rejected) => Container(
+          builder: (context, candidates, rejected) => GestureDetector(
+            onSecondaryTapDown: (details) => _showFolderContextMenu(folder, details.globalPosition),
+            child: Container(
             margin: EdgeInsets.only(left: 8.0 + depth * 16.0, right: 6, top: 1),
             decoration: BoxDecoration(
               color: candidates.isNotEmpty
@@ -2126,25 +2222,57 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                   padding: EdgeInsets.zero,
                   iconSize: 16,
                   onSelected: (action) async {
+                    if (action == 'new_query') {
+                      await widget.onCreateQuery(id);
+                      _expandedFolders.add(id);
+                    }
                     if (action == 'new_child') {
                       await _createFolder(parentId: id);
                     }
                     if (action == 'rename') {
                       await _renameFolder(folder);
                     }
+                    if (action == 'move_root') {
+                      await widget.repository.moveFolder(id, null);
+                      await _reload();
+                    }
+                    if (action.startsWith('move_folder:')) {
+                      final parentId = int.tryParse(action.substring(12));
+                      if (parentId != null) {
+                        await widget.repository.moveFolder(id, parentId);
+                        await _reload();
+                      }
+                    }
                   },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'new_query',
+                      child: Text('Создать новый запрос'),
+                    ),
+                    const PopupMenuItem(
                       value: 'new_child',
                       child: Text('Создать подпапку'),
                     ),
-                    PopupMenuItem(
+                    const PopupMenuItem(
                       value: 'rename',
-                      child: Text('Переименовать'),
+                      child: Text('Переименовать каталог'),
                     ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(
+                      value: 'move_root',
+                      child: Text('Переместить в корень'),
+                    ),
+                    for (final destination in _folders)
+                      if (_intValue(destination, 'id') != id &&
+                          !_isFolderDescendant(_intValue(destination, 'id')!, id))
+                        PopupMenuItem(
+                          value: 'move_folder:${_intValue(destination, 'id')}',
+                          child: Text('Переместить в: ${_stringValue(destination, 'name')}'),
+                        ),
                   ],
                 ),
               ],
+            ),
             ),
           ),
         ),
@@ -2347,7 +2475,13 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (isQueries)
+                if (isQueries) ...[
+                  IconButton(
+                    tooltip: 'Создать новый запрос',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => widget.onCreateQuery(null),
+                    icon: const Icon(Icons.note_add_outlined, size: 17),
+                  ),
                   IconButton(
                     tooltip: 'Создать папку',
                     visualDensity: VisualDensity.compact,
@@ -2355,6 +2489,7 @@ class _StudioObjectSidebarState extends State<_StudioObjectSidebar> {
                     icon:
                         const Icon(Icons.create_new_folder_outlined, size: 17),
                   ),
+                ],
                 IconButton(
                   tooltip: 'Обновить',
                   visualDensity: VisualDensity.compact,
