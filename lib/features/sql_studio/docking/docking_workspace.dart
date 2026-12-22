@@ -749,51 +749,55 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
         child: Material(
           color: selected ? theme.colorScheme.surface : Colors.transparent,
           child: InkWell(
-          onTap: () {
-            _activatePanel(id);
-            widget.onPanelSelected?.call(id);
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color:
-                      selected ? theme.colorScheme.primary : Colors.transparent,
-                  width: 2,
-                ),
-                right: BorderSide(color: theme.colorScheme.outlineVariant),
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.titles[id] ?? id,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: selected
-                          ? theme.colorScheme.onSurface
-                          : theme.colorScheme.onSurfaceVariant,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
+            onTap: () {
+              _activatePanel(id);
+              widget.onPanelSelected?.call(id);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: selected
+                        ? theme.colorScheme.primary
+                        : Colors.transparent,
+                    width: 2,
                   ),
+                  right: BorderSide(color: theme.colorScheme.outlineVariant),
                 ),
-                if (id.startsWith('sqlEditor:') && widget.onClosePanel != null)
-                  InkWell(
-                    onTap: () => widget.onClosePanel!(id),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: Icon(
-                        Icons.close,
-                        size: 13,
-                        color: theme.colorScheme.onSurfaceVariant,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.titles[id] ?? id,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: selected
+                            ? theme.colorScheme.onSurface
+                            : theme.colorScheme.onSurfaceVariant,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),
                   ),
-              ],
+                  if (id.startsWith('sqlEditor:') &&
+                      widget.onClosePanel != null)
+                    InkWell(
+                      onTap: () => widget.onClosePanel!(id),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.close,
+                          size: 13,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
