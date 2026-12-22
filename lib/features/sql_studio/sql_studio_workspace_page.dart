@@ -94,12 +94,14 @@ class SqlStudioWorkspacePage extends StatefulWidget {
     required this.queryRequestId,
     required this.onDatabaseChanged,
     this.wrapResultText = true,
+    this.openQueryTabLimit = 10,
     super.key,
   });
 
   final SqlServerConnectionService service;
   final bool isConnected;
   final bool wrapResultText;
+  final int openQueryTabLimit;
   final bool isActive;
   final int databaseChangeRequestId;
   final String? initialQuery;
@@ -1194,8 +1196,44 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                 ),
         };
 
-        return DockingWorkspace(
-          layout: _dockLayout,
+        return Column(
+          children: [
+            if (_documents.length >= widget.openQueryTabLimit)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.error.withValues(alpha: 0.65),
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: Theme.of(context).colorScheme.error,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Открыто ${_documents.length} SQL-запросов. Большое количество вкладок может замедлять работу. Закройте неиспользуемые запросы.',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: DockingWorkspace(
+                layout: _dockLayout,
           titles: titles,
           onPanelSelected: (panelId) {
             final match = RegExp(r'^sqlEditor:(\d+)$').firstMatch(panelId);
@@ -1254,7 +1292,10 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
             });
             _scheduleWorkspacePreferencesSave();
           },
-          panels: panels,
+                panels: panels,
+              ),
+            ),
+          ],
         );
       },
     );
