@@ -1262,6 +1262,9 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                   }
                 }
               : null,
+          onCloseOtherPanels: _documents.length > 1 && !_isBusy
+              ? _closeOtherDocumentsExcept
+              : null,
           onNewSql: () => _addDocument(),
           onToggleProperties: () => _toggleDockPanel(
             'properties',
@@ -2773,6 +2776,7 @@ class _PropertyLine extends StatelessWidget {
     await _persistSession();
     await _persistWorkspacePreferences();
   }
+
   Future<void> _closeDocument(_StudioSqlDocument document) async {
     if (_isBusy || _documents.length == 1) return;
     await _flushDocument(document.id);
