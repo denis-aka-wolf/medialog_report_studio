@@ -1019,46 +1019,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
 
   Future<void> _closeOtherDocumentsExcept(String panelId) async {
     if (_isBusy || _documents.length <= 1) return;
-    final match = RegExp('^sqlEditor:([0-9]+)$').firstMatch(panelId);
-    final keepId = match == null ? null : int.tryParse(match.group(1)!);
-    if (keepId == null ||
-        !_documents.any((document) => document.id == keepId)) {
-      return;
-    }
-
-    final closingIds = _documents
-        .where((document) => document.id != keepId)
-        .map((document) => document.id)
-        .toList();
-    for (final id in closingIds) {
-      await _flushDocument(id);
-    }
-    if (!mounted) return;
-
-    setState(() {
-      _documents.removeWhere((document) => document.id != keepId);
-      for (final id in closingIds) {
-        _documentResultsPlacements.remove(id);
-      }
-      var root = _dockLayout.root;
-      for (final id in closingIds) {
-        root = _removeDockPanel(root, _editorPanelId(id)) ?? root;
-      }
-      _activeDocumentId = keepId;
-      final closingPanelIds =
-          closingIds.map(_editorPanelId).toSet();
-      _dockLayout = DockLayout(
-        _activateDockPanel(root, _editorPanelId(keepId)),
-        autoHiddenPanels: _dockLayout.autoHiddenPanels
-            .where((id) => !closingPanelIds.contains(id))
-            .toList(),
-      );
-    });
-    await _persistSession();
-    await _persistWorkspacePreferences();
-  }
-
-  Future<void> _closeDocument(_StudioSqlDocument document) async {
+    final match = RegExp(r'^sqlEditor:([0-9]+)
     if (_isBusy || _documents.length == 1) return;
     await _flushDocument(document.id);
     if (!mounted) return;
@@ -1087,6 +1048,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     await _persistSession();
     await _persistWorkspacePreferences();
   }
+
   @override
   void didUpdateWidget(covariant SqlStudioWorkspacePage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -1299,9 +1261,6 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
                     unawaited(_closeDocument(matches.first));
                   }
                 }
-              : null,
-          onCloseOtherPanels: _documents.length > 1 && !_isBusy
-              ? _closeOtherDocumentsExcept
               : null,
           onNewSql: () => _addDocument(),
           onToggleProperties: () => _toggleDockPanel(
@@ -2803,15 +2762,17 @@ class _PropertyLine extends StatelessWidget {
         root = _removeDockPanel(root, _editorPanelId(id)) ?? root;
       }
       _activeDocumentId = keepId;
+      final closingPanelIds = closingIds.map(_editorPanelId).toSet();
       _dockLayout = DockLayout(
         _activateDockPanel(root, _editorPanelId(keepId)),
-        autoHiddenPanels: _dockLayout.autoHiddenPanels,
+        autoHiddenPanels: _dockLayout.autoHiddenPanels
+            .where((id) => !closingPanelIds.contains(id))
+            .toList(),
       );
     });
     await _persistSession();
     await _persistWorkspacePreferences();
   }
-
   Future<void> _closeDocument(_StudioSqlDocument document) async {
     if (_isBusy || _documents.length == 1) return;
     await _flushDocument(document.id);
