@@ -268,6 +268,43 @@ class _MainWindowStatePersistence extends WindowListener {
   }
 }
 
+Future<int> _resolveSqlStudioTabLimit(String mode, int fixedLimit) async {
+  if (mode != 'ram') return fixedLimit;
+  try {
+    int? totalBytes;
+    if (Platform.isWindows) {
+      final result = await Process.run(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          '[string](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory',
+        ],
+      );
+      totalBytes = int.tryParse(result.stdout.toString().trim());
+    } else if (Platform.isLinux) {
+      final contents = await File('/proc/meminfo').readAsString();
+      final match = RegExp(r'^MemTotal:\s+(\\d+)\\s+kB', multiLine: true)
+          .firstMatch(contents);
+      final kilobytes = int.tryParse(match?.group(1) ?? '');
+      if (kilobytes != null) totalBytes = kilobytes * 1024;
+    } else if (Platform.isMacOS) {
+      final result = await Process.run('sysctl', ['-n', 'hw.memsize']);
+      totalBytes = int.tryParse(result.stdout.toString().trim());
+    }
+    if (totalBytes == null || totalBytes <= 0) return 10;
+    final memoryGb = totalBytes / (1024 * 1024 * 1024);
+    if (memoryGb <= 4) return 4;
+    if (memoryGb <= 8) return 6;
+    if (memoryGb <= 16) return 10;
+    if (memoryGb <= 32) return 16;
+    return 20;
+  } catch (_) {
+    return 10;
+  }
+}
+
 Future<ThemeMode> _loadInitialThemeMode() async {
   try {
     final value = await AppStorage.readString(
@@ -435,9 +472,14 @@ class StudioHomePage extends StatefulWidget {
 
 class _StudioHomePageState extends State<StudioHomePage> {
   static const _sqlResultTextWrappingKey = 'sql_studio.wrap_result_text';
+  static const _sqlStudioTabLimitModeKey = 'sql_studio.open_tab_limit_mode';
+  static const _sqlStudioTabLimitKey = 'sql_studio.open_tab_limit';
 
   StudioSection _section = StudioSection.home;
   bool _wrapSqlResultText = true;
+  String _sqlStudioTabLimitMode = 'fixed';
+  int _sqlStudioFixedTabLimit = 10;
+  int _sqlStudioOpenTabLimit = 10;
   final SqlServerConnectionService _connectionService =
       SqlServerConnectionService();
   final GlobalKey<SqlServerConnectionPageState> _connectionPageKey =
@@ -454,6 +496,47 @@ class _StudioHomePageState extends State<StudioHomePage> {
   void initState() {
     super.initState();
     _loadSqlResultTextWrapping();
+    _loadSqlStudioTabLimit();
+  }
+
+  Future<void> _loadSqlStudioTabLimit() async {
+    try {
+      final values = await Future.wait([
+        AppStorage.readString(_sqlStudioTabLimitModeKey),
+        AppStorage.readString(_sqlStudioTabLimitKey),
+      ]);
+      final mode = values[0] == 'ram' ? 'ram' : 'fixed';
+      final fixedLimit = int.tryParse(values[1] ?? '')?.clamp(3, 50) ?? 10;
+      final effectiveLimit = await _resolveSqlStudioTabLimit(mode, fixedLimit);
+      if (!mounted) return;
+      setState(() {
+        _sqlStudioTabLimitMode = mode;
+        _sqlStudioFixedTabLimit = fixedLimit;
+        _sqlStudioOpenTabLimit = effectiveLimit;
+      });
+    } catch (_) {
+      // Keep the default fixed limit when settings or system memory are unavailable.
+    }
+  }
+
+  Future<void> _setSqlStudioTabLimit(String mode, int fixedLimit) async {
+    final normalizedMode = mode == 'ram' ? 'ram' : 'fixed';
+    final normalizedLimit = fixedLimit.clamp(3, 50);
+    final effectiveLimit =
+        await _resolveSqlStudioTabLimit(normalizedMode, normalizedLimit);
+    if (!mounted) return;
+    setState(() {
+      _sqlStudioTabLimitMode = normalizedMode;
+      _sqlStudioFixedTabLimit = normalizedLimit;
+      _sqlStudioOpenTabLimit = effectiveLimit;
+    });
+    await Future.wait([
+      AppStorage.writeString(_sqlStudioTabLimitModeKey, normalizedMode),
+      AppStorage.writeString(
+        _sqlStudioTabLimitKey,
+        normalizedLimit.toString(),
+      ),
+    ]);
   }
 
   Future<void> _loadSqlResultTextWrapping() async {
@@ -608,6 +691,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         service: _connectionService,
                         isConnected: _isConnected,
                         wrapResultText: _wrapSqlResultText,
+                        openQueryTabLimit: _sqlStudioOpenTabLimit,
                         isActive: _section == StudioSection.query,
                         databaseChangeRequestId: _databaseChangeRequestId,
                         initialQuery: _sqlStudioInitialQuery,
@@ -644,6 +728,9 @@ class _StudioHomePageState extends State<StudioHomePage> {
                         onThemeModeChanged: widget.onThemeModeChanged,
                         wrapSqlResultText: _wrapSqlResultText,
                         onWrapSqlResultTextChanged: _setSqlResultTextWrapping,
+                        openQueryTabLimitMode: _sqlStudioTabLimitMode,
+                        openQueryTabLimit: _sqlStudioFixedTabLimit,
+                        onOpenQueryTabLimitChanged: _setSqlStudioTabLimit,
                         isConnected: _isConnected,
                         connectionSettings: SqlServerConnectionPage(
                           key: _connectionPageKey,
@@ -1154,6 +1241,9 @@ class _SettingsPage extends StatefulWidget {
     required this.onThemeModeChanged,
     required this.wrapSqlResultText,
     required this.onWrapSqlResultTextChanged,
+    required this.openQueryTabLimitMode,
+    required this.openQueryTabLimit,
+    required this.onOpenQueryTabLimitChanged,
     required this.connectionSettings,
     required this.isConnected,
   });
@@ -1162,6 +1252,9 @@ class _SettingsPage extends StatefulWidget {
   final Future<void> Function(ThemeMode) onThemeModeChanged;
   final bool wrapSqlResultText;
   final Future<void> Function(bool) onWrapSqlResultTextChanged;
+  final String openQueryTabLimitMode;
+  final int openQueryTabLimit;
+  final Future<void> Function(String, int) onOpenQueryTabLimitChanged;
   final Widget connectionSettings;
   final bool isConnected;
 
@@ -1176,6 +1269,8 @@ class _SettingsPageState extends State<_SettingsPage>
   late final TabController _tabController;
   late ThemeMode _draftThemeMode = widget.themeMode;
   late bool _draftWrapSqlResultText = widget.wrapSqlResultText;
+  late String _draftOpenQueryTabLimitMode = widget.openQueryTabLimitMode;
+  late int _draftOpenQueryTabLimit = widget.openQueryTabLimit;
   bool _saving = false;
 
   @override
@@ -1193,6 +1288,12 @@ class _SettingsPageState extends State<_SettingsPage>
     if (oldWidget.wrapSqlResultText != widget.wrapSqlResultText) {
       _draftWrapSqlResultText = widget.wrapSqlResultText;
     }
+    if (oldWidget.openQueryTabLimitMode != widget.openQueryTabLimitMode) {
+      _draftOpenQueryTabLimitMode = widget.openQueryTabLimitMode;
+    }
+    if (oldWidget.openQueryTabLimit != widget.openQueryTabLimit) {
+      _draftOpenQueryTabLimit = widget.openQueryTabLimit;
+    }
   }
 
   @override
@@ -1209,6 +1310,10 @@ class _SettingsPageState extends State<_SettingsPage>
       if (!metadataSaved || !mounted) return;
       await widget.onThemeModeChanged(_draftThemeMode);
       await widget.onWrapSqlResultTextChanged(_draftWrapSqlResultText);
+      await widget.onOpenQueryTabLimitChanged(
+        _draftOpenQueryTabLimitMode,
+        _draftOpenQueryTabLimit,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Настройки сохранены.')),
@@ -1255,6 +1360,16 @@ class _SettingsPageState extends State<_SettingsPage>
                             wrapResultText: _draftWrapSqlResultText,
                             onChanged: (value) {
                               setState(() => _draftWrapSqlResultText = value);
+                            },
+                          ),
+                          _SqlStudioOpenTabLimitSettings(
+                            mode: _draftOpenQueryTabLimitMode,
+                            fixedLimit: _draftOpenQueryTabLimit,
+                            onModeChanged: (value) {
+                              setState(() => _draftOpenQueryTabLimitMode = value);
+                            },
+                            onFixedLimitChanged: (value) {
+                              setState(() => _draftOpenQueryTabLimit = value);
                             },
                           ),
                           _MetadataCacheSettings(
@@ -1782,6 +1897,136 @@ class _SqlStudioDisplaySettings extends StatelessWidget {
             'и визуально обрезаться по ширине столбца. Полные данные сохраняются.',
           ),
           onChanged: (value) => onChanged(value ?? false),
+        ),
+      ),
+    );
+  }
+}
+
+class _SqlStudioOpenTabLimitSettings extends StatelessWidget {
+  const _SqlStudioOpenTabLimitSettings({
+    required this.mode,
+    required this.fixedLimit,
+    required this.onModeChanged,
+    required this.onFixedLimitChanged,
+  });
+
+  final String mode;
+  final int fixedLimit;
+  final ValueChanged<String> onModeChanged;
+  final ValueChanged<int> onFixedLimitChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.tab_outlined),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Контроль количества открытых запросов',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          'Показывать предупреждение, когда открыто слишком много SQL-вкладок.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < 560;
+                  final modeField = DropdownButtonFormField<String>(
+                    initialValue: mode,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                      labelText: 'Способ определения',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'fixed',
+                        child: Text('Фиксированное количество'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'ram',
+                        child: Text('По объёму оперативной памяти'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) onModeChanged(value);
+                    },
+                  );
+                  final countField = DropdownButtonFormField<int>(
+                    initialValue: fixedLimit,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                      labelText: 'Количество вкладок',
+                    ),
+                    items: [
+                      for (final count in [3, 5, 7, 10, 12, 15, 20, 25, 30, 40, 50])
+                        DropdownMenuItem(
+                          value: count,
+                          child: Text('$count запросов'),
+                        ),
+                    ],
+                    onChanged: mode == 'fixed'
+                        ? (value) {
+                            if (value != null) onFixedLimitChanged(value);
+                          }
+                        : null,
+                  );
+                  if (compact) {
+                    return Column(
+                      children: [
+                        modeField,
+                        const SizedBox(height: 10),
+                        countField,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: modeField),
+                      const SizedBox(width: 12),
+                      Expanded(child: countField),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+              Text(
+                mode == 'ram'
+                    ? 'Автоматически: до 4 ГБ RAM · 4 вкладки; до 8 ГБ · 6; до 16 ГБ · 10; до 32 ГБ · 16; больше 32 ГБ · 20.'
+                    : 'Предупреждение появится при достижении выбранного количества открытых запросов. По умолчанию 10.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
