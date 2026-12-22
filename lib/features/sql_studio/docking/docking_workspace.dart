@@ -15,6 +15,7 @@ class DockingWorkspace extends StatefulWidget {
     this.onFloatPanel,
     this.onPanelSelected,
     this.onClosePanel,
+    this.onCloseOtherPanels,
     this.onNewSql,
     this.onToggleProperties,
     this.onToggleSections,
@@ -28,6 +29,7 @@ class DockingWorkspace extends StatefulWidget {
   final ValueChanged<String>? onFloatPanel;
   final ValueChanged<String>? onPanelSelected;
   final ValueChanged<String>? onClosePanel;
+  final ValueChanged<String>? onCloseOtherPanels;
   final VoidCallback? onNewSql;
   final VoidCallback? onToggleProperties;
   final VoidCallback? onToggleSections;
@@ -711,13 +713,42 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     );
   }
 
+  Future<void> _showTabContextMenu(String id, Offset position) async {
+    if (!id.startsWith('sqlEditor:') ||
+        widget.onCloseOtherPanels == null) {
+      return;
+    }
+    final action = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        position.dx,
+        position.dy,
+        position.dx,
+        position.dy,
+      ),
+      items: const [
+        PopupMenuItem(
+          value: 'close_others',
+          child: Text('Закрыть все, кроме текущей'),
+        ),
+      ],
+    );
+    if (action == 'close_others') {
+      widget.onCloseOtherPanels?.call(id);
+    }
+  }
+
   Widget _tabLabel(String id, bool selected, BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
       width: 170,
-      child: Material(
-        color: selected ? theme.colorScheme.surface : Colors.transparent,
-        child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onSecondaryTapDown: (details) =>
+            _showTabContextMenu(id, details.globalPosition),
+        child: Material(
+          color: selected ? theme.colorScheme.surface : Colors.transparent,
+          child: InkWell(
           onTap: () {
             _activatePanel(id);
             widget.onPanelSelected?.call(id);
