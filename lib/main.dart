@@ -285,7 +285,7 @@ Future<int> _resolveSqlStudioTabLimit(String mode, int fixedLimit) async {
       totalBytes = int.tryParse(result.stdout.toString().trim());
     } else if (Platform.isLinux) {
       final contents = await File('/proc/meminfo').readAsString();
-      final match = RegExp(r'^MemTotal:\s+(\\d+)\\s+kB', multiLine: true)
+      final match = RegExp(r'^MemTotal:\s+(\d+)\s+kB', multiLine: true)
           .firstMatch(contents);
       final kilobytes = int.tryParse(match?.group(1) ?? '');
       if (kilobytes != null) totalBytes = kilobytes * 1024;
@@ -506,7 +506,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
         AppStorage.readString(_sqlStudioTabLimitKey),
       ]);
       final mode = values[0] == 'ram' ? 'ram' : 'fixed';
-      final fixedLimit = int.tryParse(values[1] ?? '')?.clamp(3, 50) ?? 10;
+      final fixedLimit = (int.tryParse(values[1] ?? '') ?? 10).clamp(3, 50).toInt();
       final effectiveLimit = await _resolveSqlStudioTabLimit(mode, fixedLimit);
       if (!mounted) return;
       setState(() {
@@ -521,7 +521,7 @@ class _StudioHomePageState extends State<StudioHomePage> {
 
   Future<void> _setSqlStudioTabLimit(String mode, int fixedLimit) async {
     final normalizedMode = mode == 'ram' ? 'ram' : 'fixed';
-    final normalizedLimit = fixedLimit.clamp(3, 50);
+    final normalizedLimit = fixedLimit.clamp(3, 50).toInt();
     final effectiveLimit =
         await _resolveSqlStudioTabLimit(normalizedMode, normalizedLimit);
     if (!mounted) return;
