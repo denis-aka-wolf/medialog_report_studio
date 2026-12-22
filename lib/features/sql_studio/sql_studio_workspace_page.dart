@@ -1056,6 +1056,7 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
     await _persistSession();
     await _persistWorkspacePreferences();
   }
+
   Future<void> _closeDocument(_StudioSqlDocument document) async {
     if (_isBusy || _documents.length == 1) return;
     await _flushDocument(document.id);
