@@ -1045,9 +1045,13 @@ class _SqlStudioWorkspacePageState extends State<SqlStudioWorkspacePage> {
         root = _removeDockPanel(root, _editorPanelId(id)) ?? root;
       }
       _activeDocumentId = keepId;
+      final closingPanelIds =
+          closingIds.map(_editorPanelId).toSet();
       _dockLayout = DockLayout(
         _activateDockPanel(root, _editorPanelId(keepId)),
-        autoHiddenPanels: _dockLayout.autoHiddenPanels,
+        autoHiddenPanels: _dockLayout.autoHiddenPanels
+            .where((id) => !closingPanelIds.contains(id))
+            .toList(),
       );
     });
     await _persistSession();
