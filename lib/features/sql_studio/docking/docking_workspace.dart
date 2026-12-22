@@ -805,4 +805,3 @@ class _DockingWorkspaceState extends State<DockingWorkspace> {
     );
   }
 }
-}
