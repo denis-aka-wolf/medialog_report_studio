@@ -530,13 +530,11 @@ class _StudioHomePageState extends State<StudioHomePage> {
       _sqlStudioFixedTabLimit = normalizedLimit;
       _sqlStudioOpenTabLimit = effectiveLimit;
     });
-    await Future.wait([
-      AppStorage.writeString(_sqlStudioTabLimitModeKey, normalizedMode),
-      AppStorage.writeString(
-        _sqlStudioTabLimitKey,
-        normalizedLimit.toString(),
-      ),
-    ]);
+    await AppStorage.writeString(_sqlStudioTabLimitModeKey, normalizedMode);
+    await AppStorage.writeString(
+      _sqlStudioTabLimitKey,
+      normalizedLimit.toString(),
+    );
   }
 
   Future<void> _loadSqlResultTextWrapping() async {
